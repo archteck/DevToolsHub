@@ -1,0 +1,46 @@
+namespace DevToolsHub.Abstractions;
+
+/// <summary>Where a tool is listed in the hub's side bar, in this order.</summary>
+public enum ToolGroup
+{
+    DotnetProject,
+    HttpAndApis,
+    EncodeAndConvert,
+    Generate,
+    Text,
+}
+
+/// <summary>
+/// One tool of the hub. The shell lists it in the side bar and only calls <see cref="CreateViewModel"/>
+/// the first time the user opens it; the view model is then kept while the app runs.
+/// The view is found by convention: <c>XxxViewModel</c> is shown by <c>XxxView</c> in the same assembly.
+/// </summary>
+public interface IToolModule
+{
+    /// <summary>Stable id, used for settings and favourites: "base64-file", "secrets".</summary>
+    string Id { get; }
+
+    string Title { get; }
+
+    /// <summary>One line shown under the title in the side bar and in search results.</summary>
+    string Description { get; }
+
+    ToolGroup Group { get; }
+
+    /// <summary>Extra words for the search box.</summary>
+    IReadOnlyList<string> Keywords { get; }
+
+    object CreateViewModel(IToolHost host);
+}
+
+/// <summary>What the shell gives every module.</summary>
+public interface IToolHost
+{
+    ISettingsStore Settings { get; }
+
+    IDialogService Dialogs { get; }
+
+    IClipboardService Clipboard { get; }
+
+    INotifier Notifier { get; }
+}
