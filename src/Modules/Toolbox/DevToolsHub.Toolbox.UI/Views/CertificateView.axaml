@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
+             x:Class="DevToolsHub.Toolbox.UI.Views.CertificateView"
+             x:DataType="vm:CertificateViewModel"
+             DragDrop.AllowDrop="True">
+    <Grid ColumnDefinitions="380,16,*">
+        <Border Classes="Card" Padding="16,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+                    <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding OpenFileCommand}">Open a certificate file...</Button>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" Text=".pem, .crt, .cer, .der, .pfx or .p12. You can also drop it here, or paste PEM text below." />
+                    <TextBlock FontWeight="SemiBold" Text="{Binding FileName}" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Spacing="4" IsVisible="{Binding NeedsPassword}">
+                        <TextBlock Classes="Section" Text="PASSWORD" />
+                        <TextBox PasswordChar="•" Text="{Binding Password}" PlaceholderText="Password of the .pfx" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                        <TextBlock Classes="Section" Text="PEM TEXT" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                    </Grid>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+                <TextBox Classes="Mono" FontSize="11" Text="{Binding PemText}" AcceptsReturn="True"
+                         PlaceholderText="-----BEGIN CERTIFICATE-----&#x0a;...&#x0a;-----END CERTIFICATE-----" />
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="380">
+                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No certificate yet" />
+                <TextBlock Classes="Hint" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                           Text="Open or paste one to see who it's for, who issued it, when it expires, its names and thumbprints. A chain shows each certificate." />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Column="2" IsVisible="{Binding !IsEmpty}">
+            <ItemsControl ItemsSource="{Binding Certificates}" Margin="0,0,14,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CertificateCard">
+                        <Border Classes="Card" Padding="16,12" Margin="0,0,0,12">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Classes="Title" Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Hint" Text="{Binding Kind}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="6" HorizontalAlignment="Right">
+                                        <Border Classes="Pill" Classes.good="{Binding IsGood}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}">
+                                            <TextBlock Text="{Binding Status}" />
+                                        </Border>
+                                        <Button Classes="Small" HorizontalAlignment="Right"
+                                                Command="{Binding $parent[ItemsControl].((vm:CertificateViewModel)DataContext).CopyCommand}"
+                                                CommandParameter="{Binding Info.Pem}">Copy PEM</Button>
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Info.Fields}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="core:CertificateField">
+                                            <Grid ColumnDefinitions="160,*" Margin="0,3">
+                                                <TextBlock Classes="Hint" FontSize="12" Text="{Binding Label}" />
+                                                <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

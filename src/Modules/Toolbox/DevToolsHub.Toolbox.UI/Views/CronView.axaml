@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.CronView"
+             x:DataType="vm:CronViewModel">
+    <Grid ColumnDefinitions="*,16,320">
+        <StackPanel Spacing="12">
+            <Border Classes="Card" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="Section" Text="CRON EXPRESSION" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Classes="Mono" FontSize="18" Text="{Binding Expression}" PlaceholderText="*/5 * * * *" />
+                        <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding PasteCommand}">Paste</Button>
+                    </Grid>
+                    <TextBlock Classes="Hint" Text="minute hour day-of-month month day-of-week, or 6 fields with seconds first (Quartz, Hangfire). Names like MON or JAN and @daily work too." TextWrapping="Wrap" />
+                    <TextBlock Foreground="{DynamicResource BadBrush}" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    <TextBlock Classes="Title" Margin="0,6,0,0" Text="{Binding Description}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Classes="Card" Padding="16,12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="Section" Text="NEXT RUNS (LOCAL TIME)" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding NextRuns}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Classes="Mono" FontSize="14" Margin="0,3" Text="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <Border Grid.Column="2" Classes="Card" Padding="12" VerticalAlignment="Top">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="Section" Text="EXAMPLES" Margin="4,0,0,6" />
+                <ItemsControl ItemsSource="{Binding Examples}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CronExample">
+                            <Button Classes="Subtle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,1"
+                                    Command="{Binding $parent[ItemsControl].((vm:CronViewModel)DataContext).UseCommand}"
+                                    CommandParameter="{Binding Expression}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Classes="Mono" FontWeight="SemiBold" Text="{Binding Expression}" />
+                                    <TextBlock Classes="Hint" Text="{Binding Meaning}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

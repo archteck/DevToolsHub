@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
+             x:Class="DevToolsHub.Toolbox.UI.Views.RegexView"
+             x:DataType="vm:RegexViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="Section" Text="PATTERN (.NET)" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding Summary}" />
+                </Grid>
+                <TextBox Classes="Mono" FontSize="15" Text="{Binding Pattern}" PlaceholderText="^(?&lt;user&gt;[\w.]+)@(?&lt;domain&gt;[\w.-]+)$" />
+                <TextBlock Foreground="{DynamicResource BadBrush}" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                <WrapPanel Classes="Toolbar">
+                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding IgnoreCase}">Ignore case</CheckBox>
+                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding Multiline}" ToolTip.Tip="^ and $ match at each line">Multiline</CheckBox>
+                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding Singleline}" ToolTip.Tip=". matches new lines too">Singleline</CheckBox>
+                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding IgnoreWhitespace}" ToolTip.Tip="Spaces and # comments in the pattern are ignored">Ignore pattern whitespace</CheckBox>
+                    <CheckBox Margin="0,0,14,0" IsChecked="{Binding UseReplacement}">Replace</CheckBox>
+                    <Button Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding CSharpLiteral}"
+                            ToolTip.Tip="Copy the pattern as a C# string">Copy as C#</Button>
+                </WrapPanel>
+                <TextBox Classes="Mono" IsVisible="{Binding UseReplacement}" Text="{Binding Replacement}"
+                         PlaceholderText="Replacement: $1, ${name}, $$ for a dollar" />
+            </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,16,360">
+            <Grid RowDefinitions="*,12,*">
+                <Border Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="TEXT" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        </Grid>
+                        <TextBox Classes="Mono" Text="{Binding Input}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 PlaceholderText="The text to search" />
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="{Binding UseReplacement, Converter={x:Static vm:RegexTexts.ResultTitle}}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" IsVisible="{Binding UseReplacement}"
+                                    Command="{Binding CopyCommand}" CommandParameter="{Binding Replaced}">Copy</Button>
+                        </Grid>
+                        <ScrollViewer>
+                            <SelectableTextBlock x:Name="Highlighted" Classes="Mono" TextWrapping="Wrap" />
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="MATCHES" Margin="0,0,0,8" />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Matches}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:RegexMatchInfo">
+                                    <Border Margin="0,0,0,8" Padding="10,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardBorderBrush}">
+                                        <StackPanel Spacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Number, StringFormat='#{0}'}" />
+                                                <TextBlock Classes="Hint" Text="{Binding Index, StringFormat='at {0}'}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <SelectableTextBlock Classes="Mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            <ItemsControl ItemsSource="{Binding Groups}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="core:RegexGroupValue">
+                                                        <Grid ColumnDefinitions="90,*">
+                                                            <TextBlock Classes="Hint" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
