@@ -5,6 +5,7 @@ public enum ToolGroup
 {
     DotnetProject,
     HttpAndApis,
+    WebServerAndSql,
     EncodeAndConvert,
     Generate,
     Text,

@@ -32,6 +32,7 @@ internal static class ModuleCatalog
     {
         ToolGroup.DotnetProject => ".NET projects",
         ToolGroup.HttpAndApis => "HTTP and APIs",
+        ToolGroup.WebServerAndSql => "IIS, web.config and SQL",
         ToolGroup.EncodeAndConvert => "Encode and convert",
         ToolGroup.Generate => "Generate",
         ToolGroup.Text => "Text",

@@ -21,27 +21,41 @@
             <Setter Property="TextAlignment" Value="Right" />
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="220,12,*">
+    <Grid RowDefinitions="2*,12,3*">
         <Grid ColumnDefinitions="*,12,*">
-            <Border Classes="Card" Padding="16,12">
+            <Border Name="OldCard" Classes="Card" Padding="16,12" DragDrop.AllowDrop="True">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
                         <TextBlock Classes="Section" Text="ORIGINAL" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        <TextBlock Grid.Column="1" Classes="Hint" Margin="8,0" Text="{Binding OldFile}" VerticalAlignment="Center"
+                                   TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding OldFile}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding OpenOldCommand}">Open...</Button>
+                            <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" Text="{Binding OldText}" AcceptsReturn="True" AcceptsTab="True" />
+                    <TextBox Classes="Mono" Text="{Binding OldText}" AcceptsReturn="True" AcceptsTab="True"
+                             PlaceholderText="Paste, open or drop the original (drop two files to fill both sides)" />
                 </DockPanel>
             </Border>
-            <Border Grid.Column="2" Classes="Card" Padding="16,12">
+            <Border Name="NewCard" Grid.Column="2" Classes="Card" Padding="16,12" DragDrop.AllowDrop="True">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
                         <TextBlock Classes="Section" Text="CHANGED" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="Small" Command="{Binding SwapCommand}">⇄ Swap</Button>
+                        <TextBlock Grid.Column="1" Classes="Hint" Margin="8,0" Text="{Binding NewFile}" VerticalAlignment="Center"
+                                   TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding NewFile}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding OpenNewCommand}">Open...</Button>
+                            <Button Classes="Small" Command="{Binding PasteNewCommand}">Paste</Button>
+                            <Button Classes="Small" Command="{Binding SwapCommand}" ToolTip.Tip="Swap the two sides">⇄</Button>
+                        </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" Text="{Binding NewText}" AcceptsReturn="True" AcceptsTab="True" />
+                    <TextBox Classes="Mono" Text="{Binding NewText}" AcceptsReturn="True" AcceptsTab="True"
+                             PlaceholderText="Paste, open or drop the changed version" />
                 </DockPanel>
             </Border>
         </Grid>
+        <GridSplitter Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
         <Border Grid.Row="2" Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -52,9 +66,9 @@
                         <CheckBox IsChecked="{Binding IgnoreCase}">Ignore case</CheckBox>
                     </StackPanel>
                 </Grid>
-                <ListBox Classes="Plain" ItemsSource="{Binding Lines}">
+                <ListBox Classes="Diff" Background="Transparent" ItemsSource="{Binding Lines}">
                     <ListBox.Styles>
-                        <Style Selector="ListBoxItem">
+                        <Style Selector="ListBox.Diff > ListBoxItem">
                             <Setter Property="Padding" Value="0" />
                             <Setter Property="Margin" Value="0" />
                             <Setter Property="MinHeight" Value="0" />

@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
+             x:Class="DevToolsHub.Toolbox.UI.Views.AssemblyInfoView"
+             x:DataType="vm:AssemblyInfoViewModel"
+             DragDrop.AllowDrop="True">
+    <Grid ColumnDefinitions="3*,16,2*">
+        <Border Classes="Card" Padding="16,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                        <TextBlock Classes="Hint" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="LeadingCharacterEllipsis"
+                                   ToolTip.Tip="{Binding Path}" />
+                        <Button Grid.Column="1" Classes="Small" Margin="8,0,6,0" Command="{Binding CopySummaryCommand}" IsVisible="{Binding !IsEmpty}">Copy</Button>
+                        <Button Grid.Column="2" Margin="0,0,6,0" Command="{Binding PasteCommand}"
+                                ToolTip.Tip="Paste a path, e.g. from Explorer's Copy as path">Paste path</Button>
+                        <Button Grid.Column="3" Classes="accent" Command="{Binding OpenCommand}">Open a .dll or .exe...</Button>
+                    </Grid>
+                    <Border Classes="Banner Warning" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+                <Panel>
+                    <StackPanel IsVisible="{Binding IsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="420">
+                        <TextBlock Classes="Title" HorizontalAlignment="Center" Text="Which build is this?" />
+                        <TextBlock Classes="Hint" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
+                                   Text="Open or drop a .NET DLL or EXE, for example from the IIS site folder, to see its versions, target framework, Debug or Release, platform and references. The file is read, never loaded or run." />
+                    </StackPanel>
+                    <ScrollViewer IsVisible="{Binding !IsEmpty}">
+                        <ItemsControl ItemsSource="{Binding Report.Fields}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:AssemblyField">
+                                    <Grid ColumnDefinitions="160,*" Margin="0,5">
+                                        <TextBlock Classes="Hint" Text="{Binding Name}" />
+                                        <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <Border Grid.Column="2" Classes="Card" Padding="16,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+                    <TextBlock Classes="Section" Text="REFERENCES" />
+                    <TextBox Text="{Binding ReferenceFilter}" PlaceholderText="Filter (e.g. Newtonsoft)" />
+                </StackPanel>
+                <ListBox Classes="Plain" ItemsSource="{Binding References}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:AssemblyReferenceInfo">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Classes="Mono Hint" Margin="8,0,0,0" Text="{Binding Version}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

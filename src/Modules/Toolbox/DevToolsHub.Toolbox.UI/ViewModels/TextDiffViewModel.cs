@@ -26,7 +26,15 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
     private IReadOnlyList<DiffLine> _lines = [];
 
     [ObservableProperty]
-    private string _summary = "Paste the two versions above.";
+    private string _summary = "Paste, open or drop the two versions above.";
+
+    [ObservableProperty]
+    private string? _oldFile;
+
+    [ObservableProperty]
+    private string? _newFile;
+
+    private const long MaxFileBytes = 20 * 1024 * 1024;
 
     partial void OnOldTextChanged(string value) => Compare();
 
@@ -39,9 +47,81 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
     partial void OnOnlyChangesChanged(bool value) => Compare();
 
     [RelayCommand]
-    private void Swap() => (OldText, NewText) = (NewText, OldText);
+    private void Swap()
+    {
+        (OldFile, NewFile) = (NewFile, OldFile);
+        (OldText, NewText) = (NewText, OldText);
+    }
 
-    protected override void OnPaste(string text) => OldText = text;
+    [RelayCommand]
+    private async Task PasteNewAsync()
+    {
+        var text = await Host.Clipboard.GetTextAsync().ConfigureAwait(true);
+        if (!string.IsNullOrEmpty(text))
+        {
+            NewFile = null;
+            NewText = text;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenOldAsync()
+    {
+        if (await Host.Dialogs.OpenFileAsync("Open the original file").ConfigureAwait(true) is { } path)
+        {
+            await LoadFileAsync(path, changed: false).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenNewAsync()
+    {
+        if (await Host.Dialogs.OpenFileAsync("Open the changed file").ConfigureAwait(true) is { } path)
+        {
+            await LoadFileAsync(path, changed: true).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Loads a text file into one side. Binary and huge files are refused with a message.</summary>
+    public async Task LoadFileAsync(string path, bool changed)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxFileBytes)
+            {
+                Host.Notifier.ShowError($"{Path.GetFileName(path)} is over 20 MB: too big to compare here.");
+                return;
+            }
+
+            var text = await File.ReadAllTextAsync(path).ConfigureAwait(true);
+            if (text.Contains('\0', StringComparison.Ordinal))
+            {
+                Host.Notifier.ShowError($"{Path.GetFileName(path)} isn't a text file.");
+                return;
+            }
+
+            if (changed)
+            {
+                NewFile = path;
+                NewText = text;
+            }
+            else
+            {
+                OldFile = path;
+                OldText = text;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't read the file: " + ex.Message);
+        }
+    }
+
+    protected override void OnPaste(string text)
+    {
+        OldFile = null;
+        OldText = text;
+    }
 
     private void Compare()
     {

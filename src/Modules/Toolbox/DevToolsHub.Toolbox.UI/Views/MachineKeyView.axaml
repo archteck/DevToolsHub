@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.MachineKeyView"
+             x:DataType="vm:MachineKeyViewModel">
+    <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+        <Border Classes="Card" Padding="16,12">
+            <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="Section" Text="VALIDATION" />
+                        <ComboBox MinWidth="160" ItemsSource="{Binding Validations}" SelectedItem="{Binding Validation}" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="Section" Text="DECRYPTION" />
+                        <ComboBox MinWidth="120" ItemsSource="{Binding Decryptions}" SelectedItem="{Binding Decryption}" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBox Classes="Mono" Text="{Binding Key}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Key}">Copy</Button>
+                    <Button Command="{Binding GenerateCommand}">Generate again</Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Classes="Banner">
+            <TextBlock TextWrapping="Wrap"
+                       Text="Put it inside &lt;system.web&gt; of web.config, the same on every server behind the load balancer. Then forms authentication cookies, view state and anti-forgery tokens stay valid when a request goes to another server or the app pool recycles. Made with the system's secure random generator, only here on your machine. Treat it as a secret: anyone with it can forge those cookies." />
+        </Border>
+    </StackPanel>
+</UserControl>
