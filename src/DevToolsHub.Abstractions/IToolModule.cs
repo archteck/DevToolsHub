@@ -27,6 +27,9 @@ public interface IToolModule
 
     ToolGroup Group { get; }
 
+    /// <summary>One to three characters drawn on the tool's tile in the side bar: "64", "EF", "{ }".</summary>
+    string Badge { get; }
+
     /// <summary>Extra words for the search box.</summary>
     IReadOnlyList<string> Keywords { get; }
 
@@ -43,4 +46,13 @@ public interface IToolHost
     IClipboardService Clipboard { get; }
 
     INotifier Notifier { get; }
+}
+
+/// <summary>
+/// For a tool with work that can be lost (an unsaved file): the shell asks it before the window closes.
+/// </summary>
+public interface IClosingGuard
+{
+    /// <summary>False keeps the window open.</summary>
+    Task<bool> CanCloseAsync();
 }

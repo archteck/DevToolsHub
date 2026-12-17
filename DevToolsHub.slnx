@@ -12,6 +12,14 @@
     <Project Path="src/DevToolsHub.Abstractions/DevToolsHub.Abstractions.csproj" />
     <Project Path="src/DevToolsHubUpdater/DevToolsHubUpdater.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/EfMigrations/">
+    <Project Path="src/Modules/EfMigrations/DevToolsHub.EfMigrations.Core/DevToolsHub.EfMigrations.Core.csproj" />
+    <Project Path="src/Modules/EfMigrations/DevToolsHub.EfMigrations.UI/DevToolsHub.EfMigrations.UI.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/HttpFile/">
+    <Project Path="src/Modules/HttpFile/DevToolsHub.HttpFile.Core/DevToolsHub.HttpFile.Core.csproj" />
+    <Project Path="src/Modules/HttpFile/DevToolsHub.HttpFile.UI/DevToolsHub.HttpFile.UI.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Toolbox/">
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />

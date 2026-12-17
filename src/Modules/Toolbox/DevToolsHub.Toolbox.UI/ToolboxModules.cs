@@ -23,6 +23,8 @@ public sealed class Base64FileTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
+    public string Badge => "64";
+
     public IReadOnlyList<string> Keywords { get; } = ["base64", "data uri", "encode", "decode", "file", "image", "binary"];
 
     public object CreateViewModel(IToolHost host) => new Base64FileViewModel(host);
@@ -37,6 +39,8 @@ public sealed class PasswordGeneratorTool : IToolModule
     public string Description => "Random passwords of the length and characters you choose";
 
     public ToolGroup Group => ToolGroup.Generate;
+
+    public string Badge => "**";
 
     public IReadOnlyList<string> Keywords { get; } = ["password", "random", "secret", "generate", "symbols", "passphrase"];
 

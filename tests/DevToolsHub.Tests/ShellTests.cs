@@ -125,41 +125,7 @@ public sealed class ShellTests : IDisposable
         return vm;
     }
 
-    private static ToolHost NewHost(ISettingsStore store, INotifier? notifier = null) =>
-        new(store, new NoDialogs(), new MemoryClipboard(), notifier ?? new NoNotifier());
-
-    private sealed class NoDialogs : IDialogService
-    {
-        public Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null) => Task.FromResult<string?>(null);
-
-        public Task<string?> SaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileFilter>? filters = null) => Task.FromResult<string?>(null);
-
-        public Task<string?> PickFolderAsync(string title, string? startFolder = null) => Task.FromResult<string?>(null);
-    }
-
-    private sealed class MemoryClipboard : IClipboardService
-    {
-        private string? _text;
-
-        public Task SetTextAsync(string text)
-        {
-            _text = text;
-            return Task.CompletedTask;
-        }
-
-        public Task<string?> GetTextAsync() => Task.FromResult(_text);
-    }
-
-    private sealed class NoNotifier : INotifier
-    {
-        public void ShowInfo(string message)
-        {
-        }
-
-        public void ShowError(string message)
-        {
-        }
-    }
+    private static ToolHost NewHost(ISettingsStore store, INotifier? notifier = null) => TestHost.Create(store, notifier);
 
     private sealed class NoUpdates : IUpdateService
     {

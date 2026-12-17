@@ -1,0 +1,893 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DevToolsHub.EfMigrations.Core.Models;
+using DevToolsHub.Abstractions;
+using DevToolsHub.EfMigrations.Core.Services;
+
+namespace DevToolsHub.EfMigrations.UI.ViewModels;
+
+public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
+{
+    public const int OutputTab = 0;
+    public const int CodeTab = 1;
+    public const int ScriptTab = 2;
+    private const int MaxLogLines = 5000;
+
+    private readonly IToolHost _host;
+    private readonly SettingsStore _settingsStore;
+    private readonly IEfRunner _runner;
+    private readonly Action<Action> _post;
+    private readonly List<ContextItemViewModel> _allItems = [];
+    private readonly Dictionary<string, ToolStatus> _toolStatus = new(StringComparer.Ordinal);
+    private IReadOnlyList<EfProject> _projects = [];
+    private AppSettings _settings = new();
+    private string _scannedRoot = string.Empty;
+    private CancellationTokenSource? _running;
+    private bool _opening;
+
+    private bool _initialized;
+
+    public EfMigrationsViewModel(IToolHost host, IEfRunner runner, Action<Action>? post = null, string? legacySettingsPath = null)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        _host = host;
+        _settingsStore = new SettingsStore(host.Settings, legacySettingsPath);
+        Confirm = host.Dialogs.ConfirmAsync;
+        _runner = runner;
+        _post = post ?? (a => Dispatcher.UIThread.Post(a));
+    }
+
+    /// <summary>The left list, after the filter.</summary>
+    public ObservableCollection<ContextItemViewModel> Contexts { get; } = [];
+
+    /// <summary>Migrations of the open DbContext, oldest first.</summary>
+    public ObservableCollection<MigrationRowViewModel> Migrations { get; } = [];
+
+    public ObservableCollection<EfProject> StartupCandidates { get; } = [];
+
+    public ObservableCollection<string> Frameworks { get; } = [];
+
+    public ObservableCollection<ScriptPoint> ScriptFromPoints { get; } = [];
+
+    public ObservableCollection<ScriptPoint> ScriptToPoints { get; } = [];
+
+    public ObservableCollection<OutputLineViewModel> Log { get; } = [];
+
+    /// <summary>Set by the view: asks a yes/no question (title, message, confirm button) and returns true on yes.</summary>
+    public Func<string, string, string, Task<bool>>? Confirm { get; set; }
+
+    [ObservableProperty] private string _statusMessage = "Ready.";
+
+    // Scan
+    [ObservableProperty] private string? _projectRoot;
+    [ObservableProperty] private string? _contextFilter;
+    [ObservableProperty] private string _scanSummary = "Scan a folder that holds your repositories to find the projects that use EF Core.";
+    [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private ContextItemViewModel? _selectedContext;
+
+    // Open context
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasContext), nameof(CanRun))]
+    private ContextItemViewModel? _openContext;
+    [ObservableProperty] private string _contextDetails = string.Empty;
+    [ObservableProperty] private EfProject? _selectedStartup;
+    [ObservableProperty] private string? _selectedFramework;
+    [ObservableProperty] private string? _environmentName;
+    [ObservableProperty] private string? _connection;
+    [ObservableProperty] private bool _build = true;
+    [ObservableProperty] private string? _startupWarning;
+    [ObservableProperty] private MigrationRowViewModel? _selectedMigration;
+    [ObservableProperty] private string _migrationsSummary = string.Empty;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(NewMigrationError))]
+    private string _newMigrationName = string.Empty;
+    [ObservableProperty] private string _migrationCode = string.Empty;
+    [ObservableProperty] private string? _migrationCodePath;
+    [ObservableProperty] private int _selectedTab;
+
+    // dotnet-ef
+    [ObservableProperty] private string _toolText = string.Empty;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanRun))]
+    private bool _toolMissing;
+    [ObservableProperty] private string? _toolManifest;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(InstallToolLabel))]
+    private bool _toolBroken;
+
+    // Running
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanRun))]
+    private bool _isRunning;
+    [ObservableProperty] private string? _lastCommand;
+
+    // Script
+    [ObservableProperty] private ScriptPoint? _scriptFrom;
+    [ObservableProperty] private ScriptPoint? _scriptTo;
+    [ObservableProperty] private bool _idempotent = true;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasScript))]
+    private string _scriptText = string.Empty;
+
+    public bool HasContext => OpenContext is not null;
+
+    public bool CanRun => HasContext && !IsRunning && !ToolMissing;
+
+    /// <summary>A global dotnet-ef that is there but doesn't run gets reinstalled (updated), not installed again.</summary>
+    public string InstallToolLabel => ToolBroken ? "Reinstall dotnet-ef" : "Install dotnet-ef";
+
+    public bool HasScript => ScriptText.Length > 0;
+
+    public bool HasMigrations => Migrations.Count > 0;
+
+    public bool HasFrameworks => Frameworks.Count > 0;
+
+    /// <summary>Why the name in the Add box can't be used yet (empty box: no message).</summary>
+    public string? NewMigrationError => OpenContext is null || NewMigrationName.Length == 0
+        ? null
+        : EfCommandBuilder.ValidateMigrationName(NewMigrationName, OpenContext.Context);
+
+    /// <summary>Loads the last scan and context. Runs once, the first time the tool is shown.</summary>
+    public async Task InitializeAsync()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _initialized = true;
+        _settings = _settingsStore.Load();
+        Build = _settings.Build;
+        Idempotent = _settings.IdempotentScripts;
+        ProjectRoot = _settings.ProjectRoot;
+        if (!string.IsNullOrWhiteSpace(ProjectRoot))
+        {
+            await ScanAsync();
+            if (_settings.LastContext is { } last && Contexts.FirstOrDefault(c => c.Key == last) is { } item)
+            {
+                SelectedContext = item;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- scanning
+
+    [RelayCommand]
+    private async Task ScanAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ProjectRoot) || !Directory.Exists(ProjectRoot))
+        {
+            ScanSummary = string.IsNullOrWhiteSpace(ProjectRoot)
+                ? "Pick the folder that holds your repositories."
+                : $"{ProjectRoot} doesn't exist.";
+            return;
+        }
+
+        var keep = OpenContext?.Key;
+        await RescanAsync(keep);
+        _settings.ProjectRoot = _scannedRoot;
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>Scans again and opens <paramref name="keepKey"/> again, keeping known database states.</summary>
+    private async Task RescanAsync(string? keepKey, IReadOnlyDictionary<string, MigrationState>? states = null)
+    {
+        var root = Path.GetFullPath(ProjectRoot!);
+        try
+        {
+            IsScanning = true;
+            StatusMessage = $"Scanning {root}...";
+            _projects = await Task.Run(() => ProjectScanner.Scan(root));
+            _scannedRoot = root;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Scan failed: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            IsScanning = false;
+        }
+
+        _allItems.Clear();
+        foreach (var project in _projects)
+        {
+            _allItems.AddRange(project.Contexts.Select(c => new ContextItemViewModel(project, c, root)));
+        }
+
+        var contextCount = _allItems.Count;
+        var projectCount = _projects.Count(p => p.Contexts.Count > 0);
+        ScanSummary = contextCount == 0
+            ? _projects.Count == 0
+                ? "No project under this folder uses EF Core."
+                : $"{_projects.Count} project(s) reference EF Core, but no DbContext class was found."
+            : $"{contextCount} DbContext(s) in {projectCount} project(s).";
+        StatusMessage = "Ready.";
+
+        ApplyFilter();
+        var item = keepKey is null ? null : _allItems.FirstOrDefault(i => i.Key == keepKey);
+        if (item is null)
+        {
+            SelectedContext = null;
+            CloseContext();
+            return;
+        }
+
+        if (!Contexts.Contains(item))
+        {
+            ContextFilter = null;
+        }
+
+        // Re-open even when the same item is picked again: the scan made new objects.
+        _opening = true;
+        SelectedContext = item;
+        _opening = false;
+        await OpenAsync(item, states);
+    }
+
+    partial void OnContextFilterChanged(string? value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        var selected = SelectedContext;
+        Contexts.Clear();
+        foreach (var item in _allItems.Where(i => i.Matches(ContextFilter)))
+        {
+            Contexts.Add(item);
+        }
+
+        if (selected is not null && Contexts.Contains(selected))
+        {
+            _opening = true;
+            SelectedContext = selected;
+            _opening = false;
+        }
+    }
+
+    partial void OnSelectedContextChanged(ContextItemViewModel? value)
+    {
+        if (_opening || value is null || ReferenceEquals(value, OpenContext))
+        {
+            return;
+        }
+
+        _ = OpenAsync(value, null);
+    }
+
+    // ---------------------------------------------------------------- open context
+
+    private void CloseContext()
+    {
+        OpenContext = null;
+        Migrations.Clear();
+        StartupCandidates.Clear();
+        Frameworks.Clear();
+        MigrationCode = string.Empty;
+        MigrationCodePath = null;
+        OnPropertyChanged(nameof(HasMigrations));
+    }
+
+    private async Task OpenAsync(ContextItemViewModel item, IReadOnlyDictionary<string, MigrationState>? states)
+    {
+        _opening = true;
+        try
+        {
+            var sameContext = OpenContext?.Key == item.Key;
+            OpenContext = item;
+            var project = item.Project;
+            var ctx = item.Context;
+
+            Migrations.Clear();
+            foreach (var m in ctx.Migrations)
+            {
+                Migrations.Add(new MigrationRowViewModel(m)
+                {
+                    State = states?.GetValueOrDefault(m.Id) ?? MigrationState.Unknown,
+                });
+            }
+
+            OnPropertyChanged(nameof(HasMigrations));
+            OnPropertyChanged(nameof(NewMigrationError));
+            SelectedMigration = null;
+            MigrationCode = string.Empty;
+            MigrationCodePath = null;
+
+            var details = new List<string> { project.Name };
+            if (project.EfVersion is { } v)
+            {
+                details.Add($"EF Core {v}");
+            }
+
+            if (ctx.Migrations.Count > 0 && Path.GetDirectoryName(ctx.Migrations[^1].DesignerPath) is { } folder)
+            {
+                details.Add($"migrations in {Path.GetRelativePath(project.Directory, folder)}");
+            }
+
+            ContextDetails = string.Join("  ·  ", details);
+
+            StartupCandidates.Clear();
+            foreach (var candidate in StartupProjects.Candidates(project, _projects))
+            {
+                StartupCandidates.Add(candidate);
+            }
+
+            var savedStartup = _settings.StartupProjects.GetValueOrDefault(project.ProjectPath);
+            SelectedStartup = StartupCandidates.FirstOrDefault(c => c.ProjectPath == savedStartup) ?? StartupCandidates.FirstOrDefault();
+            UpdateStartupDetails();
+            EnvironmentName = _settings.Environments.GetValueOrDefault(project.ProjectPath);
+            if (!sameContext)
+            {
+                Connection = null;
+                ScriptText = string.Empty;
+            }
+
+            RebuildScriptPoints();
+            UpdateMigrationsSummary();
+            _settings.LastContext = item.Key;
+            _settingsStore.Save(_settings);
+        }
+        finally
+        {
+            _opening = false;
+        }
+
+        await CheckToolAsync(force: false);
+    }
+
+    partial void OnSelectedStartupChanged(EfProject? value)
+    {
+        if (_opening || value is null || OpenContext is null)
+        {
+            return;
+        }
+
+        UpdateStartupDetails();
+        _settings.StartupProjects[OpenContext.Project.ProjectPath] = value.ProjectPath;
+        _settingsStore.Save(_settings);
+    }
+
+    private void UpdateStartupDetails()
+    {
+        Frameworks.Clear();
+        if (SelectedStartup is not { } startup)
+        {
+            StartupWarning = null;
+            SelectedFramework = null;
+            return;
+        }
+
+        if (startup.TargetFrameworks.Count > 1)
+        {
+            foreach (var tf in startup.TargetFrameworks)
+            {
+                Frameworks.Add(tf);
+            }
+        }
+
+        SelectedFramework = Frameworks.FirstOrDefault();
+        OnPropertyChanged(nameof(HasFrameworks));
+        StartupWarning = startup.ReferencesEfDesign
+            ? null
+            : $"{startup.Name} doesn't reference Microsoft.EntityFrameworkCore.Design. dotnet ef needs it in the startup project (or the package came in another way and this is fine).";
+    }
+
+    partial void OnEnvironmentNameChanged(string? value)
+    {
+        if (_opening || OpenContext is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            _settings.Environments.Remove(OpenContext.Project.ProjectPath);
+        }
+        else
+        {
+            _settings.Environments[OpenContext.Project.ProjectPath] = value.Trim();
+        }
+
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnBuildChanged(bool value)
+    {
+        _settings.Build = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnIdempotentChanged(bool value)
+    {
+        _settings.IdempotentScripts = value;
+        _settingsStore.Save(_settings);
+    }
+
+    partial void OnSelectedMigrationChanged(MigrationRowViewModel? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        var path = value.Migration.CodePath ?? value.Migration.DesignerPath;
+        try
+        {
+            MigrationCode = File.ReadAllText(path);
+            MigrationCodePath = path;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MigrationCode = $"Couldn't read {path}: {ex.Message}";
+            MigrationCodePath = null;
+        }
+    }
+
+    private void RebuildScriptPoints()
+    {
+        ScriptFromPoints.Clear();
+        ScriptToPoints.Clear();
+        ScriptFromPoints.Add(new ScriptPoint("Empty database", "0"));
+        ScriptToPoints.Add(new ScriptPoint("Latest migration", null));
+        foreach (var m in Migrations)
+        {
+            ScriptFromPoints.Add(new ScriptPoint(m.Name, m.Id));
+            ScriptToPoints.Add(new ScriptPoint(m.Name, m.Id));
+        }
+
+        ScriptFrom = ScriptFromPoints[0];
+        ScriptTo = ScriptToPoints[0];
+    }
+
+    private void UpdateMigrationsSummary()
+    {
+        var applied = Migrations.Count(m => m.IsApplied);
+        var pending = Migrations.Count(m => m.IsPending);
+        MigrationsSummary = Migrations.Count == 0
+            ? "NO MIGRATIONS YET"
+            : applied + pending == 0
+                ? $"{Migrations.Count} MIGRATIONS  ·  DATABASE NOT CHECKED"
+                : $"{Migrations.Count} MIGRATIONS  ·  {applied} APPLIED  ·  {pending} PENDING";
+    }
+
+    private EfTarget? Target(bool? build = null) =>
+        OpenContext is { } item && SelectedStartup is { } startup
+            ? new EfTarget(item.Project, item.Context, startup)
+            {
+                EnvironmentName = EnvironmentName,
+                Connection = Connection,
+                Build = build ?? Build,
+                Framework = SelectedFramework,
+            }
+            : null;
+
+    // ---------------------------------------------------------------- dotnet-ef
+
+    private async Task CheckToolAsync(bool force)
+    {
+        if (OpenContext is not { } item)
+        {
+            return;
+        }
+
+        var dir = item.Project.Directory;
+        ToolManifest = Core.Services.ToolManifest.FindWithDotnetEf(dir);
+        var key = ToolManifest ?? "global";
+        if (force || !_toolStatus.TryGetValue(key, out var status))
+        {
+            status = await DotnetEfTool.CheckAsync(_runner, dir, ToolManifest);
+            _toolStatus[key] = status;
+
+            // The check runs quietly; when it fails, its output is the only clue to why.
+            if (status.State != ToolState.Ready)
+            {
+                if (Log.Count > 0)
+                {
+                    AppendLog(new OutputLine(OutputLevel.Info, string.Empty));
+                }
+
+                foreach (var line in status.Output)
+                {
+                    AppendLog(line);
+                }
+            }
+        }
+
+        var problem = status.Problem is { Length: > 0 } p ? $": {p}" : string.Empty;
+        ToolMissing = status.State != ToolState.Ready;
+        ToolBroken = status.State == ToolState.InstalledButFails;
+        ToolText = status.State switch
+        {
+            ToolState.Ready when ToolManifest is null => $"dotnet-ef {status.Version}",
+            ToolState.Ready => $"dotnet-ef {status.Version} (local tool)",
+            ToolState.NotRestored =>
+                $"This repository's tool manifest lists dotnet-ef, but it isn't restored. Restore the repository's tools ({Path.GetRelativePath(item.Project.RepoRoot, ToolManifest!)}).",
+            ToolState.InstalledButFails =>
+                $"dotnet-ef {status.InstalledVersion} is installed as a global tool, but dotnet ef doesn't run{problem}. The Output tab shows what it printed.",
+            _ => "dotnet-ef isn't installed. It's the .NET tool that runs migrations: install it once for your user.",
+        };
+    }
+
+    [RelayCommand]
+    private async Task InstallToolAsync()
+    {
+        if (OpenContext is not { } item || IsRunning)
+        {
+            return;
+        }
+
+        var command = ToolManifest is not null
+            ? EfCommandBuilder.RestoreTools(Path.GetDirectoryName(ToolManifest)!)
+            : ToolBroken
+                ? EfCommandBuilder.UpdateTool(item.Project.Directory)
+                : EfCommandBuilder.InstallTool(item.Project.Directory);
+        var result = await RunAsync(command);
+
+        // An older SDK fails `tool install` when the tool is there already: that's what the user wanted anyway.
+        if (result.Succeeded || (!result.Cancelled && DotnetEfTool.IsAlreadyInstalled(result.Lines)))
+        {
+            await CheckToolAsync(force: true);
+            StatusMessage = ToolMissing ? "dotnet-ef still doesn't run: see the output." : $"Ready: {ToolText}.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task UpdateToolAsync()
+    {
+        if (OpenContext is not { } item || IsRunning || ToolManifest is not null)
+        {
+            return;
+        }
+
+        if (await RunAsync(EfCommandBuilder.UpdateTool(item.Project.Directory)) is { Succeeded: true })
+        {
+            await CheckToolAsync(force: true);
+            StatusMessage = $"Ready: {ToolText}.";
+        }
+    }
+
+    // ---------------------------------------------------------------- commands
+
+    /// <summary>Runs a command, streaming its output to the log.</summary>
+    private async Task<RunResult> RunAsync(EfCommand command)
+    {
+        using var cts = new CancellationTokenSource();
+        _running = cts;
+        IsRunning = true;
+        SelectedTab = OutputTab;
+        LastCommand = command.DisplayText;
+        StatusMessage = $"{command.Title}...";
+        if (Log.Count > 0)
+        {
+            AppendLog(new OutputLine(OutputLevel.Info, string.Empty));
+        }
+
+        AppendLog(new OutputLine(OutputLevel.Command, "> " + command.DisplayText));
+        try
+        {
+            // JSON (data lines) is for the app: the log shows what it means instead.
+            var result = await _runner.RunAsync(command, line =>
+            {
+                if (line.Level != OutputLevel.Data)
+                {
+                    _post(() => AppendLog(line));
+                }
+            }, cts.Token);
+            if (!result.Succeeded && !result.Cancelled)
+            {
+                StatusMessage = $"{command.Title} failed: {EfOutput.FirstError(result.Lines) ?? $"exit code {result.ExitCode}"}";
+            }
+            else if (result.Cancelled)
+            {
+                StatusMessage = $"{command.Title}: cancelled.";
+            }
+
+            return result;
+        }
+        finally
+        {
+            _running = null;
+            IsRunning = false;
+        }
+    }
+
+    private void AppendLog(OutputLine line)
+    {
+        Log.Add(new OutputLineViewModel(line));
+        while (Log.Count > MaxLogLines)
+        {
+            Log.RemoveAt(0);
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel() => _running?.Cancel();
+
+    [RelayCommand]
+    private void ClearLog() => Log.Clear();
+
+    /// <summary>Asks the database which migrations it has.</summary>
+    [RelayCommand]
+    private Task CheckDatabaseAsync() => CheckDatabaseCoreAsync(build: null);
+
+    private async Task CheckDatabaseCoreAsync(bool? build)
+    {
+        if (!CanRun || Target(build) is not { } target)
+        {
+            return;
+        }
+
+        var result = await RunAsync(EfCommandBuilder.ListMigrations(target));
+        if (!result.Succeeded)
+        {
+            return;
+        }
+
+        var list = EfOutput.ParseMigrationList(result.Lines);
+        if (list is null)
+        {
+            StatusMessage = "dotnet ef didn't return a migration list: see the output.";
+            return;
+        }
+
+        var byId = list.ToDictionary(m => m.Id, StringComparer.Ordinal);
+        foreach (var row in Migrations)
+        {
+            row.State = byId.TryGetValue(row.Id, out var s) && s.Applied is { } applied
+                ? applied ? MigrationState.Applied : MigrationState.Pending
+                : MigrationState.Unknown;
+        }
+
+        UpdateMigrationsSummary();
+        foreach (var m in list)
+        {
+            AppendLog(new OutputLine(OutputLevel.Info, $"{(m.Applied switch { true => "applied ", false => "pending ", null => "unknown " })} {m.Id}"));
+        }
+
+        // The script tab starts from what the database has: the SQL of the pending migrations.
+        if (Migrations.LastOrDefault(m => m.IsApplied) is { } lastApplied)
+        {
+            ScriptFrom = ScriptFromPoints.FirstOrDefault(p => p.Value == lastApplied.Id) ?? ScriptFrom;
+        }
+
+        var unknown = list.Any(m => m.Applied is null);
+        var pending = Migrations.Count(m => m.IsPending);
+        StatusMessage = unknown
+            ? "Couldn't reach the database to see which migrations it has: see the output."
+            : pending == 0
+                ? "The database is up to date."
+                : $"{pending} migration(s) not applied to the database yet.";
+    }
+
+    [RelayCommand]
+    private async Task AddMigrationAsync()
+    {
+        if (!CanRun || OpenContext is not { } item || Target() is not { } target)
+        {
+            return;
+        }
+
+        var name = NewMigrationName.Trim();
+        if (EfCommandBuilder.ValidateMigrationName(name, item.Context) is { } error)
+        {
+            StatusMessage = error;
+            return;
+        }
+
+        var result = await RunAsync(EfCommandBuilder.AddMigration(target, name));
+        if (!result.Succeeded)
+        {
+            return;
+        }
+
+        NewMigrationName = string.Empty;
+        var states = CurrentStates();
+        var known = states.Values.Any(s => s != MigrationState.Unknown);
+        await RescanAsync(item.Key, states);
+        if (known)
+        {
+            foreach (var row in Migrations.Where(r => !states.ContainsKey(r.Id)))
+            {
+                row.State = MigrationState.Pending;
+            }
+
+            UpdateMigrationsSummary();
+        }
+
+        SelectedMigration = Migrations.FirstOrDefault(m => m.Name == name) ?? Migrations.LastOrDefault();
+        StatusMessage = $"Added migration {name}. Look at its code before you apply it.";
+        SelectedTab = CodeTab;
+    }
+
+    [RelayCommand]
+    private async Task RemoveLastMigrationAsync()
+    {
+        if (!CanRun || OpenContext is not { } item || Target() is not { } target || Migrations.LastOrDefault() is not { } last)
+        {
+            return;
+        }
+
+        var force = last.IsApplied;
+        var message = force
+            ? $"{last.Name} is applied to the database. Remove it and revert it there first? Its Down code runs on the database, then its files are deleted and the model snapshot goes back one step."
+            : last.IsUnknown
+                ? $"Remove {last.Name}? Its files are deleted and the model snapshot goes back one step. If the database already has it, dotnet ef refuses: check the database first to revert it too."
+                : $"Remove {last.Name}? Its files are deleted and the model snapshot goes back one step.";
+        if (!await AskAsync("Remove migration", message, force ? "Revert and remove" : "Remove"))
+        {
+            return;
+        }
+
+        var states = CurrentStates();
+        var result = await RunAsync(EfCommandBuilder.RemoveMigration(target, force));
+        if (result.Succeeded)
+        {
+            await RescanAsync(item.Key, states);
+            StatusMessage = $"Removed migration {last.Name}.";
+        }
+    }
+
+    [RelayCommand]
+    private Task UpdateToLatestAsync() => UpdateDatabaseAsync(null);
+
+    [RelayCommand]
+    private Task UpdateToSelectedAsync() =>
+        SelectedMigration is { } selected ? UpdateDatabaseAsync(selected.Id) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RevertAllAsync() => UpdateDatabaseAsync("0");
+
+    private async Task UpdateDatabaseAsync(string? migration)
+    {
+        if (!CanRun || OpenContext is not { } item || Target() is not { } target)
+        {
+            return;
+        }
+
+        if (!await AskAsync("Update database", UpdateMessage(item, migration), migration == "0" ? "Revert all" : "Update database"))
+        {
+            return;
+        }
+
+        var result = await RunAsync(EfCommandBuilder.UpdateDatabase(target, migration));
+        if (result.Succeeded)
+        {
+            // It just built: ask the database what it has now, without building again.
+            await CheckDatabaseCoreAsync(build: false);
+        }
+    }
+
+    /// <summary>What an update will do, as far as the app knows.</summary>
+    internal string UpdateMessage(ContextItemViewModel item, string? migration)
+    {
+        var where = string.IsNullOrWhiteSpace(EnvironmentName) ? string.Empty : $" ({EnvironmentName.Trim()} environment)";
+        var connection = string.IsNullOrWhiteSpace(Connection) ? "the connection string the app configures" : "the connection string you typed";
+        var known = Migrations.Any(m => !m.IsUnknown);
+        var lastApplied = known ? Migrations.Select((m, i) => (m, i)).LastOrDefault(x => x.m.IsApplied) : default;
+        var lastAppliedIndex = known && lastApplied.m is not null ? lastApplied.i : -1;
+        var targetIndex = migration switch
+        {
+            null => Migrations.Count - 1,
+            "0" => -1,
+            _ => Migrations.Select((m, i) => (m, i)).FirstOrDefault(x => x.m.Id == migration).i,
+        };
+
+        string what;
+        if (!known)
+        {
+            what = migration switch
+            {
+                null => $"Apply every migration of {item.Context.Name} that the database doesn't have yet?",
+                "0" => $"Revert every migration of {item.Context.Name}? Their Down code runs and can drop tables and columns with their data.",
+                _ => $"Move the database to {Migrations.FirstOrDefault(m => m.Id == migration)?.Name ?? migration}? Later migrations, if applied, are reverted: their Down code can drop data.",
+            };
+        }
+        else if (targetIndex < lastAppliedIndex)
+        {
+            var reverted = Migrations.Skip(targetIndex + 1).Take(lastAppliedIndex - targetIndex).Select(m => m.Name).ToList();
+            what = $"Revert {reverted.Count} migration(s): {string.Join(", ", reverted)}? Their Down code runs and can drop tables and columns with their data.";
+        }
+        else
+        {
+            var applied = Migrations.Skip(lastAppliedIndex + 1).Take(targetIndex - lastAppliedIndex).Select(m => m.Name).ToList();
+            what = applied.Count == 0
+                ? "The database already has these migrations. Run the update anyway?"
+                : $"Apply {applied.Count} migration(s): {string.Join(", ", applied)}?";
+        }
+
+        return $"{what}\n\nThe database is the one {SelectedStartup?.Name} connects to{where}, with {connection}.";
+    }
+
+    [RelayCommand]
+    private async Task GenerateScriptAsync()
+    {
+        if (!CanRun || Target() is not { } target)
+        {
+            return;
+        }
+
+        var folder = Path.Combine(Path.GetTempPath(), "EfMigrationsUI");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, $"script-{Guid.NewGuid():N}.sql");
+        try
+        {
+            var result = await RunAsync(EfCommandBuilder.Script(target, ScriptFrom?.Value, ScriptTo?.Value, Idempotent, file));
+            if (result.Succeeded && File.Exists(file))
+            {
+                ScriptText = await File.ReadAllTextAsync(file);
+                SelectedTab = ScriptTab;
+                StatusMessage = $"SQL script ready ({ScriptText.Split('\n').Length} lines). Save it or copy it from the SQL tab.";
+            }
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A temp file left behind is harmless.
+            }
+        }
+    }
+
+    /// <summary>Asks whether the model changed since the last migration (EF Core 8 and later).</summary>
+    [RelayCommand]
+    private async Task CheckModelChangesAsync()
+    {
+        if (!CanRun || OpenContext is not { } item || Target() is not { } target)
+        {
+            return;
+        }
+
+        if (item.Project.EfVersion is { } v && int.TryParse(v.Split('.')[0], System.Globalization.CultureInfo.InvariantCulture, out var major) && major < 8)
+        {
+            StatusMessage = $"Checking for model changes needs EF Core 8 or later (this project uses {v}).";
+            return;
+        }
+
+        var result = await RunAsync(EfCommandBuilder.HasPendingModelChanges(target));
+        if (result.Succeeded)
+        {
+            StatusMessage = "No model changes since the last migration.";
+        }
+        else if (!result.Cancelled && result.Lines.Any(l => l.Text.Contains("Changes have been made", StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusMessage = "The model has changes that no migration has yet: add a migration.";
+        }
+    }
+
+    private Dictionary<string, MigrationState> CurrentStates() =>
+        Migrations.ToDictionary(m => m.Id, m => m.State, StringComparer.Ordinal);
+
+    private async Task<bool> AskAsync(string title, string message, string confirm) =>
+        Confirm is null || await Confirm(title, message, confirm);
+
+    /// <summary>Writes the generated script to <paramref name="path"/>.</summary>
+    public async Task SaveScriptAsync(string path)
+    {
+        try
+        {
+            await File.WriteAllTextAsync(path, ScriptText);
+            StatusMessage = $"Saved the script to {path}.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Couldn't save the script: {ex.Message}";
+        }
+    }
+
+    /// <summary>The whole log as text, for the clipboard.</summary>
+    public string LogText() => string.Join(Environment.NewLine, Log.Select(l => l.Text));
+
+    /// <summary>Stops a running command (the window is closing).</summary>
+    public void CancelRunning() => _running?.Cancel();
+
+    public void Dispose() => CancelRunning();
+
+    /// <summary>Messages also show in the hub's status toast.</summary>
+    partial void OnStatusMessageChanged(string value)
+    {
+        if (value.Length > 0 && value != "Ready.")
+        {
+            _host.Notifier.ShowInfo(value);
+        }
+    }
+}

@@ -1,4 +1,6 @@
 using DevToolsHub.Abstractions;
+using DevToolsHub.EfMigrations.UI;
+using DevToolsHub.HttpFile.UI;
 using DevToolsHub.Toolbox.UI;
 
 namespace DevToolsHub;
@@ -9,7 +11,12 @@ namespace DevToolsHub;
 /// </summary>
 internal static class ModuleCatalog
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [.. ToolboxModules.All];
+    public static IReadOnlyList<IToolModule> All { get; } =
+    [
+        new EfMigrationsModule(),
+        new HttpFileModule(),
+        .. ToolboxModules.All,
+    ];
 
     public static string GroupTitle(ToolGroup group) => group switch
     {
