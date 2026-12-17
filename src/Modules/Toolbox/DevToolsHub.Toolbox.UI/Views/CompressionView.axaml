@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.CompressionView"
+             x:DataType="vm:CompressionViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,12,0,0" IsVisible="{Binding HasError}">
+            <TextBlock Text="{Binding Error}" />
+        </Border>
+        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,10,0,0" Text="{Binding Summary}" />
+        <Grid ColumnDefinitions="*,16,*">
+            <Border Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="TEXT" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                            <Button Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Text}">Copy</Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Text}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="COMPRESSED (BASE64)" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" Margin="0,0,8,0" ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding PasteCompressedCommand}">Paste</Button>
+                            <Button Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Compressed}">Copy</Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Compressed}" AcceptsReturn="True" TextWrapping="Wrap"
+                             PlaceholderText="H4sIAAAAAAAA... (GZip, zlib, Deflate or Brotli, recognised on its own)" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

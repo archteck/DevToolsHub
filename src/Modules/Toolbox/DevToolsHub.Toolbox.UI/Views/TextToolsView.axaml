@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.TextToolsView"
+             x:DataType="vm:TextToolsViewModel">
+    <TabControl Classes="Pages" Padding="0,12,0,0">
+        <TabItem Header="Case and lines">
+            <Border Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Classes="Section" Text="CASE" VerticalAlignment="Center" Margin="0,0,12,0" />
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Cases}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TextCaseOption">
+                                        <Button Classes="Small" Margin="0,0,6,6"
+                                                Command="{Binding $parent[ItemsControl].((vm:TextToolsViewModel)DataContext).ToCaseCommand}"
+                                                CommandParameter="{Binding}">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                                <Button Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Text}">Copy</Button>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Classes="Section" Text="LINES" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="SortAscending">Sort A→Z</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="SortDescending">Sort Z→A</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="Unique">Remove duplicates</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="RemoveEmpty">Remove empty</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="Trim">Trim</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="Reverse">Reverse</Button>
+                            <Button Classes="Small" Command="{Binding LinesCommand}" CommandParameter="Number">Number</Button>
+                            <CheckBox Margin="8,0,0,0" IsChecked="{Binding IgnoreCase}">Ignore case</CheckBox>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding Stats}" />
+                    <TextBox Classes="Mono" Text="{Binding Text}" AcceptsReturn="True" AcceptsTab="True"
+                             PlaceholderText="Paste text: each line is converted on its own (OrderItemId → order_item_id)" />
+                </DockPanel>
+            </Border>
+        </TabItem>
+        <TabItem Header="Compare lists">
+            <Grid RowDefinitions="*,12,*">
+                <Grid ColumnDefinitions="*,16,*">
+                    <Border Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Classes="Section" Text="LIST A" Margin="0,0,0,8" />
+                            <TextBox Classes="Mono" Text="{Binding ListA}" AcceptsReturn="True" PlaceholderText="One item per line" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <TextBlock Classes="Section" Text="LIST B" VerticalAlignment="Center" />
+                                <CheckBox Grid.Column="1" IsChecked="{Binding IgnoreCase}">Ignore case</CheckBox>
+                            </Grid>
+                            <TextBox Classes="Mono" Text="{Binding ListB}" AcceptsReturn="True" PlaceholderText="One item per line" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="Title" FontSize="15" Margin="0,0,0,8" Text="{Binding ListSummary}" />
+                        <Grid ColumnDefinitions="*,12,*,12,*">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                    <TextBlock Classes="Section" Text="ONLY IN A" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding OnlyInA}">Copy</Button>
+                                </Grid>
+                                <TextBox Classes="Mono" Text="{Binding OnlyInA}" IsReadOnly="True" AcceptsReturn="True" />
+                            </DockPanel>
+                            <DockPanel Grid.Column="2">
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                    <TextBlock Classes="Section" Text="ONLY IN B" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding OnlyInB}">Copy</Button>
+                                </Grid>
+                                <TextBox Classes="Mono" Text="{Binding OnlyInB}" IsReadOnly="True" AcceptsReturn="True" />
+                            </DockPanel>
+                            <DockPanel Grid.Column="4">
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                    <TextBlock Classes="Section" Text="IN BOTH" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding InBoth}">Copy</Button>
+                                </Grid>
+                                <TextBox Classes="Mono" Text="{Binding InBoth}" IsReadOnly="True" AcceptsReturn="True" />
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>

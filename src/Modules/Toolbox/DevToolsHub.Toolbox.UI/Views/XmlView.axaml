@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
+             x:Class="DevToolsHub.Toolbox.UI.Views.XmlView"
+             x:DataType="vm:XmlViewModel">
+    <Grid RowDefinitions="3*,12,2*">
+        <Grid ColumnDefinitions="*,16,*">
+            <Border Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="XML" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding OpenCommand}">Open...</Button>
+                            <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="True"
+                             PlaceholderText="A .csproj, web.config, .resx, SOAP message..." />
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="FORMATTED" VerticalAlignment="Center" />
+                        <CheckBox Grid.Column="1" Margin="0,0,12,0" IsChecked="{Binding AttributesOnNewLines}">Attributes on new lines</CheckBox>
+                        <CheckBox Grid.Column="2" Margin="0,0,12,0" IsChecked="{Binding Minify}">Minify</CheckBox>
+                        <Button Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
+                    </Grid>
+                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                </DockPanel>
+            </Border>
+        </Grid>
+        <Border Grid.Row="2" Classes="Card" Padding="16,12">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,6">
+                    <TextBlock Classes="Section" Text="XPATH" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox Grid.Column="1" Classes="Mono" Text="{Binding XPath}" PlaceholderText="//PackageReference[@Include='Serilog']/@Version" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding XPathSummary}" TextWrapping="Wrap" />
+                <ListBox Classes="Plain" ItemsSource="{Binding Hits}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="core:XPathHit">
+                            <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

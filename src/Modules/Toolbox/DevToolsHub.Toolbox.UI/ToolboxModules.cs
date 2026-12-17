@@ -26,6 +26,11 @@ public static class ToolboxModules
         new WebConfigTransformTool(),
         new AssemblyInfoTool(),
         new MachineKeyTool(),
+        new SqlFormatterTool(),
+        new XmlTool(),
+        new TextToolsTool(),
+        new NumberBaseTool(),
+        new CompressionTool(),
     ];
 }
 
@@ -328,9 +333,94 @@ public sealed class MachineKeyTool : IToolModule
 
     public ToolGroup Group => ToolGroup.WebServerAndSql;
 
-    public string Badge => "KEY";
+    public string Badge => "MK";
 
     public IReadOnlyList<string> Keywords { get; } = ["machinekey", "machine key", "iis", "web farm", "viewstate", "forms authentication", "web.config"];
 
     public object CreateViewModel(IToolHost host) => new MachineKeyViewModel(host);
+}
+
+public sealed class SqlFormatterTool : IToolModule
+{
+    public string Id => "sql-formatter";
+
+    public string Title => "SQL formatter";
+
+    public string Description => "Format T-SQL, and put the parameter values of EF Core logs and sp_executesql into the query";
+
+    public ToolGroup Group => ToolGroup.WebServerAndSql;
+
+    public string Badge => "FMT";
+
+    public IReadOnlyList<string> Keywords { get; } = ["sql", "format", "beautify", "ef core", "log", "parameters", "sp_executesql", "profiler", "t-sql"];
+
+    public object CreateViewModel(IToolHost host) => new SqlFormatterViewModel(host);
+}
+
+public sealed class XmlTool : IToolModule
+{
+    public string Id => "xml";
+
+    public string Title => "XML and XPath";
+
+    public string Description => "Format or minify XML and query it with XPath";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => "XML";
+
+    public IReadOnlyList<string> Keywords { get; } = ["xml", "xpath", "format", "csproj", "config", "resx", "minify"];
+
+    public object CreateViewModel(IToolHost host) => new XmlViewModel(host);
+}
+
+public sealed class TextToolsTool : IToolModule
+{
+    public string Id => "text-tools";
+
+    public string Title => "Text and lists";
+
+    public string Description => "Change case, sort and clean lines, count words, compare two lists";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => "ab";
+
+    public IReadOnlyList<string> Keywords { get; } = ["case", "camel", "pascal", "snake", "kebab", "sort", "lines", "duplicates", "count", "words", "list", "compare"];
+
+    public object CreateViewModel(IToolHost host) => new TextToolsViewModel(host);
+}
+
+public sealed class NumberBaseTool : IToolModule
+{
+    public string Id => "number-base";
+
+    public string Title => "Number bases";
+
+    public string Description => "Decimal, hex, binary and octal, and how a number looks as int or long";
+
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
+
+    public string Badge => "0x";
+
+    public IReadOnlyList<string> Keywords { get; } = ["hex", "binary", "octal", "decimal", "base", "two's complement", "int", "long"];
+
+    public object CreateViewModel(IToolHost host) => new NumberBaseViewModel(host);
+}
+
+public sealed class CompressionTool : IToolModule
+{
+    public string Id => "compression";
+
+    public string Title => "GZip and Brotli";
+
+    public string Description => "Text to compressed Base64 and back: GZip, Deflate, zlib, Brotli";
+
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
+
+    public string Badge => "GZ";
+
+    public IReadOnlyList<string> Keywords { get; } = ["gzip", "deflate", "brotli", "zlib", "compress", "decompress", "base64"];
+
+    public object CreateViewModel(IToolHost host) => new CompressionViewModel(host);
 }

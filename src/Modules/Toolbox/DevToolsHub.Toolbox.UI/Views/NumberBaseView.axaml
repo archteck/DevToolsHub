@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.NumberBaseView"
+             x:DataType="vm:NumberBaseViewModel">
+    <UserControl.Styles>
+        <Style Selector="Grid.Row">
+            <Setter Property="Margin" Value="0,6" />
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+        <Border Classes="Card" Padding="16,12">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="Section" Text="NUMBER" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Classes="Mono" FontSize="16" Text="{Binding Input}" PlaceholderText="255, 0xFF, 0b1111_1111, 0o377, -42" />
+                    <ComboBox Grid.Column="1" Margin="8,0" MinWidth="200" ItemsSource="{Binding Bases}" SelectedItem="{Binding SelectedBase}"
+                              PlaceholderText="Guess from 0x / 0b / 0o">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:BaseOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="2" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                </Grid>
+                <Border Classes="Banner Warning" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding Error}" />
+                </Border>
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="16,8">
+            <StackPanel>
+                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
+                    <TextBlock Classes="Hint" Text="Decimal" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Base10}" TextWrapping="Wrap" />
+                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Base10}">Copy</Button>
+                </Grid>
+                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
+                    <TextBlock Classes="Hint" Text="Hexadecimal" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Hex}" TextWrapping="Wrap" />
+                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Hex}">Copy</Button>
+                </Grid>
+                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
+                    <TextBlock Classes="Hint" Text="Binary" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Binary}" TextWrapping="Wrap" />
+                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Binary}">Copy</Button>
+                </Grid>
+                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
+                    <TextBlock Classes="Hint" Text="Octal" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Octal}" TextWrapping="Wrap" />
+                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Octal}">Copy</Button>
+                </Grid>
+                <Grid Classes="Row" ColumnDefinitions="170,*">
+                    <TextBlock Classes="Hint" Text="As int (32-bit)" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Signed32}" />
+                </Grid>
+                <Grid Classes="Row" ColumnDefinitions="170,*">
+                    <TextBlock Classes="Hint" Text="As long (64-bit)" VerticalAlignment="Center" />
+                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Signed64}" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
