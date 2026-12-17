@@ -1,6 +1,9 @@
 using DevToolsHub.Abstractions;
 using DevToolsHub.EfMigrations.UI;
 using DevToolsHub.HttpFile.UI;
+using DevToolsHub.DotnetEnv.UI;
+using DevToolsHub.Secrets.UI;
+using DevToolsHub.Packages.UI;
 using DevToolsHub.Toolbox.UI;
 
 namespace DevToolsHub;
@@ -15,6 +18,9 @@ internal static class ModuleCatalog
     [
         new EfMigrationsModule(),
         new HttpFileModule(),
+        new DotnetEnvModule(),
+        new SecretsModule(),
+        new PackagesModule(),
         .. ToolboxModules.All,
     ];
 

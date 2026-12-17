@@ -205,6 +205,13 @@ coverage*.xml
 coverage*.info
 *.snupkg
 **/[Pp]ackages/*
+# ...but not the NuGet packages tool of the hub
+!src/Modules/Packages/
+!src/Modules/Packages/**
+!tests/DevToolsHub.Tests/Packages/
+!tests/DevToolsHub.Tests/Packages/**
+src/Modules/Packages/**/[Bb]in/
+src/Modules/Packages/**/[Oo]bj/
 !**/[Pp]ackages/build/
 *.appx
 *.appxbundle

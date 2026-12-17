@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Packages.UI.ViewModels"
+             x:Class="DevToolsHub.Packages.UI.Views.PackagesView"
+             x:DataType="vm:PackagesViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Ctrl+F5" Command="{Binding RefreshCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.Header">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        </Style>
+        <Style Selector="Border.Pill.muted">
+            <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
+        </Style>
+        <Style Selector="Border.Pill">
+            <Setter Property="Margin" Value="0,0,4,2" />
+        </Style>
+        <Style Selector="ListBox.Plain > ListBoxItem">
+            <Setter Property="Padding" Value="10,7" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+        <!-- Folder, scan, feeds -->
+        <Border Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder with your solution, or a folder of repositories" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}"
+                            ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
+                            ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Classes="Hint" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="Hint" Margin="12,0,0,0" Text="{Binding LookupProgress}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="Hint" Margin="12,0,0,0" Text="{Binding FeedsText}" TextTrimming="CharacterEllipsis"
+                               MaxWidth="420" VerticalAlignment="Center"
+                               ToolTip.Tip="Package sources from your NuGet.Config files. (login) = a username and PAT are set for it." />
+                </Grid>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+                <Border Classes="Banner" IsVisible="{Binding NeedsSignIn}"
+                        Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SignInText}" />
+                        <Button Grid.Column="1" Margin="8,0,0,0" Classes="accent" Command="{Binding SignInCommand}"
+                                IsEnabled="{Binding !IsSigningIn}"
+                                ToolTip.Tip="Uses the Azure Artifacts Credential Provider, like dotnet restore --interactive">Sign in</Button>
+                        <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                                             Text="{Binding SignInMessage}"
+                                             IsVisible="{Binding SignInMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,12,330">
+            <!-- Middle: packages -->
+            <Border Classes="Card" Padding="0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="14,12">
+                        <TextBox Text="{Binding PackageFilterText}" PlaceholderText="Filter packages" />
+                        <ComboBox Grid.Column="1" Margin="6,0,0,0" MinWidth="150" MaxWidth="220" ItemsSource="{Binding Projects}"
+                                  SelectedItem="{Binding SelectedProject}" ToolTip.Tip="Show the packages of one project">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProjectItemViewModel">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <ComboBox Grid.Column="2" Margin="6,0,0,0" MinWidth="150" ItemsSource="{x:Static vm:PackagesViewModel.FilterNames}"
+                                  SelectedIndex="{Binding FilterIndex}" />
+                        <CheckBox Grid.Column="3" Margin="10,0,0,0" IsChecked="{Binding IncludePrerelease}">Prerelease</CheckBox>
+                    </Grid>
+
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+                        <WrapPanel Orientation="Horizontal">
+                            <Button Command="{Binding UpdateAllCommand}" IsEnabled="{Binding HasScan}" Margin="0,0,8,0"
+                                    ToolTip.Tip="Update every outdated package in the list above">Update outdated in list</Button>
+                            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="up to" />
+                            <ComboBox MinWidth="140" ItemsSource="{x:Static vm:PackagesViewModel.LevelNames}" SelectedIndex="{Binding BulkLevelIndex}"
+                                      ToolTip.Tip="Patch keeps major.minor; minor keeps the major version." />
+                        </WrapPanel>
+                    </Border>
+
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,120,80,150" Margin="16,0,22,6">
+                        <TextBlock Classes="Header" Text="PACKAGE" />
+                        <TextBlock Grid.Column="1" Classes="Header" Text="IN USE" />
+                        <TextBlock Grid.Column="2" Classes="Header" Text="LATEST" />
+                        <TextBlock Grid.Column="3" Classes="Header" Text="STATUS" />
+                    </Grid>
+                    <Panel Margin="6,0,6,6">
+                        <ListBox Classes="Plain" ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PackageRowViewModel">
+                                    <Grid ColumnDefinitions="*,120,80,150">
+                                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Id}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="Hint" Text="{Binding ProjectsText}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Classes="Mono" Text="{Binding VersionsText}" TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" ToolTip.Tip="{Binding VersionsText}" />
+                                        <TextBlock Grid.Column="2" Classes="Mono" Text="{Binding LatestText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <ItemsControl Grid.Column="3" ItemsSource="{Binding Badges}" VerticalAlignment="Center">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatusBadge">
+                                                    <Border Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarn}"
+                                                            Classes.info="{Binding IsInfo}" Classes.muted="{Binding IsMuted}" ToolTip.Tip="{Binding Tip}">
+                                                        <TextBlock Text="{Binding Text}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel IsVisible="{Binding !HasScan}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="420" Margin="16">
+                            <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No packages yet" />
+                            <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                                       Text="Pick a folder with .NET projects and press Scan. The project files, Directory.Build.props and Directory.Packages.props are read, and each package is checked on the feeds in your NuGet.Config (nuget.org by default)." />
+                        </StackPanel>
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <!-- Right: the selected package -->
+            <Border Grid.Column="2" Classes="Card" IsVisible="{Binding !HasPackage}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+                    <TextBlock Classes="Title" HorizontalAlignment="Center" Text="Pick a package" />
+                    <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="See where its version is set and change it." />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="14,12" IsVisible="{Binding HasPackage}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="Title" Text="{Binding DetailTitle}" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="1" Classes="Small" Margin="6,0,0,0" Click="OpenNuGet_OnClick" IsVisible="{Binding CanOpenNuGetOrg}"
+                                    ToolTip.Tip="Open the package's page on nuget.org">nuget.org</Button>
+                        </Grid>
+                        <TextBlock Classes="Hint" Text="{Binding DetailSubtitle}" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,10"
+                            IsVisible="{Binding DetailNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="{Binding DetailNote}" TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding TargetVersions}"
+                                      SelectedItem="{Binding SelectedTarget}" PlaceholderText="Pick a version" />
+                            <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding UseLatestCommand}">Latest</Button>
+                            <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding UpdateSelectedCommand}"
+                                    IsEnabled="{Binding CanUpdateSelected}" ToolTip.Tip="Writes the version into the ticked places only">Update</Button>
+                        </Grid>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding AlignCommand}"
+                                IsVisible="{Binding CanAlign}" Content="{Binding AlignText}" />
+                    </StackPanel>
+
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Margin="0,0,0,8" Text="WHERE THE VERSION IS SET" />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Slots}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SlotViewModel">
+                                    <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
+                                            <CheckBox Grid.RowSpan="2" VerticalAlignment="Top" IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsEditable}"
+                                                      ToolTip.Tip="Change this one" />
+                                            <TextBlock Grid.Column="1" Classes="Mono" FontWeight="SemiBold" Text="{Binding VersionText}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2" Classes="Subtle" Click="OpenFile_OnClick" ToolTip.Tip="Open the file">Open file</Button>
+                                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="Hint" Text="{Binding LocationText}" TextWrapping="Wrap" />
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Spacing="2" Margin="0,4,0,0">
+                                                <TextBlock Classes="Hint" Text="{Binding UsedByText}" TextWrapping="Wrap" />
+                                                <SelectableTextBlock FontSize="12" Text="{Binding Notes}" TextWrapping="Wrap" IsVisible="{Binding HasNotes}"
+                                                                     Foreground="{DynamicResource WarningForegroundBrush}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

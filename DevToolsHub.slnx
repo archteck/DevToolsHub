@@ -20,6 +20,18 @@
     <Project Path="src/Modules/HttpFile/DevToolsHub.HttpFile.Core/DevToolsHub.HttpFile.Core.csproj" />
     <Project Path="src/Modules/HttpFile/DevToolsHub.HttpFile.UI/DevToolsHub.HttpFile.UI.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/DotnetEnv/">
+    <Project Path="src/Modules/DotnetEnv/DevToolsHub.DotnetEnv.Core/DevToolsHub.DotnetEnv.Core.csproj" />
+    <Project Path="src/Modules/DotnetEnv/DevToolsHub.DotnetEnv.UI/DevToolsHub.DotnetEnv.UI.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Secrets/">
+    <Project Path="src/Modules/Secrets/DevToolsHub.Secrets.Core/DevToolsHub.Secrets.Core.csproj" />
+    <Project Path="src/Modules/Secrets/DevToolsHub.Secrets.UI/DevToolsHub.Secrets.UI.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Packages/">
+    <Project Path="src/Modules/Packages/DevToolsHub.Packages.Core/DevToolsHub.Packages.Core.csproj" />
+    <Project Path="src/Modules/Packages/DevToolsHub.Packages.UI/DevToolsHub.Packages.UI.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Toolbox/">
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />

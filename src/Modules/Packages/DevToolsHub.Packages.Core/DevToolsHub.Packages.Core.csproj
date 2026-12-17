@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the Packages tool does without any UI (was the Services and Models of the PackagesUI app). -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.Packages.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevToolsHub.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
+    <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+  </ItemGroup>
+</Project>
