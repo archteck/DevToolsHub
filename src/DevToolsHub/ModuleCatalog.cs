@@ -4,6 +4,8 @@ using DevToolsHub.HttpFile.UI;
 using DevToolsHub.DotnetEnv.UI;
 using DevToolsHub.Secrets.UI;
 using DevToolsHub.Packages.UI;
+using DevToolsHub.Collector.UI;
+using DevToolsHub.Kiota.UI;
 using DevToolsHub.Toolbox.UI;
 
 namespace DevToolsHub;
@@ -21,6 +23,8 @@ internal static class ModuleCatalog
         new DotnetEnvModule(),
         new SecretsModule(),
         new PackagesModule(),
+        new CollectorModule(),
+        new KiotaModule(),
         .. ToolboxModules.All,
     ];
 
