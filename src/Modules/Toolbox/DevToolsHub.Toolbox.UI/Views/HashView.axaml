@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.HashView"
+             x:DataType="vm:HashViewModel"
+             DragDrop.AllowDrop="True">
+    <Grid ColumnDefinitions="360,16,*">
+        <Border Classes="Card" Padding="16,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="Section" Text="INPUT" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                            <RadioButton GroupName="Source" IsChecked="{Binding IsTextMode}">Text</RadioButton>
+                            <RadioButton GroupName="Source" IsChecked="{Binding IsFileMode}">File</RadioButton>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Spacing="8" IsVisible="{Binding IsFileMode}">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"
+                                Command="{Binding ChooseFileCommand}">Choose a file...</Button>
+                        <TextBlock Classes="Hint" Text="Or drop a file on this tool. Any size: it is read in pieces." TextWrapping="Wrap" />
+                        <TextBlock FontWeight="SemiBold" Text="{Binding FileInfo}" IsVisible="{Binding HasFile}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding FilePath}" />
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
+                    <TextBlock Classes="Section" Text="HMAC KEY (OPTIONAL)" />
+                    <TextBox Classes="Mono" Text="{Binding HmacKey}" PlaceholderText="With a key, the values are HMACs" />
+                    <TextBlock Classes="Section" Text="COMPARE WITH" Margin="0,8,0,0" />
+                    <TextBox Classes="Mono" Text="{Binding Expected}" PlaceholderText="Paste the expected checksum (hex or Base64)" />
+                    <Border Classes="Pill" HorizontalAlignment="Left" IsVisible="{Binding HasMatchResult}"
+                            Classes.good="{Binding MatchFound}" Classes.bad="{Binding !MatchFound}">
+                        <TextBlock Text="{Binding MatchResult}" />
+                    </Border>
+                </StackPanel>
+                <TextBox Classes="Mono" Margin="0,8,0,0" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap"
+                         IsVisible="{Binding IsTextMode}" PlaceholderText="Type or paste the text (UTF-8)" />
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="Card" Padding="16,12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="Section" Text="VALUES" Margin="0,0,0,8" />
+                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Text="MD5 and SHA-1 are fine to check a download, never to protect passwords or sign data." />
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HashRow">
+                                <Border Margin="0,0,0,10" Padding="10,8" CornerRadius="8" BorderThickness="1"
+                                        BorderBrush="{DynamicResource CardBorderBrush}" Classes.match="{Binding Matches}">
+                                    <Border.Styles>
+                                        <Style Selector="Border.match">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource GoodBrush}" />
+                                            <Setter Property="Background" Value="{DynamicResource GoodBackgroundBrush}" />
+                                        </Style>
+                                    </Border.Styles>
+                                    <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                                            <TextBlock Classes="Hint" Text="checksum only" IsVisible="{Binding IsWeak}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="Small" Margin="6,0,0,0"
+                                                Command="{Binding $parent[ItemsControl].((vm:HashViewModel)DataContext).CopyCommand}"
+                                                CommandParameter="{Binding Hex}">Copy hex</Button>
+                                        <Button Grid.Column="2" Classes="Small" Margin="6,0,0,0"
+                                                Command="{Binding $parent[ItemsControl].((vm:HashViewModel)DataContext).CopyCommand}"
+                                                CommandParameter="{Binding Base64}">Base64</Button>
+                                        <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0" Classes="Mono"
+                                                             Text="{Binding Hex}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

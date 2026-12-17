@@ -18,7 +18,13 @@ Everything runs on your machine: no account, no telemetry, no keys.
 | **Test coverage** | Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time). |
 | **API client generator** | A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json`, remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app. |
 | **File ↔ Base64** | Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), images get a preview, and it can be saved with the right extension. |
+| **Text encoder** | Text to and from Base64, Base64URL, URL encoding, HTML entities, hex (UTF-8) and Unicode escapes, as you type. **Swap** takes the result back as the input. |
+| **JWT decoder** | Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. The signature is not checked: that needs the issuer's key. |
+| **Timestamps** | Unix seconds, milliseconds or microseconds, .NET ticks or a date, shown as ISO 8601 (UTC and local), RFC 1123, ticks and "3 days ago". |
 | **Password generator** | Passwords of any length from 4 to 1024, with the kinds of characters you choose, your own set of symbols, no look-alike characters if you want, and at least one character of each kind. Shows the entropy in bits. Uses the operating system's secure random number generator. |
+| **GUIDs** | New GUIDs, random (v4) or time-ordered (v7), in any format (with or without hyphens, braces, C# initializer), up to 1000 at a time. Paste a GUID to see its version, and for v7 when it was created. |
+| **Hashes and checksums** | MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or of a file of any size, HMACs with a key, and a check against the checksum you expect. |
+| **JSON formatter** | Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. |
 
 A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
 
@@ -33,6 +39,10 @@ A module that came from an app reads that app's settings the first time (and lea
 ![API client generator](docs/images/kiota.png)
 
 ![The password generator](docs/images/passwords.png)
+
+![JWT decoder](docs/images/jwt.png)
+
+![Hashes and checksums](docs/images/hashes.png)
 
 ## Using it
 
@@ -75,8 +85,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 2. **EfMigrationsUI and HttpFileUI as modules** (0.2.0), and the hub's own look.
 3. **SecretsUI, PackagesUI and DotnetEnvUI as modules** (0.3.0). Each tool still keeps its own folder; one folder shared by the project tools can come later.
 4. **CollectorUI and KiotaUiClient as modules** (1.0.0). The coverage history moves to the hub's own SQLite database (copied from CollectorUI the first time), Kiota's recent clients move to the settings file, and both log to the hub's log folder instead of Serilog.
-5. More small tools: text Base64, GUIDs, JWT, hashes, JSON, URLs, timestamps, then regex, diff, JSON to C#, certificates...
-6. The old apps get a last release that points to DevToolsHub and are archived.
+5. **More small tools** (1.1.0): text encoder, JWT, timestamps, GUIDs, hashes, JSON. The old apps point to DevToolsHub and are archived.
+6. Next ideas: regex tester, text diff, JSON to C# classes, certificates, cron expressions, colour converter...
 
 ## Building
 
