@@ -105,10 +105,84 @@ public class SettingsFlattenerTests
     {
         var vm = new AppSettingsViewModel(TestHost.Memory()) { BaseJson = Base, Filter = "ConnectionStrings" };
         Assert.Equal("ConnectionStrings:Default=Server=db;Database=Books" + Environment.NewLine, vm.Output);
-        vm.DoubleUnderscore = true;
+        vm.KeyStyle = SettingsKeyStyle.DoubleUnderscore;
         Assert.StartsWith("ConnectionStrings__Default=", vm.Output, StringComparison.Ordinal);
         vm.SelectedFormat = vm.Formats.Single(f => f.Format == SettingsOutputFormat.AzureAppService);
         Assert.Contains("\"name\": \"ConnectionStrings__Default\"", vm.Output, StringComparison.Ordinal);
+    }
+}
+
+public class CopyCycleTests
+{
+    private static readonly SettingEntry[] s_items = [new("A", "1"), new("B", "2")];
+
+    [Fact]
+    public void Walks_key_value_key_value_and_back()
+    {
+        var cycle = new CopyCycle(s_items);
+        Assert.Equal(new CopyStep(0, CopyPart.Key, "A"), cycle.Upcoming);
+        Assert.Equal("A", cycle.Next()!.Text);
+        Assert.Equal("1", cycle.Next()!.Text);
+        Assert.Equal("B", cycle.Next()!.Text);
+        Assert.Equal("2", cycle.Next()!.Text);
+        Assert.True(cycle.IsDone);
+        Assert.Null(cycle.Next());
+        Assert.Equal("B", cycle.Previous()!.Text);
+        Assert.Equal("1", cycle.Previous()!.Text);
+        Assert.Equal("A", cycle.Previous()!.Text);
+        Assert.Equal("A", cycle.Previous()!.Text);
+    }
+
+    [Fact]
+    public void Jumps_to_a_row()
+    {
+        var cycle = new CopyCycle(s_items);
+        Assert.Equal("2", cycle.MoveTo(1, CopyPart.Value)!.Text);
+        Assert.Null(cycle.Upcoming);
+        Assert.Null(cycle.MoveTo(5, CopyPart.Key));
+        Assert.Null(new CopyCycle([]).Previous());
+    }
+
+    [Fact]
+    public void View_model_copies_one_by_one_with_the_shortcuts()
+    {
+        var host = TestHost.Memory();
+        var vm = new AppSettingsViewModel(host)
+        {
+            BaseJson = """{ "Bookstore": { "PageSize": 20, "Name": "Books" } }""",
+            KeyStyle = SettingsKeyStyle.Dot,
+        };
+        vm.CopyMode = true;
+        Assert.True(vm.ShowGrid);
+        var shortcuts = (TestHost.FakeShortcuts)host.Shortcuts;
+        var clipboard = (TestHost.MemoryClipboard)host.Clipboard;
+        shortcuts.Run(AppSettingsViewModel.NextCommandName);
+        Assert.Equal("Bookstore.PageSize", clipboard.Text);
+        Assert.True(vm.Rows[0].IsValueNext);
+        shortcuts.Run(AppSettingsViewModel.NextCommandName);
+        Assert.Equal("20", clipboard.Text);
+        Assert.True(vm.Rows[1].IsKeyNext);
+        Assert.Contains("key of Bookstore.Name", vm.CycleStatus, StringComparison.Ordinal);
+        shortcuts.Run(AppSettingsViewModel.BackCommandName);
+        Assert.Equal("Bookstore.PageSize", clipboard.Text);
+        vm.CopyMode = false;
+        Assert.Empty(shortcuts.Commands);
+    }
+
+    [Fact]
+    public void Dotted_keys_warn_about_names_with_dots()
+    {
+        var vm = new AppSettingsViewModel(TestHost.Memory())
+        {
+            BaseJson = """{ "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning" } } }""",
+        };
+        Assert.Null(vm.DotWarning);
+        vm.KeyStyle = SettingsKeyStyle.Dot;
+        Assert.NotNull(vm.DotWarning);
+        Assert.Equal("Logging.LogLevel.Default", vm.Rows[0].Key);
+        Assert.True(vm.Rows[1].DotInName);
+        vm.Filter = "loglevel.default";
+        Assert.Single(vm.Rows);
     }
 }
 
@@ -284,4 +358,27 @@ public class CertificateTests
 
     [Fact]
     public void Junk_is_reported() => Assert.NotNull(CertificateReader.Read([1, 2, 3]).Error);
+}
+
+public class HotkeyGestureTests
+{
+    [Theory]
+    [InlineData("Ctrl+Alt+Right", 0x3u, 0x27u)]
+    [InlineData("ctrl + shift + F9", 0x6u, 0x78u)]
+    [InlineData("Win+Alt+K", 0x9u, (uint)'K')]
+    [InlineData("Ctrl+Alt+PageDown", 0x3u, 0x22u)]
+    public void Reads_gestures(string gesture, uint modifiers, uint key)
+    {
+        Assert.True(DevToolsHub.Services.HotkeyGesture.TryParse(gesture, out var m, out var k));
+        Assert.Equal(modifiers, m);
+        Assert.Equal(key, k);
+    }
+
+    [Theory]
+    [InlineData("Right")]
+    [InlineData("Ctrl+Alt")]
+    [InlineData("Ctrl+Nope")]
+    [InlineData("Ctrl+A+B")]
+    public void Rejects_bad_gestures(string gesture) =>
+        Assert.False(DevToolsHub.Services.HotkeyGesture.TryParse(gesture, out _, out _));
 }

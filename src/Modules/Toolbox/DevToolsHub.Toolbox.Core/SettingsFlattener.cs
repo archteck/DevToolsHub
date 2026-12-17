@@ -21,6 +21,9 @@ public enum SettingsKeyStyle
 
     /// <summary>Section__Key, for environment variables (Linux App Service, containers, pipelines).</summary>
     DoubleUnderscore,
+
+    /// <summary>Section.Key, as Azure Pipelines JSON variable substitution (File Transform) and variable groups use.</summary>
+    Dot,
 }
 
 public enum SettingsOutputFormat
@@ -159,10 +162,20 @@ public static class SettingsFlattener
         }
     }
 
-    public static string KeyFor(string key, SettingsKeyStyle style) =>
-        style == SettingsKeyStyle.DoubleUnderscore ? key.Replace(":", "__", StringComparison.Ordinal) : key;
+    public static string KeyFor(string key, SettingsKeyStyle style) => style switch
+    {
+        SettingsKeyStyle.DoubleUnderscore => key.Replace(":", "__", StringComparison.Ordinal),
+        SettingsKeyStyle.Dot => key.Replace(":", ".", StringComparison.Ordinal),
+        _ => key,
+    };
 
-    /// <summary>The entries whose key contains the filter (any case; ':' and '__' are the same).</summary>
+    /// <summary>
+    /// True when a part of the key has a dot of its own ("Logging:LogLevel:Microsoft.AspNetCore"):
+    /// with <see cref="SettingsKeyStyle.Dot"/> the key can't be told apart from a deeper one.
+    /// </summary>
+    public static bool HasDotInName(string key) => key.Contains('.', StringComparison.Ordinal);
+
+    /// <summary>The entries whose key contains the filter (any case; ':', '__' and '.' are the same).</summary>
     public static IReadOnlyList<SettingEntry> Filter(IReadOnlyList<SettingEntry> entries, string? filter)
     {
         if (string.IsNullOrWhiteSpace(filter))
@@ -171,7 +184,8 @@ public static class SettingsFlattener
         }
 
         var f = filter.Trim().Replace("__", ":", StringComparison.Ordinal);
-        return [.. entries.Where(e => e.Key.Contains(f, StringComparison.OrdinalIgnoreCase))];
+        return [.. entries.Where(e => e.Key.Contains(f, StringComparison.OrdinalIgnoreCase)
+            || e.Key.Replace(':', '.').Contains(f, StringComparison.OrdinalIgnoreCase))];
     }
 
     public static string Format(IReadOnlyList<SettingEntry> entries, SettingsKeyStyle style, SettingsOutputFormat format, bool slotSetting = false)
