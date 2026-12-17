@@ -12,6 +12,32 @@ public partial class MainWindow : Window
         SearchBox.KeyDown += SearchBox_OnKeyDown;
     }
 
+    private bool _closeConfirmed;
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnClosing(e);
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        if (!_closeConfirmed)
+        {
+            e.Cancel = true;
+            if (await vm.CanCloseAsync())
+            {
+                _closeConfirmed = true;
+                Close();
+            }
+
+            return;
+        }
+
+        vm.CloseTools();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);

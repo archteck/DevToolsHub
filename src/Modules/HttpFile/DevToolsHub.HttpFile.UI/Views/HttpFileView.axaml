@@ -1,0 +1,287 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.HttpFile.UI.ViewModels"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="DevToolsHub.HttpFile.UI.Views.HttpFileView"
+             x:DataType="vm:HttpFileViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewFileCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- Colours of the syntax in the editors (like the usual light and dark code themes) -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="SyntaxCommentBrush" Color="#FF008000" />
+                    <SolidColorBrush x:Key="SyntaxSeparatorBrush" Color="#FF7B1FA2" />
+                    <SolidColorBrush x:Key="SyntaxDirectiveBrush" Color="#FFAF00DB" />
+                    <SolidColorBrush x:Key="SyntaxVariableNameBrush" Color="#FF001080" />
+                    <SolidColorBrush x:Key="SyntaxVariableBrush" Color="#FFB35900" />
+                    <SolidColorBrush x:Key="SyntaxMethodBrush" Color="#FF0000FF" />
+                    <SolidColorBrush x:Key="SyntaxUrlBrush" Color="#FF0070C1" />
+                    <SolidColorBrush x:Key="SyntaxVersionBrush" Color="#FF795E26" />
+                    <SolidColorBrush x:Key="SyntaxHeaderNameBrush" Color="#FF267F99" />
+                    <SolidColorBrush x:Key="SyntaxPropertyNameBrush" Color="#FF0451A5" />
+                    <SolidColorBrush x:Key="SyntaxStringLiteralBrush" Color="#FFA31515" />
+                    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#FF098658" />
+                    <SolidColorBrush x:Key="SyntaxKeywordBrush" Color="#FF0000FF" />
+                    <SolidColorBrush x:Key="SyntaxPunctuationBrush" Color="#FF5F6368" />
+                    <SolidColorBrush x:Key="SyntaxTagBrush" Color="#FF800000" />
+                    <SolidColorBrush x:Key="SyntaxAttributeNameBrush" Color="#FFE50000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="SyntaxCommentBrush" Color="#FF6A9955" />
+                    <SolidColorBrush x:Key="SyntaxSeparatorBrush" Color="#FFC586C0" />
+                    <SolidColorBrush x:Key="SyntaxDirectiveBrush" Color="#FFC586C0" />
+                    <SolidColorBrush x:Key="SyntaxVariableNameBrush" Color="#FF9CDCFE" />
+                    <SolidColorBrush x:Key="SyntaxVariableBrush" Color="#FFFFB86C" />
+                    <SolidColorBrush x:Key="SyntaxMethodBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxUrlBrush" Color="#FF4FC1FF" />
+                    <SolidColorBrush x:Key="SyntaxVersionBrush" Color="#FFDCDCAA" />
+                    <SolidColorBrush x:Key="SyntaxHeaderNameBrush" Color="#FF4EC9B0" />
+                    <SolidColorBrush x:Key="SyntaxPropertyNameBrush" Color="#FF9CDCFE" />
+                    <SolidColorBrush x:Key="SyntaxStringLiteralBrush" Color="#FFCE9178" />
+                    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#FFB5CEA8" />
+                    <SolidColorBrush x:Key="SyntaxKeywordBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxPunctuationBrush" Color="#FFA8ADB4" />
+                    <SolidColorBrush x:Key="SyntaxTagBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxAttributeNameBrush" Color="#FF9CDCFE" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+        <Style Selector="ae|TextEditor.Code">
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style Selector="Border.Method">
+            <Setter Property="Padding" Value="5,1" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="MinWidth" Value="54" />
+            <Setter Property="Background" Value="{DynamicResource BadgeInfoBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,1,8,0" />
+        </Style>
+        <Style Selector="Border.Method TextBlock">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.Method.read">
+            <Setter Property="Background" Value="{DynamicResource GoodBackgroundBrush}" />
+        </Style>
+        <Style Selector="Border.Method.read TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+        </Style>
+        <Style Selector="Border.Method.change">
+            <Setter Property="Background" Value="{DynamicResource BadgeWarnBrush}" />
+        </Style>
+        <Style Selector="Border.Method.change TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+        </Style>
+        <Style Selector="Border.Method.delete">
+            <Setter Property="Background" Value="{DynamicResource BadgeBadBrush}" />
+        </Style>
+        <Style Selector="Border.Method.delete TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="240,10,6*,10,5*">
+        <!-- Left: folder, files and requests -->
+        <Border Classes="Card" Padding="12">
+            <Grid RowDefinitions="Auto,Auto,*,Auto,1.6*">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="Section" Text="FOLDER" Margin="4,2,0,0" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding RootFolder}" PlaceholderText="Repository or folder of repositories" />
+                        <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"
+                                Command="{Binding ScanCommand}" ToolTip.Tip="Find the .http and .rest files in the folder">Search</Button>
+                        <DropDownButton Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Content="File">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="New .http file..." Command="{Binding NewFileCommand}" InputGesture="Ctrl+N" />
+                                    <MenuItem Header="New .http file from OpenAPI..." Command="{Binding NewFromOpenApiCommand}"
+                                              ToolTip.Tip="One request per operation of an OpenAPI description (a file or a URL)" />
+                                    <MenuItem Header="Open file..." Click="OpenFile_OnClick" />
+                                    <MenuItem Header="Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
+                                    <MenuItem Header="Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
+                                    <MenuItem Header="Open containing folder" Click="OpenFolder_OnClick" IsEnabled="{Binding HasFile}" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </Grid>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Classes="Section" Margin="4,14,0,4" Text="FILES" />
+                <ListBox Grid.Row="2" Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileItemViewModel">
+                            <StackPanel Spacing="1" ToolTip.Tip="{Binding Path}">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="Hint" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="3" Classes="Section" Margin="4,12,0,4" Text="REQUESTS" />
+                <ListBox Grid.Row="4" Classes="Plain" x:Name="RequestList" ItemsSource="{Binding Requests}"
+                         SelectedItem="{Binding SelectedRequest}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RequestItemViewModel">
+                            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Tip}" Background="Transparent"
+                                  Tapped="Request_OnTapped" DoubleTapped="Request_OnDoubleTapped">
+                                <Border Classes="Method" Classes.read="{Binding IsRead}" Classes.change="{Binding IsChange}"
+                                        Classes.delete="{Binding IsDelete}">
+                                    <TextBlock Text="{Binding Method}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="1">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <GridSplitter Grid.Column="1" Width="10" Background="Transparent" ResizeDirection="Columns" />
+
+        <!-- Middle: the file -->
+        <Border Grid.Column="2" Classes="Card" Padding="0" MinWidth="380">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="14,12">
+                    <StackPanel Grid.ColumnSpan="3" Spacing="1">
+                        <TextBlock Classes="Title" Text="{Binding FileTitle}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding FilePath}" />
+                        <TextBlock Classes="Hint" Text="{Binding EnvironmentInfo}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding EnvironmentInfo}" />
+                    </StackPanel>
+                    <ComboBox Grid.Row="1" Margin="0,10,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                              ItemsSource="{Binding EnvironmentNames}" SelectedIndex="{Binding EnvironmentIndex}"
+                              ToolTip.Tip="Environment from http-client.env.json" />
+                    <Button Grid.Row="1" Grid.Column="1" Margin="8,10,0,0" Classes="accent" Command="{Binding SendCommand}"
+                            ToolTip.Tip="Send the request under the cursor (Ctrl+Enter)">Send</Button>
+                    <DropDownButton Grid.Row="1" Grid.Column="2" Margin="6,10,0,0" Content="More">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Cancel" Command="{Binding CancelCommand}" InputGesture="Escape" />
+                                <MenuItem Header="Copy as curl" Click="CopyCurl_OnClick" />
+                                <MenuItem Header="Reload environments" Command="{Binding ReloadEnvironmentsCommand}" />
+                                <Separator />
+                                <MenuItem Header="Follow redirects" ToggleType="CheckBox" IsChecked="{Binding FollowRedirects}" />
+                                <MenuItem Header="Accept localhost certificates" ToggleType="CheckBox" IsChecked="{Binding TrustLocalhostCertificates}"
+                                          ToolTip.Tip="Accept an untrusted certificate from localhost only (the ASP.NET development certificate). Other hosts are always checked." />
+                                <MenuItem Header="Wrap response lines" ToggleType="CheckBox" IsChecked="{Binding WrapResponse}" />
+                                <MenuItem Header="{Binding TimeoutSeconds, StringFormat='Timeout ({0} s)'}">
+                                    <MenuItem Header="10 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="10" />
+                                    <MenuItem Header="30 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="30" />
+                                    <MenuItem Header="100 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="100" />
+                                    <MenuItem Header="5 minutes" Command="{Binding SetTimeoutCommand}" CommandParameter="300" />
+                                </MenuItem>
+                            </MenuFlyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </Grid>
+                <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" IsVisible="{Binding IsSending}" Height="2" MinHeight="2" />
+                <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource CardBorderBrush}" />
+                <Panel>
+                    <ae:TextEditor x:Name="Editor" Classes="Code" ShowLineNumbers="True" IsVisible="{Binding HasFile}"
+                                   Background="Transparent" Padding="6,8" LineNumbersForeground="{DynamicResource SubtleForegroundBrush}" />
+                    <StackPanel IsVisible="{Binding !HasFile}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Spacing="6" MaxWidth="400" Margin="24">
+                        <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No file open" />
+                        <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="Pick a folder and press Search to list its .http files, or create one from the File menu. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, as in Visual Studio and Rider." />
+                    </StackPanel>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="3" Width="10" Background="Transparent" ResizeDirection="Columns" />
+
+        <!-- Right: the response -->
+        <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="300">
+            <Panel>
+                <StackPanel IsVisible="{Binding !HasResponse}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+                    <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No response yet" />
+                    <TextBlock Classes="Hint" FontSize="13" HorizontalAlignment="Center" Text="Send a request to see it here." />
+                </StackPanel>
+
+                <DockPanel IsVisible="{Binding HasResponse}">
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                        <TextBlock Classes="Title" Text="{Binding ResponseTitle}" TextTrimming="CharacterEllipsis" />
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <Border Classes="Pill" Classes.good="{Binding ResponseIsGood}" Classes.bad="{Binding ResponseIsBad}"
+                                    IsVisible="{Binding ResponseStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock FontSize="12.5" Text="{Binding ResponseStatus}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Classes="Hint" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding ResponseMeta}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="2" Classes="Small" Click="CopyBody_OnClick" ToolTip.Tip="Copy the response body">Copy</Button>
+                            <Button Grid.Column="3" Classes="Small" Margin="6,0,0,0" Click="SaveBody_OnClick" ToolTip.Tip="Save the response body to a file">Save</Button>
+                        </Grid>
+                    </StackPanel>
+
+                    <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Background="{DynamicResource BadgeBadBrush}" BorderBrush="{DynamicResource BadBrush}">
+                        <SelectableTextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding WarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" />
+                    </Border>
+
+                    <TabControl Classes="Pages" Padding="0,8,0,0">
+                        <TabItem Header="Body">
+                            <ae:TextEditor x:Name="ResponseEditor" Classes="Code" IsReadOnly="True" WordWrap="{Binding WrapResponse}"
+                                           Background="{DynamicResource CodeBackgroundBrush}" Padding="8,6" />
+                        </TabItem>
+                        <TabItem Header="Headers">
+                            <ListBox Classes="Plain" ItemsSource="{Binding ResponseHeaders}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NameValueRow">
+                                        <Grid ColumnDefinitions="140,*">
+                                            <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap"
+                                                                 Foreground="{DynamicResource SyntaxHeaderNameBrush}" />
+                                            <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </TabItem>
+                        <TabItem Header="Request">
+                            <ae:TextEditor x:Name="RequestEditor" Classes="Code" IsReadOnly="True" WordWrap="True"
+                                           Background="{DynamicResource CodeBackgroundBrush}" Padding="8,6" />
+                        </TabItem>
+                        <TabItem Header="Variables">
+                            <ListBox Classes="Plain" ItemsSource="{Binding UsedVariables}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NameValueRow">
+                                        <StackPanel Spacing="1">
+                                            <Grid ColumnDefinitions="140,*">
+                                                <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                                <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                            </Grid>
+                                            <TextBlock Classes="Hint" Text="{Binding Source}" IsVisible="{Binding HasSource}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

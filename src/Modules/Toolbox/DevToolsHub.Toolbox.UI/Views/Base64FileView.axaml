@@ -3,73 +3,85 @@
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              x:Class="DevToolsHub.Toolbox.UI.Views.Base64FileView"
              x:DataType="vm:Base64FileViewModel">
-    <TabControl Padding="0,8,0,0">
+    <TabControl Classes="Pages" Padding="0,12,0,0">
         <TabItem Header="File → Base64">
             <DockPanel>
-                <Border Name="DropZone" DockPanel.Dock="Top" DragDrop.AllowDrop="True"
-                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
+                <Border Name="DropZone" DockPanel.Dock="Top" Classes="Card" DragDrop.AllowDrop="True"
+                        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource InfoBorderBrush}"
+                        Padding="20,18">
                     <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock FontWeight="SemiBold" Text="{Binding FileInfo}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Classes="Hint" Text="Drop a file anywhere on this box. Files up to 64 MB." />
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Classes="Title" Text="{Binding FileInfo}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Classes="Hint" Text="Drop a file on this box, or choose one. Up to 64 MB." />
                         </StackPanel>
-                        <Button Grid.Column="1" Command="{Binding ChooseFileCommand}">Choose file...</Button>
+                        <Button Grid.Column="1" Classes="accent" Command="{Binding ChooseFileCommand}">Choose file...</Button>
                     </Grid>
                 </Border>
 
-                <WrapPanel DockPanel.Dock="Top" Margin="0,10,0,0" ItemSpacing="16" LineSpacing="6">
-                    <CheckBox IsChecked="{Binding AsDataUri}">Data URI</CheckBox>
-                    <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding AsDataUri}">
-                        <TextBlock VerticalAlignment="Center" Text="MIME type" />
-                        <TextBox Width="220" Text="{Binding MimeType}" />
-                    </StackPanel>
-                    <CheckBox IsChecked="{Binding UrlSafe}" IsEnabled="{Binding !AsDataUri}"
-                              ToolTip.Tip="- and _ instead of + and /, without padding (JWT, URLs)">URL-safe</CheckBox>
-                    <CheckBox IsChecked="{Binding LineBreaks}" IsEnabled="{Binding !AsDataUri}"
-                              ToolTip.Tip="A line break every 76 characters (MIME, PEM)">Line breaks</CheckBox>
-                </WrapPanel>
+                <Border DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <WrapPanel ItemSpacing="18" LineSpacing="6" VerticalAlignment="Center">
+                            <CheckBox IsChecked="{Binding AsDataUri}">Data URI</CheckBox>
+                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding AsDataUri}">
+                                <TextBlock VerticalAlignment="Center" Classes="Hint" Text="MIME type" />
+                                <TextBox Width="200" Text="{Binding MimeType}" />
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding UrlSafe}" IsEnabled="{Binding !AsDataUri}"
+                                      ToolTip.Tip="- and _ instead of + and /, without padding (JWT, URLs)">URL-safe</CheckBox>
+                            <CheckBox IsChecked="{Binding LineBreaks}" IsEnabled="{Binding !AsDataUri}"
+                                      ToolTip.Tip="A line break every 76 characters (MIME, PEM)">Line breaks</CheckBox>
+                        </WrapPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Command="{Binding SaveEncodedCommand}" IsEnabled="{Binding HasFile}">Save as text...</Button>
+                            <Button Classes="accent" Command="{Binding CopyEncodedCommand}" IsEnabled="{Binding HasFile}">Copy</Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
-                    <Button Classes="accent" Command="{Binding CopyEncodedCommand}" IsEnabled="{Binding HasFile}">Copy</Button>
-                    <Button Command="{Binding SaveEncodedCommand}" IsEnabled="{Binding HasFile}">Save as text...</Button>
-                </StackPanel>
-
-                <Panel Margin="0,10,0,0">
-                    <TextBox Classes="Code" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                             Text="{Binding EncodedText}" PlaceholderText="The Base64 text appears here." />
-                    <Border IsVisible="{Binding IsEncodedTooLarge}" Background="{DynamicResource InfoBackgroundBrush}"
-                            BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="6"
-                            Padding="12" VerticalAlignment="Top" Margin="8">
-                        <TextBlock TextWrapping="Wrap"
-                                   Text="The text is too long to show here. Copy it or save it as a text file." />
-                    </Border>
-                </Panel>
+                <Border Classes="CodeBox" Margin="0,12,0,0" Padding="2">
+                    <Panel>
+                        <TextBox Classes="Code" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                 BorderThickness="0" Background="Transparent"
+                                 Text="{Binding EncodedText}" PlaceholderText="The Base64 text appears here." />
+                        <Border Classes="Banner" IsVisible="{Binding IsEncodedTooLarge}" VerticalAlignment="Top" Margin="10">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="The text is too long to show here. Copy it or save it as a text file." />
+                        </Border>
+                    </Panel>
+                </Border>
             </DockPanel>
         </TabItem>
 
         <TabItem Header="Base64 → File">
-            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,*,Auto">
-                <Grid ColumnDefinitions="*,Auto,Auto" Grid.ColumnSpan="2">
-                    <TextBlock VerticalAlignment="Center" Text="Base64, URL-safe Base64 or a data URI (data:image/png;base64,...)" />
-                    <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding PasteCommand}">Paste</Button>
-                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding ClearDecodeCommand}">Clear</Button>
-                </Grid>
-                <TextBox Grid.Row="1" Margin="0,8,0,0" Classes="Code" TextWrapping="Wrap" AcceptsReturn="True"
-                         Text="{Binding DecodeInput}" PlaceholderText="Paste here" />
-                <Border Grid.Row="1" Grid.Column="1" Margin="12,8,0,0" Width="240" IsVisible="{Binding HasPreview}"
-                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Padding="8">
-                    <Image Source="{Binding Preview}" Stretch="Uniform" VerticalAlignment="Top" />
-                </Border>
-                <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding DecodeInfo}" />
+            <DockPanel>
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding DecodeInfo}" FontWeight="SemiBold" />
                         <TextBlock Foreground="{DynamicResource BadBrush}" Text="{Binding DecodeError}"
                                    IsVisible="{Binding HasDecodeError}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Button Grid.Column="1" Classes="accent" Command="{Binding SaveDecodedCommand}"
-                            IsEnabled="{Binding CanSaveDecoded}">Save file...</Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Command="{Binding ClearDecodeCommand}">Clear</Button>
+                        <Button Command="{Binding PasteCommand}">Paste</Button>
+                        <Button Classes="accent" Command="{Binding SaveDecodedCommand}"
+                                IsEnabled="{Binding CanSaveDecoded}">Save file...</Button>
+                    </StackPanel>
                 </Grid>
-            </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <Border Classes="CodeBox" Padding="2">
+                        <TextBox Classes="Code" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent"
+                                 Text="{Binding DecodeInput}"
+                                 PlaceholderText="Paste Base64, URL-safe Base64 or a data URI (data:image/png;base64,...)" />
+                    </Border>
+                    <Border Grid.Column="1" Classes="Card" Margin="12,0,0,0" Width="260" IsVisible="{Binding HasPreview}"
+                            Padding="12" VerticalAlignment="Top">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="Section" Text="PREVIEW" Margin="0" />
+                            <Image Source="{Binding Preview}" Stretch="Uniform" MaxHeight="320" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </DockPanel>
         </TabItem>
     </TabControl>
 </UserControl>

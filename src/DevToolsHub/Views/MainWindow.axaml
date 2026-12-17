@@ -5,91 +5,160 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/devtoolshub.ico"
         Title="{Binding Source={x:Static vm:MainWindowViewModel.WindowTitle}}"
-        Width="1240" Height="780" MinWidth="820" MinHeight="520"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Width="1320" Height="840" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen">
-    <DockPanel>
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource StatusBarBackgroundBrush}"
-                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Name="StatusText" Text="{Binding StatusMessage}" Margin="10,5" TextTrimming="CharacterEllipsis"
-                           Classes.Error="{Binding IsStatusError}">
+    <Window.Styles>
+        <!-- Tool tiles: a coloured square with the tool's badge, coloured by group -->
+        <Style Selector="Border.Tile">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Background" Value="{DynamicResource GroupEncodeAndConvertBrush}" />
+        </Style>
+        <Style Selector="Border.Tile > TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.Tile.Large">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="CornerRadius" Value="11" />
+        </Style>
+        <Style Selector="Border.Tile.Large > TextBlock">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="Border.Tile[Tag=DotnetProject]">
+            <Setter Property="Background" Value="{DynamicResource GroupDotnetProjectBrush}" />
+        </Style>
+        <Style Selector="Border.Tile[Tag=HttpAndApis]">
+            <Setter Property="Background" Value="{DynamicResource GroupHttpAndApisBrush}" />
+        </Style>
+        <Style Selector="Border.Tile[Tag=EncodeAndConvert]">
+            <Setter Property="Background" Value="{DynamicResource GroupEncodeAndConvertBrush}" />
+        </Style>
+        <Style Selector="Border.Tile[Tag=Generate]">
+            <Setter Property="Background" Value="{DynamicResource GroupGenerateBrush}" />
+        </Style>
+        <Style Selector="Border.Tile[Tag=Text]">
+            <Setter Property="Background" Value="{DynamicResource GroupTextBrush}" />
+        </Style>
+        <!-- Headers in the side bar can't be selected -->
+        <Style Selector="ListBox.Nav > ListBoxItem" x:DataType="vm:NavEntry">
+            <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
+        </Style>
+        <!-- The favourite star shows on hover, or always once set -->
+        <Style Selector="Button.Star">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        </Style>
+        <Style Selector="ListBox.Nav > ListBoxItem:pointerover Button.Star, Button.Star.On">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.Star.On">
+            <Setter Property="Foreground" Value="{DynamicResource GroupGenerateBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="264,*">
+        <!-- Side bar -->
+        <Border Background="{DynamicResource SideBarBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,16,12,12">
+                <StackPanel DockPanel.Dock="Top" Spacing="14">
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,0">
+                        <Image Source="/Assets/devtoolshub.png" Width="26" Height="26" />
+                        <TextBlock Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
+                        <TextBox.InnerRightContent>
+                            <Border Background="{DynamicResource BadgeMutedBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock Classes="Hint" FontSize="11" Text="Ctrl K" />
+                            </Border>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
+                </StackPanel>
+
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="6,10,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="Subtle Small" Command="{Binding CheckForAppUpdateCommand}"
+                                ToolTip.Tip="Check GitHub for a new version">Check for updates</Button>
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
+                              MinWidth="96" FontSize="12" ToolTip.Tip="Theme" />
+                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="10,10,0,0"
+                           Text="{Binding Source={x:Static vm:MainWindowViewModel.AppVersion}, StringFormat='Version {0}'}" />
+
+                <Panel Margin="0,12,0,0">
+                    <TextBlock Classes="Hint" Text="No tool matches the search." Margin="10,6" IsVisible="{Binding HasNoResults}" />
+                    <ListBox Name="ToolList" Classes="Nav" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="vm:GroupHeaderViewModel">
+                                <TextBlock Classes="Section" Text="{Binding Title}" Margin="2,12,0,0" />
+                            </DataTemplate>
+                            <DataTemplate DataType="vm:ToolItemViewModel">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Description}"
+                                      ToolTip.Placement="Right" ToolTip.ShowDelay="600">
+                                    <Border Classes="Tile" Tag="{Binding GroupKey}">
+                                        <TextBlock Text="{Binding Badge}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                               Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="2" Classes="Star" Classes.On="{Binding IsFavorite}"
+                                            Content="{Binding FavoriteGlyph}" ToolTip.Tip="Favourite"
+                                            Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.DataTemplates>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <!-- Tool -->
+        <Grid Grid.Column="1">
+            <DockPanel Margin="28,22,28,20">
+                <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding IsUpdateAvailable}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock VerticalAlignment="Center" Text="{Binding UpdateBannerText}" />
+                        <Button Grid.Column="1" Classes="accent" Command="{Binding DownloadAndRunUpdateCommand}"
+                                IsEnabled="{Binding CanDownloadAppUpdate}">Update and relaunch</Button>
+                    </Grid>
+                </Border>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
+                    <Border Classes="Tile Large" Tag="{Binding CurrentGroupKey}">
+                        <TextBlock Text="{Binding CurrentBadge}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock Classes="Hint" FontSize="13" Text="{Binding CurrentDescription}" />
+                    </StackPanel>
+                </Grid>
+                <ContentControl Content="{Binding CurrentTool}" />
+            </DockPanel>
+
+            <!-- Status messages: a small toast at the bottom -->
+            <Border IsVisible="{Binding HasStatus}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="0,0,0,18" Padding="14,8" CornerRadius="8" MaxWidth="720"
+                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                    BorderThickness="1" BoxShadow="0 4 16 0 #33000000">
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Classes.Error="{Binding IsStatusError}">
                     <TextBlock.Styles>
                         <Style Selector="TextBlock.Error">
                             <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
                         </Style>
                     </TextBlock.Styles>
                 </TextBlock>
-                <TextBlock Grid.Column="1" Classes="Hint" Margin="10,5" Text="{Binding Source={x:Static vm:MainWindowViewModel.AppVersion}, StringFormat='v{0}'}" />
-            </Grid>
-        </Border>
-
-        <Grid ColumnDefinitions="280,1,*">
-            <!-- Side bar -->
-            <DockPanel Margin="10,12,10,10">
-                <StackPanel DockPanel.Dock="Top" Spacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="4,0,0,0">
-                        <Image Source="/Assets/devtoolshub.png" Width="24" Height="24" />
-                        <TextBlock Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search tools (Ctrl+K)" />
-                </StackPanel>
-
-                <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
-                    <Grid ColumnDefinitions="Auto,*">
-                        <TextBlock Text="Theme" VerticalAlignment="Center" Margin="4,0,10,0" />
-                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Themes}"
-                                  SelectedItem="{Binding SelectedTheme}" />
-                    </Grid>
-                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding CheckForAppUpdateCommand}">Check for updates</Button>
-                </StackPanel>
-
-                <Panel Margin="0,10,0,0">
-                    <TextBlock Classes="Hint" Text="No tool matches the search." Margin="6" IsVisible="{Binding HasNoResults}" />
-                    <ListBox Name="ToolList" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}"
-                             Background="Transparent">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ToolItemViewModel">
-                                <StackPanel>
-                                    <TextBlock Classes="GroupHeader" Text="{Binding Header}" IsVisible="{Binding HasHeader}"
-                                               Margin="0,6,0,6" />
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <StackPanel ToolTip.Tip="{Binding Description}">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                            <TextBlock Classes="Hint" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Padding="6,0" Background="Transparent" BorderThickness="0"
-                                                VerticalAlignment="Center" Content="{Binding FavoriteGlyph}"
-                                                ToolTip.Tip="Add to or remove from favourites"
-                                                Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
-                                                CommandParameter="{Binding}" />
-                                    </Grid>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Panel>
-            </DockPanel>
-
-            <Border Grid.Column="1" Background="{DynamicResource DividerBrush}" />
-
-            <!-- Tool -->
-            <DockPanel Grid.Column="2" Margin="18,14,18,12">
-                <Border DockPanel.Dock="Top" Margin="0,0,0,12" IsVisible="{Binding IsUpdateAvailable}"
-                        Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}"
-                        BorderThickness="1" CornerRadius="6" Padding="12,8">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock VerticalAlignment="Center" Text="{Binding UpdateBannerText}" />
-                        <Button Grid.Column="1" Command="{Binding DownloadAndRunUpdateCommand}"
-                                IsEnabled="{Binding CanDownloadAppUpdate}">Update and relaunch</Button>
-                    </Grid>
-                </Border>
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" />
-                    <TextBlock Classes="Hint" FontSize="13" Text="{Binding CurrentDescription}" />
-                </StackPanel>
-                <ContentControl Content="{Binding CurrentTool}" />
-            </DockPanel>
+            </Border>
         </Grid>
-    </DockPanel>
+    </Grid>
 </Window>

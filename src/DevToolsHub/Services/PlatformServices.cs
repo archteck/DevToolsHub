@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Views;
 
 namespace DevToolsHub.Services;
 
@@ -55,6 +56,28 @@ public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
 
         var folders = await top.StorageProvider.OpenFolderPickerAsync(options);
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex = 0, int accentIndex = 0)
+    {
+        if (topLevel() is not Window owner)
+        {
+            return -1;
+        }
+
+        return await new ChoiceDialog(title, message, buttons, defaultIndex, accentIndex).ShowDialog<int?>(owner) ?? -1;
+    }
+
+    public async Task<bool> OpenInSystemAsync(string path)
+    {
+        if (topLevel() is not { } top)
+        {
+            return false;
+        }
+
+        return Directory.Exists(path)
+            ? await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path))
+            : File.Exists(path) && await top.Launcher.LaunchFileInfoAsync(new FileInfo(path));
     }
 
     private static List<FilePickerFileType>? ToFileTypes(IReadOnlyList<FileFilter>? filters) =>

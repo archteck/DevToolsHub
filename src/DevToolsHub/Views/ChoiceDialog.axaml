@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DevToolsHub.Views.ChoiceDialog"
+        Width="460" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        Background="{DynamicResource CardBackgroundBrush}"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="22,20" Spacing="18">
+        <TextBlock Name="TitleText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Name="MessageText" TextWrapping="Wrap" LineHeight="20" />
+        <StackPanel Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" />
+    </StackPanel>
+</Window>

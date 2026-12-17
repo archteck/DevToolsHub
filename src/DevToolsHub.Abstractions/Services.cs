@@ -24,6 +24,22 @@ public interface IDialogService
     Task<string?> SaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileFilter>? filters = null);
 
     Task<string?> PickFolderAsync(string title, string? startFolder = null);
+
+    /// <summary>A modal question with a few buttons. Returns the index of the button pressed, or -1 when closed.</summary>
+    Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex = 0, int accentIndex = 0);
+
+    /// <summary>Opens a file or folder with the system's default app. False when it couldn't.</summary>
+    Task<bool> OpenInSystemAsync(string path);
+}
+
+public static class DialogServiceExtensions
+{
+    /// <summary>Asks "confirm or cancel"; true when the user confirmed.</summary>
+    public static async Task<bool> ConfirmAsync(this IDialogService dialogs, string title, string message, string confirm)
+    {
+        ArgumentNullException.ThrowIfNull(dialogs);
+        return await dialogs.ChooseAsync(title, message, [confirm, "Cancel"], defaultIndex: 1, accentIndex: 0).ConfigureAwait(true) == 0;
+    }
 }
 
 public interface IClipboardService

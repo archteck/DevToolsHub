@@ -3,9 +3,29 @@ using DevToolsHub.Abstractions;
 
 namespace DevToolsHub.ViewModels;
 
-/// <summary>A tool in the side bar.</summary>
-public sealed partial class ToolItemViewModel(IToolModule module) : ObservableObject
+/// <summary>A row of the side bar: a group header or a tool.</summary>
+public abstract class NavEntry : ObservableObject
 {
+    public abstract bool IsSelectable { get; }
+}
+
+public sealed class GroupHeaderViewModel(string title) : NavEntry
+{
+    public string Title { get; } = title;
+
+    public override bool IsSelectable => false;
+}
+
+/// <summary>A tool in the side bar.</summary>
+public sealed partial class ToolItemViewModel(IToolModule module) : NavEntry
+{
+    public override bool IsSelectable => true;
+
+    public string Badge => Module.Badge;
+
+    /// <summary>Used by the styles to colour the tile: "Generate", "DotnetProject"...</summary>
+    public string GroupKey => Module.Group.ToString();
+
     public IToolModule Module { get; } = module;
 
     public string Id => Module.Id;
@@ -17,11 +37,10 @@ public sealed partial class ToolItemViewModel(IToolModule module) : ObservableOb
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(FavoriteGlyph))]
     private bool _isFavorite;
 
-    /// <summary>Header shown above this item when it starts a group in the filtered list; null otherwise.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasHeader))]
-    private string? _header;
+    public string GroupTitle => ModuleCatalog.GroupTitle(Module.Group);
 
-    public bool HasHeader => Header is not null;
+    /// <summary>The header of the part of the list this tool is in (a group, or favourites).</summary>
+    public string? Header { get; set; }
 
     public string FavoriteGlyph => IsFavorite ? "★" : "☆";
 

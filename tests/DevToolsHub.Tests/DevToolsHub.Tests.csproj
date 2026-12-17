@@ -14,6 +14,10 @@
     <ProjectReference Include="../../src/DevToolsHub/DevToolsHub.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.Core/DevToolsHub.EfMigrations.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.UI/DevToolsHub.EfMigrations.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/HttpFile/DevToolsHub.HttpFile.Core/DevToolsHub.HttpFile.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/HttpFile/DevToolsHub.HttpFile.UI/DevToolsHub.HttpFile.UI.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

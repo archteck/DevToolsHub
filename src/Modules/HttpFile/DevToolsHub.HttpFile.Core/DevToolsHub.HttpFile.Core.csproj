@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the app does, without any UI: parse .http files, resolve variables and environments, send requests.
+       Kept apart from the Avalonia app so it can move into a bigger tool later. -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.HttpFile.Core</RootNamespace>
+    <!-- LibraryImport (crypt32, for "Encrypted" environment values on Windows) generates unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Official Microsoft OpenAPI reader (the one Kiota uses), for "New .http file from OpenAPI" -->
+    <PackageReference Include="Microsoft.OpenApi" />
+    <PackageReference Include="Microsoft.OpenApi.YamlReader" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevToolsHub.Tests" />
+  </ItemGroup>
+</Project>

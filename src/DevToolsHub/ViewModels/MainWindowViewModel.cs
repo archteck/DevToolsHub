@@ -48,7 +48,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     public static string WindowTitle => $"DevToolsHub {AppVersion}";
 
+    /// <summary>The tools that match the search, favourites first.</summary>
     public ObservableCollection<ToolItemViewModel> Tools { get; } = [];
+
+    /// <summary>What the side bar shows: <see cref="Tools"/> with group headers between them.</summary>
+    public ObservableCollection<NavEntry> Entries { get; } = [];
 
     public IReadOnlyList<string> Themes { get; } = ["System", "Light", "Dark"];
 
@@ -57,6 +61,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     [ObservableProperty]
     private ToolItemViewModel? _selectedTool;
+
+    [ObservableProperty]
+    private NavEntry? _selectedEntry;
+
+    [ObservableProperty]
+    private string _currentBadge = string.Empty;
+
+    [ObservableProperty]
+    private string _currentGroupKey = string.Empty;
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
     private object? _currentTool;
@@ -70,8 +83,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     [ObservableProperty]
     private string _selectedTheme = "System";
 
-    [ObservableProperty]
-    private string _statusMessage = "Ready.";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _statusMessage = string.Empty;
+
+    public bool HasStatus => StatusMessage.Length > 0;
 
     [ObservableProperty]
     private bool _isStatusError;
@@ -86,12 +101,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     partial void OnSearchTextChanged(string value) => RefreshList();
 
+    partial void OnSelectedEntryChanged(NavEntry? value)
+    {
+        if (value is ToolItemViewModel tool)
+        {
+            SelectedTool = tool;
+        }
+    }
+
     partial void OnSelectedToolChanged(ToolItemViewModel? value)
     {
         if (value is null)
         {
             return;
         }
+
+        SelectedEntry = value;
 
         if (!_openTools.TryGetValue(value.Id, out var viewModel))
         {
@@ -101,6 +126,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
         CurrentTool = viewModel;
         CurrentTitle = value.Title;
+        CurrentBadge = value.Badge;
+        CurrentGroupKey = value.GroupKey;
         CurrentDescription = value.Description;
         if (_settings.LastToolId != value.Id)
         {
@@ -134,23 +161,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         var selected = SelectedTool;
         var matches = _allTools.Where(t => t.Matches(SearchText)).ToList();
         var ordered = matches.Where(t => t.IsFavorite).Concat(matches.Where(t => !t.IsFavorite)).ToList();
+        Tools.Clear();
+        Entries.Clear();
         string? lastHeader = null;
         foreach (var tool in ordered)
         {
-            var header = tool.IsFavorite ? FavoritesHeader : ModuleCatalog.GroupTitle(tool.Module.Group);
-            tool.Header = header == lastHeader ? null : header;
-            lastHeader = header;
-        }
+            tool.Header = tool.IsFavorite ? FavoritesHeader : tool.GroupTitle;
+            if (tool.Header != lastHeader)
+            {
+                Entries.Add(new GroupHeaderViewModel(tool.Header));
+                lastHeader = tool.Header;
+            }
 
-        Tools.Clear();
-        foreach (var tool in ordered)
-        {
             Tools.Add(tool);
+            Entries.Add(tool);
         }
 
         if (selected is not null && Tools.Contains(selected))
         {
-            SelectedTool = selected;
+            SelectedEntry = selected;
         }
 
         OnPropertyChanged(nameof(HasNoResults));
@@ -168,6 +197,41 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _settings.Favorites = [.. _allTools.Where(t => t.IsFavorite).Select(t => t.Id)];
         _settingsStore.SaveShell(_settings);
         RefreshList();
+    }
+
+    /// <summary>Asks the open tools with work that can be lost (unsaved files) whether the window may close.</summary>
+    public async Task<bool> CanCloseAsync()
+    {
+        foreach (var (id, tool) in _openTools.ToList())
+        {
+            if (tool is not IClosingGuard guard)
+            {
+                continue;
+            }
+
+            if (_allTools.FirstOrDefault(t => t.Id == id) is { } item)
+            {
+                SelectedTool = item;
+            }
+
+            if (!await guard.CanCloseAsync())
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Called when the window closes: tools that hold processes or files let go of them.</summary>
+    public void CloseTools()
+    {
+        foreach (var tool in _openTools.Values.OfType<IDisposable>())
+        {
+            tool.Dispose();
+        }
+
+        _openTools.Clear();
     }
 
     /// <summary>Enter in the search box opens the first result.</summary>
@@ -198,7 +262,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _statusTimer.Tick += (_, _) =>
         {
             _statusTimer?.Stop();
-            StatusMessage = "Ready.";
+            StatusMessage = string.Empty;
             IsStatusError = false;
         };
         _statusTimer.Start();
