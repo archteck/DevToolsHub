@@ -13,7 +13,25 @@ internal static class TestHost
     public static ToolHost Memory() => Create(Path.Combine(Path.GetTempPath(), $"devtoolshub-test-{Guid.NewGuid():N}.json"));
 
     public static ToolHost Create(ISettingsStore store, INotifier? notifier = null) =>
-        new(store, new NoDialogs(), new MemoryClipboard(), notifier ?? new ListNotifier());
+        new(store, new NoDialogs(), new MemoryClipboard(), notifier ?? new ListNotifier(), new FakeShortcuts());
+
+    /// <summary>Records the registrations; <see cref="Run"/> plays a command as if its key was pressed.</summary>
+    public sealed class FakeShortcuts : IGlobalShortcuts
+    {
+        public Dictionary<string, Action> Commands { get; } = [];
+
+        public string? GlobalKeysUnavailableReason => null;
+
+        public string CommandLineFor(string command) => "DevToolsHub --run " + command;
+
+        public Task<ShortcutRegistration> RegisterAsync(string command, string gesture, Action action)
+        {
+            Commands[command] = action;
+            return Task.FromResult(new ShortcutRegistration(command, gesture, true, null, () => Commands.Remove(command)));
+        }
+
+        public void Run(string command) => Commands[command]();
+    }
 
     public sealed class NoDialogs : IDialogService
     {

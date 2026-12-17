@@ -22,6 +22,10 @@ public static class ToolboxModules
         new TextDiffTool(),
         new CronTool(),
         new CertificateTool(),
+        new ConnectionStringTool(),
+        new WebConfigTransformTool(),
+        new AssemblyInfoTool(),
+        new MachineKeyTool(),
     ];
 }
 
@@ -256,9 +260,77 @@ public sealed class CertificateTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "X509";
+    public string Badge => "CRT";
 
     public IReadOnlyList<string> Keywords { get; } = ["certificate", "x509", "pem", "pfx", "ssl", "tls", "thumbprint", "expiry"];
 
     public object CreateViewModel(IToolHost host) => new CertificateViewModel(host);
+}
+
+public sealed class ConnectionStringTool : IToolModule
+{
+    public string Id => "sql-connection-string";
+
+    public string Title => "SQL connection strings";
+
+    public string Description => "Read a SQL Server connection string, spot the usual mistakes, copy it for appsettings, Azure or web.config";
+
+    public ToolGroup Group => ToolGroup.WebServerAndSql;
+
+    public string Badge => "SQL";
+
+    public IReadOnlyList<string> Keywords { get; } = ["sql server", "connection string", "sqlclient", "database", "encrypt", "trustservercertificate", "ef core"];
+
+    public object CreateViewModel(IToolHost host) => new ConnectionStringViewModel(host);
+}
+
+public sealed class WebConfigTransformTool : IToolModule
+{
+    public string Id => "web-config-transform";
+
+    public string Title => "web.config transforms";
+
+    public string Description => "Preview Web.Release.config (XDT) on a web.config and see what changes";
+
+    public ToolGroup Group => ToolGroup.WebServerAndSql;
+
+    public string Badge => "XDT";
+
+    public IReadOnlyList<string> Keywords { get; } = ["web.config", "xdt", "transform", "iis", "release", "web deploy", "msdeploy"];
+
+    public object CreateViewModel(IToolHost host) => new WebConfigTransformViewModel(host);
+}
+
+public sealed class AssemblyInfoTool : IToolModule
+{
+    public string Id => "assembly-info";
+
+    public string Title => ".NET assembly info";
+
+    public string Description => "Versions, target framework, Debug or Release and references of a DLL or EXE";
+
+    public ToolGroup Group => ToolGroup.WebServerAndSql;
+
+    public string Badge => "DLL";
+
+    public IReadOnlyList<string> Keywords { get; } = ["dll", "assembly", "version", "framework", "debug", "release", "references", "iis", "deploy"];
+
+    public object CreateViewModel(IToolHost host) => new AssemblyInfoViewModel(host);
+}
+
+public sealed class MachineKeyTool : IToolModule
+{
+    public string Id => "machine-key";
+
+    public string Title => "IIS machine key";
+
+    public string Description => "A <machineKey> for web.config, the same on every server of a web farm";
+
+    public ToolGroup Group => ToolGroup.WebServerAndSql;
+
+    public string Badge => "KEY";
+
+    public IReadOnlyList<string> Keywords { get; } = ["machinekey", "machine key", "iis", "web farm", "viewstate", "forms authentication", "web.config"];
+
+    public object CreateViewModel(IToolHost host) => new MachineKeyViewModel(host);
 }

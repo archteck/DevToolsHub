@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.ConnectionStringView"
+             x:DataType="vm:ConnectionStringViewModel">
+    <Grid ColumnDefinitions="*,16,*">
+        <Grid RowDefinitions="Auto,12,*">
+            <Border Classes="Card" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="Section" Text="SQL SERVER CONNECTION STRING" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                    </Grid>
+                    <TextBox Classes="Mono" Height="96" Text="{Binding Input}" AcceptsReturn="False" TextWrapping="Wrap"
+                             PlaceholderText="Server=sql01,1433;Database=Bookstore;Integrated Security=True" />
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <TextBlock Classes="Hint" Text="Name" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox Grid.Column="1" Text="{Binding Name}" />
+                        <CheckBox Grid.Column="2" Margin="12,0,0,0" IsChecked="{Binding ShowPassword}">Show password</CheckBox>
+                    </Grid>
+                    <Border Classes="Banner Warning" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="WHAT IT SAYS" Margin="0,0,0,8" />
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"
+                               Text="Paste a connection string (also straight from appsettings.json, with the quotes) to see each part, the usual mistakes and ready-made versions for appsettings, environment variables, Azure DevOps and web.config. Nothing connects to the server." />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Parts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ConnectionPartRow">
+                                    <Grid ColumnDefinitions="190,*" Margin="0,4">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <StackPanel Grid.Column="1" Spacing="1">
+                                            <SelectableTextBlock Classes="Mono" Text="{Binding Shown}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="Hint" FontSize="12" Text="{Binding Note}" TextWrapping="Wrap"
+                                                       IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <ScrollViewer Grid.Column="2">
+            <StackPanel Spacing="12" Margin="0,0,14,0">
+                <ItemsControl ItemsSource="{Binding Warnings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Classes="Banner Warning" Margin="0,0,0,8">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Outputs}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ConnectionOutput">
+                            <Border Classes="Card" Padding="16,12" Margin="0,0,0,12">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="Section" Text="{Binding Title}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="Small"
+                                                Command="{Binding $parent[ItemsControl].((vm:ConnectionStringViewModel)DataContext).CopyCommand}"
+                                                CommandParameter="{Binding Text}">Copy</Button>
+                                    </Grid>
+                                    <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

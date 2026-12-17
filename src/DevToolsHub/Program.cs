@@ -8,11 +8,17 @@ internal sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
+        // "DevToolsHub --run appsettings.next": hands the command to the running app and ends.
+        if (args.Length == 2 && args[0] is "--run" or "-r")
+        {
+            return Services.GlobalShortcuts.SendCommand(args[1]);
+        }
+
         try
         {
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
         {

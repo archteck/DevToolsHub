@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+        x:Class="DevToolsHub.Toolbox.UI.Views.CopyCycleWindow"
+        x:DataType="vm:AppSettingsViewModel"
+        Title="Copy one by one" Topmost="True" Width="460" SizeToContent="Height" CanResize="False"
+        ShowInTaskbar="True" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CardBackgroundBrush}">
+    <StackPanel Margin="16,12" Spacing="10">
+        <StackPanel Spacing="2">
+            <TextBlock FontWeight="SemiBold" Text="{Binding CycleStatus}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="Hint" Text="{Binding LastCopied}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,8,*,8,Auto">
+            <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CopyBackCommand}">&#x25C0; Back</Button>
+            <Button Grid.Column="2" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Command="{Binding CopyNextCommand}">Next &#x25B6;</Button>
+            <Button Grid.Column="4" Command="{Binding RestartCycleCommand}">Restart</Button>
+        </Grid>
+        <TextBlock Classes="Hint" FontSize="12" Text="{Binding SelectedKeys.Name}" IsVisible="{Binding GlobalKeysAvailable}" />
+    </StackPanel>
+</Window>

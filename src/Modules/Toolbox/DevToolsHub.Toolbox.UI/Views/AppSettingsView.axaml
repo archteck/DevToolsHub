@@ -4,6 +4,48 @@
              x:Class="DevToolsHub.Toolbox.UI.Views.AppSettingsView"
              x:DataType="vm:AppSettingsViewModel"
              DragDrop.AllowDrop="True">
+    <UserControl.Styles>
+        <Style Selector="RadioButton.Seg">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_Box" CornerRadius="6" Padding="12,4" Background="Transparent"
+                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.Seg:checked /template/ Border#PART_Box">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
+        </Style>
+        <Style Selector="RadioButton.Seg:checked">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="ListBox.SettingsGrid ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Button.Cell">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Margin" Value="2,1" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.Cell.next">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InfoBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.Cell.dot TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+        </Style>
+        <Style Selector="Grid.done">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
     <TabControl Classes="Pages" Padding="0,12,0,0">
         <TabItem Header="Flatten">
             <Grid ColumnDefinitions="*,16,*">
@@ -48,33 +90,111 @@
                 <Border Grid.Column="2" Classes="Card" Padding="16,12">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
-                            <Grid ColumnDefinitions="Auto,*">
+                            <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding !DoubleUnderscore}"
+                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsColon}"
                                                  ToolTip.Tip="Section:Key, as .NET and the Azure portal on Windows use"><TextBlock Text="A:B:C" /></RadioButton>
-                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding DoubleUnderscore}"
+                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsDoubleUnderscore}"
                                                  ToolTip.Tip="Section__Key, for environment variables, Linux App Service and containers"><TextBlock Text="A__B__C" /></RadioButton>
+                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsDot}"
+                                                 ToolTip.Tip="Section.Key, for Azure DevOps variable groups and the File Transform / JSON variable substitution of Azure Pipelines"><TextBlock Text="A.B.C" /></RadioButton>
                                 </StackPanel>
-                                <ComboBox Grid.Column="1" Margin="12,0,0,0" HorizontalAlignment="Stretch"
-                                          ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                                    <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowText}">Text</RadioButton>
+                                    <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowGrid}">Grid</RadioButton>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowText}">
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
                                     <ComboBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SettingsFormatOption">
                                             <TextBlock Text="{Binding Name}" />
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                            </Grid>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBox Text="{Binding Filter}" PlaceholderText="Only keys containing... (e.g. ConnectionStrings)" />
                                 <CheckBox Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding IsAzure}" IsChecked="{Binding SlotSetting}"
                                           ToolTip.Tip="Sets slotSetting: true, so the values stay with the deployment slot">Slot setting</CheckBox>
                             </Grid>
+                            <TextBox Text="{Binding Filter}" PlaceholderText="Only keys containing... (e.g. ConnectionStrings)" />
+                            <Border Classes="Banner Warning" IsVisible="{Binding HasDotWarning}">
+                                <TextBlock Text="{Binding DotWarning}" TextWrapping="Wrap" />
+                            </Border>
+                            <Border Classes="Banner" IsVisible="{Binding ShowGrid}" Padding="12,10">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <ToggleSwitch IsChecked="{Binding CopyMode}" OnContent="Copy one by one" OffContent="Copy one by one"
+                                                      ToolTip.Tip="Key, value, next key... each with one key press, to fill a grid such as an Azure DevOps library" />
+                                        <ComboBox Grid.Column="1" ItemsSource="{Binding KeysOptions}"
+                                                  SelectedItem="{Binding SelectedKeys}" ToolTip.Tip="The keys: next / back">
+                                            <ComboBox.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="CopyMode" />
+                                                    <Binding Path="GlobalKeysAvailable" />
+                                                </MultiBinding>
+                                            </ComboBox.IsVisible>
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:CopyKeysOption">
+                                                    <TextBlock Text="{Binding Name}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                    <StackPanel Spacing="8" IsVisible="{Binding CopyMode}">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding CycleStatus}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="Hint" Text="{Binding LastCopied}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Classes="Small" Command="{Binding CopyBackCommand}" ToolTip.Tip="Copy the previous key or value">&#x25C0; Back</Button>
+                                            <Button Classes="Small accent" Command="{Binding CopyNextCommand}" ToolTip.Tip="Copy the next key or value">Next &#x25B6;</Button>
+                                            <Button Classes="Small" Command="{Binding RestartCycleCommand}">Restart</Button>
+                                            <Button Classes="Small" Click="OnPopOut" ToolTip.Tip="A small window that stays on top of the browser">Pop out</Button>
+                                        </StackPanel>
+                                        <TextBlock Classes="Hint" Text="{Binding ShortcutHelp}" TextWrapping="Wrap" />
+                                        <StackPanel Spacing="4" IsVisible="{Binding HasShortcutProblem}">
+                                            <TextBlock Classes="Hint" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" />
+                                            <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding NextCommandLine}" TextWrapping="Wrap" />
+                                            <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding BackCommandLine}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
                             <TextBlock Classes="Hint" Text="{Binding Summary}" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="accent" Command="{Binding CopyOutputCommand}">Copy</Button>
+                            <Button Grid.Column="1" Classes="accent" Command="{Binding CopyOutputCommand}" IsVisible="{Binding ShowText}">Copy</Button>
                         </Grid>
-                        <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                        <Panel>
+                            <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" IsVisible="{Binding ShowText}" />
+                            <DockPanel IsVisible="{Binding ShowGrid}">
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,2*" Margin="4,0,4,6">
+                                    <TextBlock Classes="Section" Text="#" />
+                                    <TextBlock Grid.Column="1" Classes="Section" Text="KEY (CLICK TO COPY)" />
+                                    <TextBlock Grid.Column="2" Classes="Section" Text="VALUE (CLICK TO COPY)" />
+                                </Grid>
+                                <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6">
+                                    <ListBox Classes="Plain SettingsGrid" ItemsSource="{Binding Rows}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SettingRow">
+                                                <Grid ColumnDefinitions="36,3*,2*" Classes.done="{Binding IsDone}">
+                                                    <TextBlock Classes="Hint" Text="{Binding Number}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                                    <Button Grid.Column="1" Classes="Cell" Classes.next="{Binding IsKeyNext}" Classes.dot="{Binding DotInName}"
+                                                            Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyRowKeyCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding Key}">
+                                                        <TextBlock Classes="Mono" Text="{Binding Key}" TextTrimming="CharacterEllipsis" />
+                                                    </Button>
+                                                    <Button Grid.Column="2" Classes="Cell" Classes.next="{Binding IsValueNext}"
+                                                            Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyRowValueCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="{Binding Value}">
+                                                        <TextBlock Classes="Mono" Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </DockPanel>
+                        </Panel>
                     </DockPanel>
                 </Border>
             </Grid>

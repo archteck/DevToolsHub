@@ -20,7 +20,10 @@ public partial class App : Application
             var viewModel = new MainWindowViewModel(ModuleCatalog.All, settings, new UpdateService());
             var window = new MainWindow { DataContext = viewModel };
             TopLevel? TopLevel() => window;
-            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel), new ClipboardService(TopLevel), viewModel);
+            var shortcuts = new GlobalShortcuts();
+            shortcuts.StartCommandServer();
+            desktop.Exit += (_, _) => shortcuts.Dispose();
+            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel), new ClipboardService(TopLevel), viewModel, shortcuts);
             viewModel.OpenInitialTool();
             desktop.MainWindow = window;
             _ = viewModel.CheckForAppUpdateQuietlyAsync();

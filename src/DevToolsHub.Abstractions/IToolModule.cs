@@ -5,6 +5,7 @@ public enum ToolGroup
 {
     DotnetProject,
     HttpAndApis,
+    WebServerAndSql,
     EncodeAndConvert,
     Generate,
     Text,
@@ -46,6 +47,9 @@ public interface IToolHost
     IClipboardService Clipboard { get; }
 
     INotifier Notifier { get; }
+
+    /// <summary>Global keys and command-line commands.</summary>
+    IGlobalShortcuts Shortcuts { get; }
 }
 
 /// <summary>

@@ -56,3 +56,41 @@ public interface INotifier
 
     void ShowError(string message);
 }
+
+/// <summary>
+/// Shortcuts that work while another app has the focus, and commands that can be run from a terminal
+/// or a desktop shortcut: <c>DevToolsHub --run &lt;command&gt;</c> calls the action in the running app.
+/// </summary>
+public interface IGlobalShortcuts
+{
+    /// <summary>Null when keys pressed in other apps can be caught here; otherwise why not, in one sentence.</summary>
+    string? GlobalKeysUnavailableReason { get; }
+
+    /// <summary>The command line that runs <paramref name="command"/> in the running app.</summary>
+    string CommandLineFor(string command);
+
+    /// <summary>
+    /// Registers <paramref name="command"/> and, where global keys work, <paramref name="gesture"/>
+    /// ("Ctrl+Alt+Right"). The action runs on the UI thread. Dispose the result to release both.
+    /// </summary>
+    Task<ShortcutRegistration> RegisterAsync(string command, string gesture, Action action);
+}
+
+/// <summary>A registered shortcut; <see cref="KeyProblem"/> says why the key itself didn't register.</summary>
+public sealed class ShortcutRegistration(string command, string gesture, bool keyRegistered, string? keyProblem, Action release) : IDisposable
+{
+    private Action? _release = release;
+
+    public string Command { get; } = command;
+
+    public string Gesture { get; } = gesture;
+
+    public bool KeyRegistered { get; } = keyRegistered;
+
+    public string? KeyProblem { get; } = keyProblem;
+
+    public void Dispose()
+    {
+        Interlocked.Exchange(ref _release, null)?.Invoke();
+    }
+}

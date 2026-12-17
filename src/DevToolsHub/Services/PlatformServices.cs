@@ -99,8 +99,10 @@ public sealed class ClipboardService(Func<TopLevel?> topLevel) : IClipboardServi
 }
 
 /// <summary>What every module gets from the shell.</summary>
-public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IClipboardService clipboard, INotifier notifier) : IToolHost
+public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IClipboardService clipboard, INotifier notifier, IGlobalShortcuts shortcuts) : IToolHost
 {
+    public IGlobalShortcuts Shortcuts { get; } = shortcuts;
+
     public ISettingsStore Settings { get; } = settings;
 
     public IDialogService Dialogs { get; } = dialogs;
