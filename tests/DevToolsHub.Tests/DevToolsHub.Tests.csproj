@@ -9,6 +9,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NSubstitute" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/DevToolsHub/DevToolsHub.csproj" />
@@ -18,6 +19,10 @@
     <ProjectReference Include="../../src/Modules/Secrets/DevToolsHub.Secrets.UI/DevToolsHub.Secrets.UI.csproj" />
     <ProjectReference Include="../../src/Modules/Packages/DevToolsHub.Packages.Core/DevToolsHub.Packages.Core.csproj" />
     <ProjectReference Include="../../src/Modules/Packages/DevToolsHub.Packages.UI/DevToolsHub.Packages.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/Collector/DevToolsHub.Collector.Core/DevToolsHub.Collector.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Collector/DevToolsHub.Collector.UI/DevToolsHub.Collector.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/Kiota/DevToolsHub.Kiota.Core/DevToolsHub.Kiota.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Kiota/DevToolsHub.Kiota.UI/DevToolsHub.Kiota.UI.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
     <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.Core/DevToolsHub.EfMigrations.Core.csproj" />

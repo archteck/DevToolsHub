@@ -1,0 +1,198 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Collector.UI.ViewModels"
+             xmlns:views="using:DevToolsHub.Collector.UI.Views"
+             xmlns:models="using:DevToolsHub.Collector.Core.Models"
+             xmlns:controls="using:DevToolsHub.Collector.UI.Controls"
+             x:Class="DevToolsHub.Collector.UI.Views.CollectorView"
+             x:DataType="vm:CollectorViewModel"
+             DragDrop.AllowDrop="True">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding SelectSolutionCommand}" />
+        <KeyBinding Gesture="Ctrl+G" Command="{Binding GenerateCoverageCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TrendLineBrush" Color="#FF4F46E5" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="TrendLineBrush" Color="#FF818CF8" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.CoverageValue">
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.good">
+            <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.warning">
+            <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+        </Style>
+        <Style Selector="TextBlock.CoverageValue.bad">
+            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="260,12,*">
+        <!-- Left: open and recent solutions -->
+        <Border Classes="Card" Padding="12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="8">
+                    <TextBlock Classes="Section" Text="SOLUTION" Margin="4,2,0,0" />
+                    <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding SelectSolutionCommand}"
+                            ToolTip.Tip="Open a .sln or .slnx (Ctrl+O). You can also drop it here.">Open solution...</Button>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" Margin="4,0" Text="Or drop a .sln or .slnx file on this tool." />
+                    <TextBlock Classes="Section" Text="RECENT" Margin="4,10,0,0" />
+                </StackPanel>
+                <ListBox Classes="Plain" Margin="0,6,0,0" ItemsSource="{Binding RecentSolutions}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <StackPanel Spacing="1" Background="Transparent" ToolTip.Tip="{Binding}" DoubleTapped="Recent_OnOpen" Tapped="Recent_OnOpen">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Converter={x:Static views:PathConverters.FileName}}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="Hint" Text="{Binding Converter={x:Static views:PathConverters.Folder}}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Nothing loaded -->
+        <Border Grid.Column="2" Classes="Card" IsVisible="{Binding HasNoTestProjects}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="440">
+                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No test projects loaded" />
+                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                           Text="Open a solution, or drop a .sln or .slnx here. Test projects are found by their reference to Microsoft.NET.Test.Sdk, xUnit, NUnit or MSTest." />
+            </StackPanel>
+        </Border>
+
+        <!-- The solution -->
+        <DockPanel Grid.Column="2" IsVisible="{Binding HasTestProjects}">
+            <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="Title" Text="{Binding SolutionPath, Converter={x:Static views:PathConverters.FileName}}"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SolutionPath}" />
+                            <TextBlock Classes="Hint" Text="{Binding RunnerModeText}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding CancelOperationCommand}"
+                                IsVisible="{Binding IsOperationCancelable}">Cancel</Button>
+                        <Button Grid.Column="2" Margin="8,0,0,0" Classes="accent" Command="{Binding GenerateCoverageCommand}"
+                                IsEnabled="{Binding CanGenerateCoverage}"
+                                ToolTip.Tip="Build, run the tests with coverage and create the HTML report (Ctrl+G)">Generate report</Button>
+                    </Grid>
+                    <WrapPanel Classes="Toolbar">
+                        <Button Classes="Small" Command="{Binding SelectAllProjectsCommand}">Select all</Button>
+                        <Button Classes="Small" Command="{Binding UnselectAllProjectsCommand}">Unselect all</Button>
+                        <CheckBox Margin="12,0,0,0" IsChecked="{Binding IncludeMarkdownSummary}"
+                                  ToolTip.Tip="Also write ReportGenerator's Markdown summary, for a pull request or a README">Markdown summary</CheckBox>
+                        <CheckBox Margin="12,0,0,0" IsChecked="{Binding IncludeBadges}"
+                                  ToolTip.Tip="Also write coverage badges (SVG)">Badges</CheckBox>
+                    </WrapPanel>
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+                </StackPanel>
+            </Border>
+
+            <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasMissingCoverlet}">
+                <TextBlock Text="{Binding MissingCoverletText}" TextWrapping="Wrap" />
+            </Border>
+            <Border DockPanel.Dock="Top" Classes="Banner" Margin="0,0,0,12" IsVisible="{Binding HasCoverageSummary}"
+                    Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+                <TextBlock Text="{Binding CoverageSummaryText}" TextWrapping="Wrap" />
+            </Border>
+
+            <Border Classes="Card" Padding="14,6,14,14">
+                <TabControl Classes="Pages" Padding="0" ItemsSource="{Binding TestProjects}">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate DataType="models:ProjectModel">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Name}" />
+                                <TextBlock Text="{Binding LineCoverageText}" FontSize="11" VerticalAlignment="Center"
+                                           Classes="Hint" IsVisible="{Binding HasCoverage}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </TabControl.ItemTemplate>
+                    <TabControl.ContentTemplate>
+                        <DataTemplate DataType="models:ProjectModel">
+                            <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="0,12,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,0,0,10">
+                                    <CheckBox IsChecked="{Binding IsSelected}" Content="Include in the report" />
+                                    <TextBlock Text="{Binding CoverageToolText}" Classes="Hint" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Result of the last run -->
+                                <Border Grid.Row="1" IsVisible="{Binding HasCoverage}" Padding="14,12" Margin="0,0,0,12"
+                                        CornerRadius="10" Background="{DynamicResource CodeBackgroundBrush}">
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                                        <StackPanel Margin="0,0,28,0">
+                                            <TextBlock Text="Line coverage" Classes="Hint" />
+                                            <TextBlock Text="{Binding LineCoverageText}" Classes="CoverageValue"
+                                                       Classes.good="{Binding IsCoverageGood}" Classes.warning="{Binding IsCoverageWarning}"
+                                                       Classes.bad="{Binding IsCoverageBad}" />
+                                            <TextBlock Text="{Binding LinesDetailText}" Classes="Hint" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="0,0,28,0">
+                                            <TextBlock Text="Branch coverage" Classes="Hint" />
+                                            <TextBlock Text="{Binding BranchCoverageText}" Classes="CoverageValue" />
+                                            <TextBlock Text="{Binding CoverageDeltaText}" Classes="Hint" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="0,0,28,0" IsVisible="{Binding HasMethodCoverage}">
+                                            <TextBlock Text="Method coverage" Classes="Hint" />
+                                            <TextBlock Text="{Binding MethodCoverageText}" Classes="CoverageValue" />
+                                            <TextBlock Text="{Binding MethodsDetailText}" Classes="Hint" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Margin="0,0,20,0" Spacing="2" IsVisible="{Binding HasCoverageHistory}">
+                                            <TextBlock Text="{Binding CoverageHistoryText}" Classes="Hint" TextTrimming="CharacterEllipsis" />
+                                            <controls:TrendChart Values="{Binding CoverageHistory}" Height="64" MinWidth="160"
+                                                                 LineBrush="{DynamicResource TrendLineBrush}"
+                                                                 GridBrush="{DynamicResource DividerBrush}"
+                                                                 TextBrush="{DynamicResource SubtleForegroundBrush}"
+                                                                 SurfaceBrush="{DynamicResource CodeBackgroundBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4" Spacing="6" VerticalAlignment="Center">
+                                            <Button Content="Open report" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                    Command="{Binding $parent[UserControl].((vm:CollectorViewModel)DataContext).OpenReportCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Open folder" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                    Command="{Binding $parent[UserControl].((vm:CollectorViewModel)DataContext).OpenReportFolderCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <TextBox Grid.Row="2" Margin="0,0,0,10" PlaceholderText="Filter namespaces..."
+                                         Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=220}" />
+
+                                <TreeView Grid.Row="3" x:CompileBindings="False" ItemsSource="{Binding NamespaceTree}" MinHeight="200">
+                                    <TreeView.Styles>
+                                        <Style Selector="TreeViewItem">
+                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                        </Style>
+                                    </TreeView.Styles>
+                                    <TreeView.ItemTemplate>
+                                        <TreeDataTemplate ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </TreeDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                            </Grid>
+                        </DataTemplate>
+                    </TabControl.ContentTemplate>
+                </TabControl>
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>

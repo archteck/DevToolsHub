@@ -15,16 +15,22 @@ Everything runs on your machine: no account, no telemetry, no keys.
 | **NuGet packages** | Reads the package versions from the project files, `Directory.Build.props` and `Directory.Packages.props` (no restore), checks them on the feeds of your `NuGet.Config` (private feeds and Azure Artifacts too), shows outdated, vulnerable and deprecated packages, and writes new versions back into the files. Was the PackagesUI app. |
 | **.NET SDKs and runtimes** | Lists the installed SDKs and runtimes, shows which SDK each `global.json` picks, selects the superseded patches and removes them the right way for how they were installed. Was the DotnetEnvUI app. |
 | **.http files** | Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description. Was the HttpFileUI app. |
+| **Test coverage** | Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time). |
+| **API client generator** | A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json`, remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app. |
 | **File ↔ Base64** | Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), images get a preview, and it can be saved with the right extension. |
 | **Password generator** | Passwords of any length from 4 to 1024, with the kinds of characters you choose, your own set of symbols, no look-alike characters if you want, and at least one character of each kind. Shows the entropy in bits. Uses the operating system's secure random number generator. |
 
-CollectorUI and KiotaUiClient join next: see the plan below. A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
+A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
 
 ![NuGet packages](docs/images/packages.png)
 
 ![EF Core migrations](docs/images/ef-migrations.png)
 
 ![User secrets](docs/images/secrets.png)
+
+![Test coverage](docs/images/coverage.png)
+
+![API client generator](docs/images/kiota.png)
 
 ![The password generator](docs/images/passwords.png)
 
@@ -36,13 +42,13 @@ CollectorUI and KiotaUiClient join next: see the plan below. A module that came 
 - **Theme**: follow the system, or force light or dark.
 - The app checks GitHub for a new release at start-up and offers **Update and relaunch**.
 
-Settings live in one file: `%APPDATA%\DevToolsHub\settings.json` on Windows, `~/.config/DevToolsHub/settings.json` on Linux, `~/Library/Application Support/DevToolsHub/settings.json` on macOS. It never holds passwords or secret values.
+Settings live in one file: `%APPDATA%\DevToolsHub\settings.json` on Windows, `~/.config/DevToolsHub/settings.json` on Linux, `~/Library/Application Support/DevToolsHub/settings.json` on macOS. It never holds passwords or secret values. Test coverage keeps its history in `collector.sqlite`, and tools write their logs to `logs/hub-<date>.log` (kept 14 days), both in the local application data folder (`%LOCALAPPDATA%\DevToolsHub` or `~/.local/share/DevToolsHub`).
 
 ## How it's built
 
 - `src/DevToolsHub`: the shell. Side bar, search, favourites, theme, status bar, settings file, updates.
 - `src/DevToolsHub.Abstractions`: the contract with the modules (`IToolModule`, `IToolHost`, settings, dialogs, clipboard, status messages). No UI framework, no packages.
-- `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads OpenAPI descriptions with Microsoft.OpenApi).
+- `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads OpenAPI descriptions with Microsoft.OpenApi, test coverage keeps its history with EF Core and SQLite).
 - `src/Modules/<Name>/DevToolsHub.<Name>.UI`: its view models and Avalonia views.
 - `external/AppKit`: shared updater and helpers ([archteck/AppKit](https://github.com/archteck/AppKit)), as a git submodule.
 
@@ -68,7 +74,7 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 1. **Foundation** (0.1.0): shell, contract, settings, updater, CI, and the first two small tools.
 2. **EfMigrationsUI and HttpFileUI as modules** (0.2.0), and the hub's own look.
 3. **SecretsUI, PackagesUI and DotnetEnvUI as modules** (0.3.0). Each tool still keeps its own folder; one folder shared by the project tools can come later.
-4. CollectorUI and KiotaUiClient (EF Core databases, copied from the old apps on first run). Version 1.0.0.
+4. **CollectorUI and KiotaUiClient as modules** (1.0.0). The coverage history moves to the hub's own SQLite database (copied from CollectorUI the first time), Kiota's recent clients move to the settings file, and both log to the hub's log folder instead of Serilog.
 5. More small tools: text Base64, GUIDs, JWT, hashes, JSON, URLs, timestamps, then regex, diff, JSON to C#, certificates...
 6. The old apps get a last release that points to DevToolsHub and are archived.
 

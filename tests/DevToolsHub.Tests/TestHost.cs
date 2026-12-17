@@ -9,6 +9,9 @@ internal static class TestHost
     public static ToolHost Create(string settingsPath, INotifier? notifier = null) =>
         Create(new HubSettingsStore(settingsPath), notifier);
 
+    /// <summary>A host whose settings file is a new path in the temp folder (written only if a tool saves).</summary>
+    public static ToolHost Memory() => Create(Path.Combine(Path.GetTempPath(), $"devtoolshub-test-{Guid.NewGuid():N}.json"));
+
     public static ToolHost Create(ISettingsStore store, INotifier? notifier = null) =>
         new(store, new NoDialogs(), new MemoryClipboard(), notifier ?? new ListNotifier());
 

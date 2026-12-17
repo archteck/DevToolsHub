@@ -32,6 +32,14 @@
     <Project Path="src/Modules/Packages/DevToolsHub.Packages.Core/DevToolsHub.Packages.Core.csproj" />
     <Project Path="src/Modules/Packages/DevToolsHub.Packages.UI/DevToolsHub.Packages.UI.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Collector/">
+    <Project Path="src/Modules/Collector/DevToolsHub.Collector.Core/DevToolsHub.Collector.Core.csproj" />
+    <Project Path="src/Modules/Collector/DevToolsHub.Collector.UI/DevToolsHub.Collector.UI.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Kiota/">
+    <Project Path="src/Modules/Kiota/DevToolsHub.Kiota.Core/DevToolsHub.Kiota.Core.csproj" />
+    <Project Path="src/Modules/Kiota/DevToolsHub.Kiota.UI/DevToolsHub.Kiota.UI.csproj" />
+  </Folder>
   <Folder Name="/src/Modules/Toolbox/">
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
