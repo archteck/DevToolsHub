@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.TextDiffView"
              x:DataType="vm:TextDiffViewModel">
     <UserControl.Styles>
@@ -84,7 +85,7 @@
                                     <TextBlock Grid.Column="1" Classes="LineNo" Text="{Binding NewNumber}" />
                                     <TextBlock Grid.Column="2" Classes="Mono" HorizontalAlignment="Center"
                                                Text="{Binding Kind, Converter={x:Static vm:DiffTexts.Marker}}" />
-                                    <TextBlock Grid.Column="3" Classes="Mono" Text="{Binding Text}" TextWrapping="Wrap" />
+                                    <c:DiffTextBlock Grid.Column="3" Classes="Mono" Line="{Binding}" TextWrapping="Wrap" />
                                 </Grid>
                             </Border>
                         </DataTemplate>

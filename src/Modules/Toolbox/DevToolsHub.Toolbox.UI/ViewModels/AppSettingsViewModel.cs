@@ -30,6 +30,38 @@ public sealed class AppSettingsToolSettings
     public bool ShowGrid { get; set; }
 
     public string? NextKey { get; set; }
+
+    public bool OnlyChanges { get; set; }
+
+    public bool CompareShowSame { get; set; }
+}
+
+/// <summary>One line of the comparison: a key with its value on each side.</summary>
+public sealed class CompareRow(SettingDifference difference, string key)
+{
+    public string Key { get; } = key;
+
+    public string Left { get; } = difference.Left ?? "(not set)";
+
+    public string Right { get; } = difference.Right ?? "(not set)";
+
+    public SettingDifferenceKind Kind { get; } = difference.Kind;
+
+    public bool IsChanged => Kind == SettingDifferenceKind.Changed;
+
+    public bool IsOnlyLeft => Kind == SettingDifferenceKind.OnlyLeft;
+
+    public bool IsOnlyRight => Kind == SettingDifferenceKind.OnlyRight;
+
+    public bool IsSame => Kind == SettingDifferenceKind.Same;
+
+    public string Status => Kind switch
+    {
+        SettingDifferenceKind.Changed => "changed",
+        SettingDifferenceKind.OnlyLeft => "left only",
+        SettingDifferenceKind.OnlyRight => "right only",
+        _ => "same",
+    };
 }
 
 /// <summary>One line of the key | value grid.</summary>
@@ -59,12 +91,13 @@ public sealed partial class SettingRow(int index, string key, string value, bool
 [JsonSerializable(typeof(AppSettingsToolSettings))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 
-public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposable
+public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposable, IAcceptsFiles
 {
     public const string NextCommandName = "appsettings.next";
     public const string BackCommandName = "appsettings.back";
     private const string SettingsId = "appsettings";
-    private readonly bool _loading;
+    private bool _loading;
+    private string? _basePath;
     private IReadOnlyList<SettingEntry> _all = [];
     private CopyCycle _cycle = new([]);
     private readonly List<ShortcutRegistration> _shortcuts = [];
@@ -78,6 +111,8 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         KeyStyle = saved.KeyStyle ?? (saved.DoubleUnderscore ? SettingsKeyStyle.DoubleUnderscore : SettingsKeyStyle.Colon);
         ShowGrid = saved.ShowGrid;
         SelectedKeys = KeysOptions.FirstOrDefault(k => k.Next == saved.NextKey) ?? KeysOptions[0];
+        OnlyChanges = saved.OnlyChanges;
+        CompareShowSame = saved.CompareShowSame;
         _loading = false;
     }
 
@@ -98,8 +133,49 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         new("Ctrl+Shift+F9", "Ctrl+Shift+F8"),
     ];
 
+    /// <summary>0 = Flatten, 1 = Compare, 2 = Back to JSON.</summary>
+    [ObservableProperty]
+    private int _page;
+
     [ObservableProperty]
     private string _baseJson = string.Empty;
+
+    /// <summary>appsettings.X.json files next to the opened base file.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEnvironmentFiles))]
+    private IReadOnlyList<string> _environmentFiles = [];
+
+    [ObservableProperty]
+    private string? _selectedEnvironmentFile;
+
+    /// <summary>Only the keys the environment file sets to something new: what its variable group needs.</summary>
+    [ObservableProperty]
+    private bool _onlyChanges;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCompareError))]
+    private string? _compareError;
+
+    [ObservableProperty]
+    private string _leftJson = string.Empty;
+
+    [ObservableProperty]
+    private string _rightJson = string.Empty;
+
+    [ObservableProperty]
+    private string? _leftFile;
+
+    [ObservableProperty]
+    private string? _rightFile;
+
+    [ObservableProperty]
+    private bool _compareShowSame;
+
+    [ObservableProperty]
+    private IReadOnlyList<CompareRow> _compareRows = [];
+
+    [ObservableProperty]
+    private string _compareSummary = string.Empty;
 
     [ObservableProperty]
     private string _overrideJson = string.Empty;
@@ -230,6 +306,16 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
 
     public bool HasError => Error is not null;
 
+    public bool HasEnvironmentFiles => EnvironmentFiles.Count > 0;
+
+    public bool HasOverride => !string.IsNullOrWhiteSpace(OverrideJson);
+
+    public bool HasCompareError => CompareError is not null;
+
+    public string LeftTitle => LeftFile is null ? "LEFT" : "LEFT · " + LeftFile;
+
+    public string RightTitle => RightFile is null ? "RIGHT" : "RIGHT · " + RightFile;
+
     public bool HasDotWarning => DotWarning is not null;
 
     public bool HasUnflattenError => UnflattenError is not null;
@@ -242,7 +328,48 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
 
     partial void OnBaseJsonChanged(string value) => Flatten();
 
-    partial void OnOverrideJsonChanged(string value) => Flatten();
+    partial void OnOverrideJsonChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasOverride));
+        Flatten();
+    }
+
+    partial void OnOnlyChangesChanged(bool value)
+    {
+        Save();
+        Flatten();
+    }
+
+    partial void OnSelectedEnvironmentFileChanged(string? value)
+    {
+        if (value is not null && _basePath is not null && !_loading)
+        {
+            _ = LoadOverrideAsync(Path.Combine(Path.GetDirectoryName(_basePath) ?? ".", value));
+        }
+    }
+
+    partial void OnLeftJsonChanged(string value) => Compare();
+
+    partial void OnRightJsonChanged(string value) => Compare();
+
+    partial void OnLeftFileChanged(string? value) => OnPropertyChanged(nameof(LeftTitle));
+
+    partial void OnRightFileChanged(string? value) => OnPropertyChanged(nameof(RightTitle));
+
+    partial void OnCompareShowSameChanged(bool value)
+    {
+        Save();
+        Compare();
+    }
+
+    partial void OnPageChanged(int value)
+    {
+        // The first look at Compare starts from the files of Flatten.
+        if (value == 1 && LeftJson.Length == 0 && RightJson.Length == 0 && BaseJson.Length > 0)
+        {
+            UseFlattenFiles();
+        }
+    }
 
     partial void OnFilterChanged(string value) => Show();
 
@@ -252,6 +379,7 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     {
         Save();
         Show();
+        Compare();
     }
 
     partial void OnSelectedFormatChanged(SettingsFormatOption value)
@@ -309,12 +437,155 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         var path = await PickAsync("Open the environment file (appsettings.Production.json...)").ConfigureAwait(true);
         if (path is not null)
         {
-            var text = await ReadAsync(path).ConfigureAwait(true);
-            if (text is not null)
+            await LoadOverrideAsync(path).ConfigureAwait(true);
+        }
+    }
+
+    public async Task LoadOverrideAsync(string path)
+    {
+        var text = await ReadAsync(path).ConfigureAwait(true);
+        if (text is not null)
+        {
+            OverrideFile = Path.GetFileName(path);
+            OverrideJson = text;
+        }
+    }
+
+    /// <summary>
+    /// appsettings.json opens as the base; appsettings.Production.json goes on top (with its base
+    /// next to it opened first when there is none yet); a .env or key=value file goes to Back to JSON.
+    /// Two JSON files that aren't base + environment are compared.
+    /// </summary>
+    public async Task OpenFilesAsync(IReadOnlyList<string> paths)
+    {
+        var json = paths.Where(p => p.EndsWith(".json", StringComparison.OrdinalIgnoreCase)).ToList();
+        var other = paths.Except(json).FirstOrDefault();
+        if (json.Count == 0 && other is not null)
+        {
+            if (await ReadAsync(other).ConfigureAwait(true) is { } flat)
             {
-                OverrideFile = Path.GetFileName(path);
-                OverrideJson = text;
+                FlatInput = flat;
+                Page = 2;
             }
+
+            return;
+        }
+
+        var environments = json.Where(p => SettingsComparer.EnvironmentOf(p) is not null).ToList();
+        var bases = json.Except(environments).ToList();
+        if (json.Count == 2 && (bases.Count != 1 || environments.Count != 1))
+        {
+            await LoadCompareAsync(json[0], left: true).ConfigureAwait(true);
+            await LoadCompareAsync(json[1], left: false).ConfigureAwait(true);
+            Page = 1;
+            return;
+        }
+
+        Page = 0;
+        if (bases.Count > 0)
+        {
+            await LoadBaseAsync(bases[0]).ConfigureAwait(true);
+        }
+        else if (environments.Count > 0 && BaseJson.Length == 0
+                 && SettingsComparer.BaseNameOf(environments[0]) is { } baseName
+                 && Path.Combine(Path.GetDirectoryName(environments[0]) ?? ".", baseName) is var sibling && File.Exists(sibling))
+        {
+            await LoadBaseAsync(sibling).ConfigureAwait(true);
+        }
+
+        if (environments.Count > 0)
+        {
+            await LoadOverrideAsync(environments[0]).ConfigureAwait(true);
+            _loading = true;
+            SelectedEnvironmentFile = EnvironmentFiles.FirstOrDefault(f => string.Equals(f, Path.GetFileName(environments[0]), StringComparison.OrdinalIgnoreCase));
+            _loading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenLeftAsync()
+    {
+        if (await PickAsync("Open the left file").ConfigureAwait(true) is { } path)
+        {
+            await LoadCompareAsync(path, left: true).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenRightAsync()
+    {
+        if (await PickAsync("Open the right file").ConfigureAwait(true) is { } path)
+        {
+            await LoadCompareAsync(path, left: false).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PasteLeftAsync()
+    {
+        if (await Host.Clipboard.GetTextAsync().ConfigureAwait(true) is { Length: > 0 } text)
+        {
+            LeftFile = null;
+            LeftJson = text;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PasteRightAsync()
+    {
+        if (await Host.Clipboard.GetTextAsync().ConfigureAwait(true) is { Length: > 0 } text)
+        {
+            RightFile = null;
+            RightJson = text;
+        }
+    }
+
+    [RelayCommand]
+    private void SwapSides()
+    {
+        (LeftFile, RightFile) = (RightFile, LeftFile);
+        var left = LeftJson;
+        _loading = true;
+        LeftJson = RightJson;
+        _loading = false;
+        RightJson = left;
+    }
+
+    /// <summary>Compares the base and environment files of Flatten.</summary>
+    [RelayCommand]
+    private void UseFlattenFiles()
+    {
+        LeftFile = BaseFile ?? (BaseJson.Length > 0 ? "base" : null);
+        RightFile = OverrideFile ?? (OverrideJson.Length > 0 ? "environment" : null);
+        _loading = true;
+        LeftJson = BaseJson;
+        _loading = false;
+        RightJson = OverrideJson;
+    }
+
+    /// <summary>The differences as text: key, then left → right.</summary>
+    [RelayCommand]
+    private Task CopyDifferencesAsync() =>
+        CopyCommand.ExecuteAsync(string.Join(Environment.NewLine, CompareRows
+            .Where(r => !r.IsSame)
+            .Select(r => $"{r.Key}: {r.Left} -> {r.Right}")));
+
+    private async Task LoadCompareAsync(string path, bool left)
+    {
+        if (await ReadAsync(path).ConfigureAwait(true) is not { } text)
+        {
+            return;
+        }
+
+        if (left)
+        {
+            LeftFile = Path.GetFileName(path);
+            LeftJson = text;
+        }
+        else
+        {
+            RightFile = Path.GetFileName(path);
+            RightJson = text;
         }
     }
 
@@ -324,8 +595,13 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         var text = await ReadAsync(path).ConfigureAwait(true);
         if (text is not null)
         {
+            _basePath = path;
             BaseFile = Path.GetFileName(path);
             BaseJson = text;
+            _loading = true;
+            EnvironmentFiles = [.. SettingsComparer.EnvironmentFilesNextTo(path).Select(Path.GetFileName).OfType<string>()];
+            SelectedEnvironmentFile = null;
+            _loading = false;
         }
     }
 
@@ -334,6 +610,9 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     {
         OverrideFile = null;
         OverrideJson = string.Empty;
+        _loading = true;
+        SelectedEnvironmentFile = null;
+        _loading = false;
     }
 
     [RelayCommand]
@@ -390,7 +669,24 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
 
     public void Dispose() => ReleaseShortcuts();
 
-    protected override void OnPaste(string text) => BaseJson = text;
+    /// <summary>JSON is the base file; key=value lines, a .env or the Azure list go to Back to JSON.</summary>
+    protected override void OnPaste(string text)
+    {
+        var trimmed = text.TrimStart();
+        if (trimmed.StartsWith('{') || trimmed.Length == 0)
+        {
+            BaseFile = null;
+            _basePath = null;
+            EnvironmentFiles = [];
+            BaseJson = text;
+            Page = 0;
+        }
+        else
+        {
+            FlatInput = text;
+            Page = 2;
+        }
+    }
 
     private async Task CopyStepAsync(CopyStep step)
     {
@@ -481,13 +777,16 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     private void Flatten()
     {
         var files = string.IsNullOrWhiteSpace(OverrideJson) ? new[] { BaseJson } : [BaseJson, OverrideJson];
-        var result = SettingsFlattener.Merge(files);
+        var changesOnly = OnlyChanges && files.Length > 1;
+        var result = changesOnly ? SettingsComparer.Changes(BaseJson, OverrideJson) : SettingsFlattener.Merge(files);
         Error = result.Error;
         _all = result.Success ? result.Entries : [];
         Show();
         if (result.Success && _all.Count > 0)
         {
-            Summary = $"{_all.Count} settings" + (files.Length > 1 ? $", {result.Overridden} changed by the environment file" : string.Empty);
+            Summary = changesOnly
+                ? $"{_all.Count} settings the environment file changes or adds"
+                : $"{_all.Count} settings" + (files.Length > 1 ? $", {result.Overridden} changed by the environment file" : string.Empty);
         }
         else
         {
@@ -509,6 +808,34 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
             : SettingsFlattener.Format(filtered, KeyStyle, SelectedFormat.Format, SlotSetting);
         _cycle = new CopyCycle(Entries);
         UpdateCycle();
+    }
+
+    private void Compare()
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(LeftJson) || string.IsNullOrWhiteSpace(RightJson))
+        {
+            CompareRows = [];
+            CompareError = null;
+            CompareSummary = "Open or paste a file on each side: base and environment, or Staging and Production.";
+            return;
+        }
+
+        var result = SettingsComparer.Compare(LeftJson, RightJson);
+        CompareError = result.Error;
+        CompareRows = [.. result.Rows
+            .Where(r => CompareShowSame || r.Kind != SettingDifferenceKind.Same)
+            .OrderBy(r => r.Kind == SettingDifferenceKind.Same)
+            .Select(r => new CompareRow(r, SettingsFlattener.KeyFor(r.Key, KeyStyle)))];
+        CompareSummary = !result.Success
+            ? string.Empty
+            : result.Rows.All(r => r.Kind == SettingDifferenceKind.Same)
+                ? $"The same {result.Rows.Count} settings on both sides."
+                : $"{result.Count(SettingDifferenceKind.Changed)} changed · {result.Count(SettingDifferenceKind.OnlyLeft)} only left · {result.Count(SettingDifferenceKind.OnlyRight)} only right · {result.Count(SettingDifferenceKind.Same)} the same";
     }
 
     private void Unflatten()
@@ -535,6 +862,8 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
             Format = SelectedFormat.Format,
             ShowGrid = ShowGrid,
             NextKey = SelectedKeys?.Next,
+            OnlyChanges = OnlyChanges,
+            CompareShowSame = CompareShowSame,
         }, AppSettingsJsonContext.Default.AppSettingsToolSettings);
     }
 }

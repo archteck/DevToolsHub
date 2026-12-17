@@ -61,6 +61,7 @@ public partial class KiotaView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        e.Handled = true;
         var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
         if (path is not null && ViewModel is { } vm)
         {

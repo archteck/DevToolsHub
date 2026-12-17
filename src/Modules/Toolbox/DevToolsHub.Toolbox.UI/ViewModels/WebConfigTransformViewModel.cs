@@ -5,7 +5,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
 {
     [ObservableProperty]
     private string _source = string.Empty;
@@ -103,6 +103,14 @@ public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallT
     }
 
     /// <summary>Loads a dropped file: a file with xdt: in it is the transform, any other the web.config.</summary>
+    public async Task OpenFilesAsync(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths.Take(2))
+        {
+            await LoadFileAsync(path).ConfigureAwait(true);
+        }
+    }
+
     public async Task LoadFileAsync(string path)
     {
         if (await ReadAsync(path).ConfigureAwait(true) is not { } text)
@@ -125,8 +133,16 @@ public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallT
 
     protected override void OnPaste(string text)
     {
-        SourceFile = null;
-        Source = text;
+        if (text.Contains("XML-Document-Transform", StringComparison.Ordinal))
+        {
+            TransformFile = null;
+            Transform = text;
+        }
+        else
+        {
+            SourceFile = null;
+            Source = text;
+        }
     }
 
     /// <summary>With web.config opened and no transform yet, picks Web.Release.config next to it if there is one.</summary>

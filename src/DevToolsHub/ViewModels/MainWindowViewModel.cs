@@ -7,12 +7,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Services;
+using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 {
     public const string FavoritesHeader = "Favourites";
+    private const int MaxRecent = 6;
 
     private readonly HubSettingsStore _settingsStore;
     private readonly IUpdateService _updates;
@@ -21,6 +23,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     private readonly Dictionary<string, object> _openTools = new(StringComparer.Ordinal);
     private readonly bool _starting;
     private DispatcherTimer? _statusTimer;
+    private bool _routing;
+    private string? _pendingText;
+    private IReadOnlyList<string>? _pendingFiles;
 
     /// <summary>The host given to modules; set by the app once the window exists.</summary>
     public IToolHost? Host { get; set; }
@@ -40,6 +45,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         SelectedTheme = Themes.Contains(_settings.Theme) ? _settings.Theme : "System";
         _starting = false;
         RefreshList();
+        RefreshRecent();
     }
 
     public static string AppVersion =>
@@ -55,6 +61,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     public ObservableCollection<NavEntry> Entries { get; } = [];
 
     public IReadOnlyList<string> Themes { get; } = ["System", "Light", "Dark"];
+
+    /// <summary>The tools opened last, but not the one open now: small tiles under the search box.</summary>
+    public ObservableCollection<ToolItemViewModel> RecentTools { get; } = [];
+
+    /// <summary>The other tools that fit what was just pasted or dropped.</summary>
+    public ObservableCollection<SuggestionViewModel> Suggestions { get; } = [];
+
+    public bool HasRecent => RecentTools.Count > 0 && SearchText.Length == 0;
+
+    public bool HasSuggestions => Suggestions.Count > 0;
+
+    [ObservableProperty]
+    private string _suggestionTitle = string.Empty;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -95,11 +114,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     public bool HasNoResults => Tools.Count == 0;
 
+    /// <summary>Where the window was when it was closed last time.</summary>
+    public WindowPlacement? SavedPlacement => _settings.Window;
+
+    public void SavePlacement(WindowPlacement placement)
+    {
+        _settings.Window = placement;
+        _settingsStore.SaveShell(_settings);
+    }
+
     /// <summary>Opens the tool used last time, or the first one.</summary>
     public void OpenInitialTool() =>
         SelectedTool = _allTools.FirstOrDefault(t => t.Id == _settings.LastToolId) ?? Tools.FirstOrDefault();
 
-    partial void OnSearchTextChanged(string value) => RefreshList();
+    partial void OnSearchTextChanged(string value)
+    {
+        RefreshList();
+        OnPropertyChanged(nameof(HasRecent));
+    }
 
     partial void OnSelectedEntryChanged(NavEntry? value)
     {
@@ -129,10 +161,231 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         CurrentBadge = value.Badge;
         CurrentGroupKey = value.GroupKey;
         CurrentDescription = value.Description;
-        if (_settings.LastToolId != value.Id)
+        if (!_routing)
         {
-            _settings.LastToolId = value.Id;
-            _settingsStore.SaveShell(_settings);
+            ClearSuggestions();
+        }
+
+        _settings.Recent.Remove(value.Id);
+        _settings.Recent.Insert(0, value.Id);
+        if (_settings.Recent.Count > MaxRecent + 1)
+        {
+            _settings.Recent.RemoveRange(MaxRecent + 1, _settings.Recent.Count - MaxRecent - 1);
+        }
+
+        _settings.LastToolId = value.Id;
+        _settingsStore.SaveShell(_settings);
+        RefreshRecent();
+    }
+
+    private void RefreshRecent()
+    {
+        RecentTools.Clear();
+        foreach (var id in _settings.Recent.Where(id => id != SelectedTool?.Id).Take(MaxRecent))
+        {
+            if (_allTools.FirstOrDefault(t => t.Id == id) is { } tool)
+            {
+                RecentTools.Add(tool);
+            }
+        }
+
+        OnPropertyChanged(nameof(HasRecent));
+    }
+
+    [RelayCommand]
+    private void OpenTool(ToolItemViewModel? tool)
+    {
+        if (tool is not null)
+        {
+            SearchText = string.Empty;
+            SelectedTool = tool;
+        }
+    }
+
+    // ---------------------------------------------------------------- paste anything, drop anything
+
+    /// <summary>Ctrl+Shift+V: reads the clipboard and opens the tool that fits it, with the text in it.</summary>
+    [RelayCommand]
+    private async Task PasteAnythingAsync()
+    {
+        if (Host is null)
+        {
+            return;
+        }
+
+        var text = await Host.Clipboard.GetTextAsync();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowError("The clipboard has no text. Copy something first: a JWT, JSON, an EF Core log, a connection string...");
+            return;
+        }
+
+        OpenText(text);
+    }
+
+    /// <summary>Opens the tool that fits the text best and offers the others.</summary>
+    public void OpenText(string text)
+    {
+        // A copied path (from Explorer's "Copy as path", quotes and all) opens the file itself.
+        var path = text.Trim().Trim('"');
+        if (!path.Contains('\n', StringComparison.Ordinal) && Path.IsPathFullyQualified(path) && File.Exists(path))
+        {
+            OpenFiles([path]);
+            return;
+        }
+
+        var matches = Known(ContentDetector.Detect(text));
+        if (matches.Count == 0)
+        {
+            ShowError("Nothing here fits that text.");
+            return;
+        }
+
+        _pendingText = text;
+        _pendingFiles = null;
+        Route(matches, matches[0]);
+    }
+
+    /// <summary>Files dropped on the window: two files are compared, one opens in the tool that fits it.</summary>
+    public void OpenFiles(IReadOnlyList<string> paths)
+    {
+        var files = paths.Where(File.Exists).Take(2).ToList();
+        if (files.Count == 0)
+        {
+            ShowError("Drop files, not folders.");
+            return;
+        }
+
+        List<(ToolItemViewModel Tool, string What)> matches;
+        if (files.Count == 2)
+        {
+            var bothJson = files.TrueForAll(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+            var bothConfig = files.TrueForAll(f => f.EndsWith(".config", StringComparison.OrdinalIgnoreCase));
+            var list = new List<ContentMatch>();
+            if (bothJson)
+            {
+                list.Add(new("appsettings", "two settings files"));
+            }
+            else if (bothConfig)
+            {
+                list.Add(new("web-config-transform", "a .config and its transform"));
+            }
+
+            list.Add(new("text-diff", "two files"));
+            matches = Known(list);
+        }
+        else
+        {
+            matches = Known(ContentDetector.ForFile(files[0]));
+        }
+
+        if (matches.Count == 0)
+        {
+            ShowError("No tool opens that file.");
+            return;
+        }
+
+        _pendingText = null;
+        _pendingFiles = files;
+        Route(matches, matches[0]);
+    }
+
+    [RelayCommand]
+    private void OpenSuggestion(SuggestionViewModel? suggestion)
+    {
+        if (suggestion is null)
+        {
+            return;
+        }
+
+        var all = Suggestions.Select(s => (s.Tool, s.What)).Prepend((SelectedTool!, string.Empty)).ToList();
+        Route(all.Where(x => x.Item1 is not null).ToList(), (suggestion.Tool, suggestion.What));
+    }
+
+    [RelayCommand]
+    private void ClearSuggestions()
+    {
+        Suggestions.Clear();
+        SuggestionTitle = string.Empty;
+        OnPropertyChanged(nameof(HasSuggestions));
+    }
+
+    private List<(ToolItemViewModel Tool, string What)> Known(IEnumerable<ContentMatch> matches) =>
+        [.. matches
+            .Select(m => (Tool: _allTools.FirstOrDefault(t => t.Id == m.ToolId), m.What))
+            .Where(x => x.Tool is not null)
+            .Select(x => (x.Tool!, x.What))
+            .DistinctBy(x => x.Item1.Id)];
+
+    private void Route(IReadOnlyList<(ToolItemViewModel Tool, string What)> matches, (ToolItemViewModel Tool, string What) chosen)
+    {
+        _routing = true;
+        try
+        {
+            SearchText = string.Empty;
+            SelectedTool = chosen.Tool;
+        }
+        finally
+        {
+            _routing = false;
+        }
+
+        Suggestions.Clear();
+        foreach (var match in matches.Where(m => m.Tool.Id != chosen.Tool.Id))
+        {
+            Suggestions.Add(new SuggestionViewModel(match.Tool, match.What));
+        }
+
+        var what = string.IsNullOrEmpty(chosen.What) ? matches.FirstOrDefault(m => m.Tool.Id == chosen.Tool.Id).What : chosen.What;
+        SuggestionTitle = string.IsNullOrEmpty(what) ? "Also open it in:" : $"Looks like {what}. Also open it in:";
+        if (Suggestions.Count == 0)
+        {
+            SuggestionTitle = string.Empty;
+        }
+
+        OnPropertyChanged(nameof(HasSuggestions));
+        _ = DeliverAsync(chosen.Tool, what);
+    }
+
+    private async Task DeliverAsync(ToolItemViewModel tool, string? what)
+    {
+        var viewModel = CurrentTool;
+        try
+        {
+            if (_pendingFiles is { } files)
+            {
+                if (viewModel is IAcceptsFiles accepts)
+                {
+                    await accepts.OpenFilesAsync(files);
+                }
+                else if (viewModel is IAcceptsText text && files.Count == 1 && ContentDetector.IsText(files[0]))
+                {
+                    text.ReceiveText(await File.ReadAllTextAsync(files[0]));
+                }
+                else
+                {
+                    ShowError($"{tool.Title} can't open files: use its own buttons.");
+                    return;
+                }
+
+                ShowInfo(files.Count == 2 ? $"Opened both files in {tool.Title}." : $"Opened {Path.GetFileName(files[0])} in {tool.Title}.");
+            }
+            else if (_pendingText is { } pasted)
+            {
+                if (viewModel is IAcceptsText text)
+                {
+                    text.ReceiveText(pasted);
+                    ShowInfo(string.IsNullOrEmpty(what) ? $"Pasted into {tool.Title}." : $"Looks like {what}: pasted into {tool.Title}.");
+                }
+                else
+                {
+                    ShowInfo($"Opened {tool.Title}: paste it with the tool's own buttons.");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowError("Couldn't read the file: " + ex.Message);
         }
     }
 

@@ -35,7 +35,7 @@ public sealed class CertificateCard(CertificateInfo info, DateTime now)
     public bool IsBad => StatusKind == "bad";
 }
 
-public sealed partial class CertificateViewModel(IToolHost host, TimeProvider? clock = null) : SmallToolViewModel(host)
+public sealed partial class CertificateViewModel(IToolHost host, TimeProvider? clock = null) : SmallToolViewModel(host), IAcceptsFiles
 {
     public const long MaxFileBytes = 1024 * 1024;
 
@@ -98,6 +98,8 @@ public sealed partial class CertificateViewModel(IToolHost host, TimeProvider? c
             await LoadFileAsync(path).ConfigureAwait(true);
         }
     }
+
+    public Task OpenFilesAsync(IReadOnlyList<string> paths) => paths.Count > 0 ? LoadFileAsync(paths[0]) : Task.CompletedTask;
 
     public async Task LoadFileAsync(string path)
     {

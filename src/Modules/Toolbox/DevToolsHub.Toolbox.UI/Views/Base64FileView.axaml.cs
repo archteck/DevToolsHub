@@ -19,6 +19,7 @@ public partial class Base64FileView : UserControl
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
+        e.Handled = true;
         var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
         if (path is not null && DataContext is Base64FileViewModel vm)
         {

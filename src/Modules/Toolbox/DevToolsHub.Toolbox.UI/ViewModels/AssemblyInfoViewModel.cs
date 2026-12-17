@@ -5,7 +5,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty))]
@@ -46,6 +46,16 @@ public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolVie
         Report is { Success: true } r
             ? CopyCommand.ExecuteAsync(string.Join(Environment.NewLine, r.Fields.Select(f => $"{f.Name}: {f.Value}")))
             : Task.CompletedTask;
+
+    public Task OpenFilesAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count > 0)
+        {
+            Load(paths[0]);
+        }
+
+        return Task.CompletedTask;
+    }
 
     public void Load(string path)
     {

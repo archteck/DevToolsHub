@@ -19,7 +19,7 @@ public sealed partial class HashRow(HashValue value, bool matches) : ObservableO
     public bool IsWeak => value.Algorithm is HashAlgorithmKind.Md5 or HashAlgorithmKind.Sha1;
 }
 
-public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
 {
     private CancellationTokenSource? _fileRun;
     private IReadOnlyList<HashValue> _values = [];
@@ -99,6 +99,8 @@ public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(h
             await OpenFileAsync(path).ConfigureAwait(true);
         }
     }
+
+    public Task OpenFilesAsync(IReadOnlyList<string> paths) => paths.Count > 0 ? OpenFileAsync(paths[0]) : Task.CompletedTask;
 
     /// <summary>Hashes a file chosen or dropped on the tool.</summary>
     public async Task OpenFileAsync(string path)

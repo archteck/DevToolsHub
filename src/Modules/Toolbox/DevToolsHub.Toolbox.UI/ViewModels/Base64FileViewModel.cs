@@ -6,7 +6,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObject, IDisposable
+public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObject, IDisposable, IAcceptsText, IAcceptsFiles
 {
     /// <summary>Bigger files make Base64 text that no text box can show or a clipboard hold comfortably.</summary>
     public const long MaxFileBytes = 64L * 1024 * 1024;
@@ -66,6 +66,22 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
     public bool CanSaveDecoded => DecodedType is not null;
 
     public bool HasPreview => Preview is not null;
+
+    /// <summary>0 = File → Base64, 1 = Base64 → File.</summary>
+    [ObservableProperty]
+    private int _page;
+
+    public void ReceiveText(string text)
+    {
+        DecodeInput = text.Trim();
+        Page = 1;
+    }
+
+    public Task OpenFilesAsync(IReadOnlyList<string> paths)
+    {
+        Page = 0;
+        return paths.Count > 0 ? LoadFileAsync(paths[0]) : Task.CompletedTask;
+    }
 
     public async Task LoadFileAsync(string path)
     {

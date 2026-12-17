@@ -46,17 +46,18 @@
             <Setter Property="Opacity" Value="0.5" />
         </Style>
     </UserControl.Styles>
-    <TabControl Classes="Pages" Padding="0,12,0,0">
+    <TabControl Classes="Pages" Padding="0,12,0,0" SelectedIndex="{Binding Page}">
         <TabItem Header="Flatten">
             <Grid ColumnDefinitions="*,16,*">
                 <Grid RowDefinitions="*,12,Auto">
                     <Border Classes="Card" Padding="16,12">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBlock Classes="Section" Text="APPSETTINGS" />
-                                    <TextBlock Classes="Hint" Text="{Binding BaseFile}" />
-                                </StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Classes="Section" Text="APPSETTINGS" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="Hint" Margin="8,0,0,0" Text="{Binding BaseFile}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                     <Button Classes="Small" Command="{Binding OpenBaseCommand}">Open...</Button>
                                     <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
@@ -72,17 +73,27 @@
                     <Border Grid.Row="2" Classes="Card" Padding="16,12">
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBlock Classes="Section" Text="ENVIRONMENT FILE ON TOP (OPTIONAL)" />
-                                    <TextBlock Classes="Hint" Text="{Binding OverrideFile}" />
-                                </StackPanel>
+                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Classes="Section" Text="ENVIRONMENT FILE (OPTIONAL)" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="Hint" Margin="8,0,0,0" Text="{Binding OverrideFile}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </Grid>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                     <Button Classes="Small" Command="{Binding OpenOverrideCommand}">Open...</Button>
                                     <Button Classes="Small" Command="{Binding ClearOverrideCommand}">Clear</Button>
                                 </StackPanel>
                             </Grid>
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasEnvironmentFiles}">
+                                <TextBlock Classes="Hint" Text="Next to it:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding EnvironmentFiles}"
+                                          SelectedItem="{Binding SelectedEnvironmentFile}" PlaceholderText="Pick an environment file" />
+                            </Grid>
                             <TextBox Classes="Mono" Height="120" Text="{Binding OverrideJson}" AcceptsReturn="True" AcceptsTab="True"
                                      PlaceholderText="appsettings.Production.json: wins over the file above" />
+                            <CheckBox IsChecked="{Binding OnlyChanges}" IsEnabled="{Binding HasOverride}"
+                                      ToolTip.Tip="Leaves out what the base file already has: only the values the environment's variable group needs">
+                                <TextBlock Text="Only the settings this file changes or adds" />
+                            </CheckBox>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -198,6 +209,90 @@
                     </DockPanel>
                 </Border>
             </Grid>
+        </TabItem>
+
+        <TabItem Header="Compare">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,*" Margin="0,0,0,12">
+                    <Border Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <TextBlock Classes="Section" Text="{Binding LeftTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Classes="Small" Command="{Binding OpenLeftCommand}">Open...</Button>
+                                    <Button Classes="Small" Command="{Binding PasteLeftCommand}">Paste</Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox Classes="Mono" Height="110" Text="{Binding LeftJson}" AcceptsReturn="True" AcceptsTab="True"
+                                     PlaceholderText="appsettings.Staging.json" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <TextBlock Classes="Section" Text="{Binding RightTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Classes="Small" Command="{Binding OpenRightCommand}">Open...</Button>
+                                    <Button Classes="Small" Command="{Binding PasteRightCommand}">Paste</Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox Classes="Mono" Height="110" Text="{Binding RightJson}" AcceptsReturn="True" AcceptsTab="True"
+                                     PlaceholderText="appsettings.Production.json" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <Border Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                            <TextBlock Classes="Hint" Text="{Binding CompareSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <CheckBox IsChecked="{Binding CompareShowSame}"><TextBlock Text="Show the same" FontSize="12" /></CheckBox>
+                                <Button Classes="Small" Command="{Binding UseFlattenFilesCommand}"
+                                        ToolTip.Tip="The base and environment files of Flatten">Base vs environment</Button>
+                                <Button Classes="Small" Command="{Binding SwapSidesCommand}">Swap</Button>
+                                <Button Classes="Small accent" Command="{Binding CopyDifferencesCommand}"
+                                        ToolTip.Tip="key: left -> right, one per line">Copy differences</Button>
+                            </StackPanel>
+                        </Grid>
+                        <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,8" IsVisible="{Binding HasCompareError}">
+                            <TextBlock Text="{Binding CompareError}" TextWrapping="Wrap" />
+                        </Border>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="90,2*,3*,3*" Margin="4,0,4,6">
+                            <TextBlock Classes="Section" Text="STATUS" />
+                            <TextBlock Grid.Column="1" Classes="Section" Text="KEY" />
+                            <TextBlock Grid.Column="2" Classes="Section" Text="LEFT" />
+                            <TextBlock Grid.Column="3" Classes="Section" Text="RIGHT" />
+                        </Grid>
+                        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6">
+                            <ListBox Classes="Plain SettingsGrid" ItemsSource="{Binding CompareRows}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CompareRow">
+                                        <Grid ColumnDefinitions="90,2*,3*,3*" Margin="4,0">
+                                            <Border Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Classes.warn="{Binding IsChanged}" Classes.bad="{Binding IsOnlyLeft}"
+                                                    Classes.good="{Binding IsOnlyRight}" Classes.muted="{Binding IsSame}">
+                                                <TextBlock Text="{Binding Status}" FontSize="11" />
+                                            </Border>
+                                            <Button Grid.Column="1" Classes="Cell" Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyCommand}"
+                                                    CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Key}">
+                                                <TextBlock Classes="Mono" Text="{Binding Key}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                            <Button Grid.Column="2" Classes="Cell" Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyCommand}"
+                                                    CommandParameter="{Binding Left}" ToolTip.Tip="{Binding Left}">
+                                                <TextBlock Classes="Mono" Text="{Binding Left}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                            <Button Grid.Column="3" Classes="Cell" Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyCommand}"
+                                                    CommandParameter="{Binding Right}" ToolTip.Tip="{Binding Right}">
+                                                <TextBlock Classes="Mono" Text="{Binding Right}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
         </TabItem>
 
         <TabItem Header="Back to JSON">

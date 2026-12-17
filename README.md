@@ -25,10 +25,10 @@ Everything runs on your machine: no account, no telemetry, no keys. The app only
 | **GUIDs** | New GUIDs, random (v4) or time-ordered (v7), in any format (with or without hyphens, braces, C# initializer), up to 1000 at a time. Paste a GUID to see its version, and for v7 when it was created. |
 | **Hashes and checksums** | MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or of a file of any size, HMACs with a key, and a check against the checksum you expect. |
 | **JSON formatter** | Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. |
-| **appsettings ↔ flat keys** | Turns `appsettings.json` (plus an optional environment file on top, such as `appsettings.Production.json`) into flat keys: `Section:Key`, `Section__Key` or `Section.Key` (Azure DevOps variable groups and the File Transform task), arrays as `Section:0`. Copy them as `key=value` lines, the JSON for **Azure App Service → Environment variables → Advanced edit** (with or without slot setting), a `.env` file, a flat JSON object or a YAML name/value list, or see them in a **key / value grid**. **Copy one by one** fills a grid such as an Azure DevOps library: each press of **Ctrl+Alt+→** copies the next key, then its value, then the next key; **Ctrl+Alt+←** goes back. On Windows the keys work while the browser has the focus; on Linux and macOS bind any key in the desktop's shortcut settings to `DevToolsHub --run appsettings.next` / `appsettings.back`. A small always-on-top window shows what comes next. **Back to JSON** does the reverse: paste flat keys (`:` or `__`), a `.env` file or the Azure JSON and get the nested `appsettings.json`. |
+| **appsettings ↔ flat keys** | Turns `appsettings.json` (plus an optional environment file on top, such as `appsettings.Production.json`) into flat keys: `Section:Key`, `Section__Key` or `Section.Key` (Azure DevOps variable groups and the File Transform task), arrays as `Section:0`. Pick an `appsettings.<Environment>.json` from the files next to the base, and tick **Only the settings this file changes or adds** to get just what the environment's variable group needs. Copy them as `key=value` lines, the JSON for **Azure App Service → Environment variables → Advanced edit** (with or without slot setting), a `.env` file, a flat JSON object or a YAML name/value list, or see them in a **key / value grid**. **Copy one by one** fills a grid such as an Azure DevOps library: each press of **Ctrl+Alt+→** copies the next key, then its value, then the next key; **Ctrl+Alt+←** goes back. On Windows the keys work while the browser has the focus; on Linux and macOS bind any key in the desktop's shortcut settings to `DevToolsHub --run appsettings.next` / `appsettings.back`. A small always-on-top window shows what comes next. **Back to JSON** does the reverse: paste flat keys (`:` or `__`), a `.env` file or the Azure JSON and get the nested `appsettings.json`. **Compare** puts two settings files side by side, key by key (base and environment, or Staging and Production): what changed, what only one side has, and the differences copied as text. |
 | **JSON to C# classes** | Paste JSON to get C# classes or records: types inferred from the values (int, long, double, bool, Guid, dates, lists, nested classes), properties missing from some items become nullable, and `[JsonPropertyName]` where the JSON name differs. |
 | **Regex tester** | .NET regular expressions with the options (ignore case, multiline...), matches highlighted in the text, named and numbered groups, replace with `$1`/`${name}`, and the pattern copied as a C# string. Runs with a timeout. |
-| **Compare texts** | Line by line diff of two texts or files (open or drop them, two at once fills both sides), ignoring case or whitespace if you want, with only the changes and some context or everything. |
+| **Compare texts** | Line by line diff of two texts or files (open or drop them, two at once fills both sides), ignoring case or whitespace if you want, with only the changes and some context or everything. In a changed line the words that changed are highlighted, so one new value in a long connection string stands out. |
 | **Cron expressions** | What a cron expression means in plain English and its next runs in local time. 5 fields or 6 with seconds (Quartz, Hangfire), names like `MON` and macros like `@daily`. |
 | **Certificates** | Open or drop a `.cer`, `.crt`, `.pem`, `.pfx` or `.p12` (or paste PEM) to see subject, issuer, validity (with a warning before it expires), thumbprints, SANs, key and usages. Passwords for `.pfx` are only kept in memory. |
 | **SQL connection strings** | Paste a SQL Server connection string (straight from `appsettings.json` with its quotes is fine) to see each part under its usual name, and the usual mistakes: a port after `:` instead of `,`, no `Encrypt` with Microsoft.Data.SqlClient 4+, `TrustServerCertificate`, Windows login under IIS (the app pool identity), a password in the file, unknown keywords. Copies it clean for `appsettings.json`, an environment variable, an Azure DevOps variable or `web.config`. Nothing connects to the server. |
@@ -46,6 +46,10 @@ A module that came from an app reads that app's settings the first time (and lea
 ![appsettings to Azure App Service settings](docs/images/appsettings-azure.png)
 
 ![appsettings copied one by one from the grid](docs/images/appsettings-grid.png)
+
+![Two environment files compared key by key](docs/images/appsettings-compare.png)
+
+![Compare texts with the changed words highlighted](docs/images/text-diff.png)
 
 ![web.config transform preview](docs/images/web-config-transform.png)
 
@@ -71,6 +75,12 @@ A module that came from an app reads that app's settings the first time (and lea
 
 ## Using it
 
+![Paste anything: an EF Core log opens the SQL formatter](docs/images/paste-anything.png)
+
+- **Paste anything** (**Ctrl+Shift+V**, anywhere in the app): copy a JWT, JSON, an EF Core log, SQL, a connection string, a cron expression, a GUID, a timestamp, PEM, Base64, XML or a `web.config` transform, and the tool for it opens with it pasted in. The other tools that fit are offered under the title. A copied file path opens the file.
+- **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them.
+- **Recent**: the last tools you used, as tiles under the search box.
+- The window opens where you left it, with the same size.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the first match.
 - The **star** next to a tool puts it in *Favourites* at the top of the list.
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.
@@ -127,7 +137,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 6. **.NET and text tools** (1.2.0): appsettings ↔ flat keys for Azure, JSON to C#, regex tester, text diff, cron, certificates.
 7. **IIS, web.config and SQL** (1.3.0): appsettings grid and copy one by one with global keys, SQL connection strings, web.config transforms, assembly info, machine key; files in Compare texts.
 8. **More developer tools** (1.4.0): SQL formatter with EF Core parameters, XML and XPath, text and lists, number bases, GZip and Brotli; acknowledgements.
-9. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
+9. **Less clicking** (1.5.0): paste anything and drop anything open the right tool, recent tools, appsettings compare and environment files, changed words in Compare texts, window placement remembered.
+10. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
 
 ## Building
 
