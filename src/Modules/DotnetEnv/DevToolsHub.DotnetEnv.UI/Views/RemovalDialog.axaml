@@ -1,0 +1,69 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="using:DevToolsHub.DotnetEnv.Core.Models"
+        x:Class="DevToolsHub.DotnetEnv.UI.Views.RemovalDialog"
+        x:DataType="models:RemovalPlan"
+        Width="720" Height="520" MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource CardBackgroundBrush}"
+        Title="Remove SDKs and runtimes">
+    <Window.Styles>
+        <Style Selector="SelectableTextBlock.Code">
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16">
+        <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,10"
+                   Text="Check what happens to each item. The app only deletes folders your user owns. What an installer or a package manager put there is removed with its own uninstaller or package manager, as shown." />
+
+        <Border Grid.Row="1" IsVisible="{Binding HasWarnings}" Padding="12,10" CornerRadius="8" BorderThickness="1" Margin="0,0,0,10"
+                Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}">
+            <ItemsControl ItemsSource="{Binding Warnings}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" Text="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding Steps}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:RemovalStep">
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+                            <StackPanel Spacing="4">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Target.Label}" />
+                                    <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding ActionText}" />
+                                </Grid>
+                                <TextBlock Classes="Hint" Text="{Binding Target.Directory}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock TextWrapping="Wrap" Text="{Binding Note}" />
+                                <Button IsVisible="{Binding HasUninstaller}" Classes="accent" HorizontalAlignment="Left"
+                                        Tag="{Binding}" Click="RunUninstaller_OnClick">Run uninstaller</Button>
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasCommand}">
+                                    <Border Background="{DynamicResource CodeBackgroundBrush}" CornerRadius="6" Padding="8,4">
+                                        <SelectableTextBlock Classes="Code" Text="{Binding Command}" />
+                                    </Border>
+                                    <Button Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                            Tag="{Binding Command}" Click="CopyCommand_OnClick">Copy</Button>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,12,0,0">
+            <Button Grid.Column="0" IsVisible="{Binding HasManualScript}" Click="CopyAll_OnClick">Copy all commands</Button>
+            <TextBlock Grid.Column="1" x:Name="ResultText" Margin="12,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <Button Grid.Column="2" Margin="0,0,8,0" MinWidth="90" Click="Cancel_OnClick" x:Name="CancelButton">Cancel</Button>
+            <Button Grid.Column="3" MinWidth="90" Classes="accent" x:Name="ConfirmButton" Click="Confirm_OnClick"
+                    IsVisible="{Binding HasDirectSteps}"
+                    Content="{Binding DirectCount, StringFormat='Delete {0} folder(s)'}" />
+        </Grid>
+    </Grid>
+</Window>

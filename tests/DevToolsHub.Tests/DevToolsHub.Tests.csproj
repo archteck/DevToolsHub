@@ -12,6 +12,12 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/DevToolsHub/DevToolsHub.csproj" />
+    <ProjectReference Include="../../src/Modules/DotnetEnv/DevToolsHub.DotnetEnv.Core/DevToolsHub.DotnetEnv.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/DotnetEnv/DevToolsHub.DotnetEnv.UI/DevToolsHub.DotnetEnv.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/Secrets/DevToolsHub.Secrets.Core/DevToolsHub.Secrets.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Secrets/DevToolsHub.Secrets.UI/DevToolsHub.Secrets.UI.csproj" />
+    <ProjectReference Include="../../src/Modules/Packages/DevToolsHub.Packages.Core/DevToolsHub.Packages.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Packages/DevToolsHub.Packages.UI/DevToolsHub.Packages.UI.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
     <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.Core/DevToolsHub.EfMigrations.Core.csproj" />

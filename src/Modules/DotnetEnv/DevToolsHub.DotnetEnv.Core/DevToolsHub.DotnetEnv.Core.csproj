@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the DotnetEnv tool does without any UI (was the Services and Models of the DotnetEnvUI app). -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.DotnetEnv.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevToolsHub.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
+    <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+  </ItemGroup>
+</Project>
