@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.TextEncoderView"
+             x:DataType="vm:TextEncoderViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <ListBox Classes="Plain" ItemsSource="{Binding Codecs}" SelectedItem="{Binding SelectedCodec}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TextCodecOption">
+                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Example}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <RadioButton GroupName="Direction" IsChecked="{Binding !Decode}">Encode</RadioButton>
+                    <RadioButton GroupName="Direction" IsChecked="{Binding Decode}">Decode</RadioButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid RowDefinitions="*,Auto,*">
+            <Border Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="{Binding InputLabel}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                            <Button Classes="Small" Command="{Binding ClearCommand}">Clear</Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBox Classes="Mono" Text="{Binding Input}" AcceptsReturn="True" TextWrapping="Wrap"
+                             PlaceholderText="Type or paste here; the result updates as you type." />
+                </DockPanel>
+            </Border>
+            <Button Grid.Row="1" HorizontalAlignment="Center" Margin="0,8" Command="{Binding SwapCommand}"
+                    ToolTip.Tip="Use the result as the input and turn the direction round">⇅  Swap</Button>
+            <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="{Binding OutputLabel}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small accent" Command="{Binding CopyCommand}"
+                                CommandParameter="{Binding Output}">Copy</Button>
+                    </Grid>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{DynamicResource BadBrush}"
+                               Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

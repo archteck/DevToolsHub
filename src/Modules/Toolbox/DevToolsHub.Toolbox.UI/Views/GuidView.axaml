@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
+             x:Class="DevToolsHub.Toolbox.UI.Views.GuidView"
+             x:DataType="vm:GuidViewModel">
+    <Grid ColumnDefinitions="320,16,*">
+        <StackPanel Spacing="12">
+            <Border Classes="Card">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="Section" Text="KIND" />
+                    <RadioButton GroupName="Kind" IsChecked="{Binding !TimeOrdered}">Random (version 4)</RadioButton>
+                    <RadioButton GroupName="Kind" IsChecked="{Binding TimeOrdered}"
+                                 ToolTip.Tip="Starts with the time, so new values sort after old ones: good for database keys">Time-ordered (version 7)</RadioButton>
+                    <TextBlock Classes="Section" Text="FORMAT" Margin="0,8,0,0" />
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GuidFormatOption">
+                                <TextBlock Text="{Binding Example}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox IsChecked="{Binding Uppercase}">Uppercase</CheckBox>
+                    <TextBlock Classes="Section" Text="HOW MANY" Margin="0,8,0,0" />
+                    <NumericUpDown Minimum="1" Maximum="1000" Value="{Binding Count}" FormatString="0" Width="130" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+            <Border Classes="Card">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="Section" Text="INSPECT A GUID" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                    </Grid>
+                    <TextBox Classes="Mono" Text="{Binding InspectText}" PlaceholderText="Paste a GUID in any form" />
+                    <TextBlock Foreground="{DynamicResource BadBrush}" Text="{Binding InspectError}"
+                               IsVisible="{Binding InspectError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding Inspection}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:TimestampView">
+                                <StackPanel Margin="0,3">
+                                    <TextBlock Classes="Hint" Text="{Binding Label}" />
+                                    <SelectableTextBlock Classes="Mono" Text="{Binding Value}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <Border Grid.Column="2" Classes="Card" Padding="0">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="16,14">
+                    <TextBlock Classes="Title" VerticalAlignment="Center" Text="{Binding Guids.Count, StringFormat='{}{0} GUIDs'}" />
+                    <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding CopyAllCommand}">Copy all</Button>
+                    <Button Grid.Column="2" Margin="8,0,0,0" Classes="accent" Command="{Binding GenerateCommand}"
+                            HotKey="F5" ToolTip.Tip="F5">Generate again</Button>
+                </Grid>
+                <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource CardBorderBrush}" />
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Guids}" Margin="8,6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid ColumnDefinitions="*,Auto" Margin="8,3">
+                                    <SelectableTextBlock Classes="Code" FontSize="14" Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0"
+                                            Command="{Binding $parent[ItemsControl].((vm:GuidViewModel)DataContext).CopyCommand}"
+                                            CommandParameter="{Binding}">Copy</Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
