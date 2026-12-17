@@ -2,7 +2,7 @@
 
 One desktop app (Avalonia, .NET 11) for the tools a .NET developer reaches for every day. It brings together the ArchTeck apps (user secrets, NuGet packages, EF Core migrations, `.http` files, .NET SDKs, test coverage and Kiota) as modules of one window, next to small utilities such as Base64 and a password generator.
 
-Everything runs on your machine: no account, no telemetry, no keys.
+Everything runs on your machine: no account, no telemetry, no keys. The app only goes on the network when a tool needs it (your `.http` requests, NuGet feeds, OpenAPI descriptions for Kiota) and to look for a new release on GitHub.
 
 ![Sending a request from a .http file](docs/images/http.png)
 
@@ -35,6 +35,11 @@ Everything runs on your machine: no account, no telemetry, no keys.
 | **web.config transforms** | Applies `Web.Release.config` (XDT: `Replace`, `Insert`, `InsertIfMissing`, `InsertBefore/After`, `Remove`, `RemoveAll`, `SetAttributes`, `RemoveAttributes`, with `Match`, `Condition` and `XPath`) to a `web.config` and shows the lines that change and what each transform did, before you deploy to IIS. Saves the result. |
 | **.NET assembly info** | Open or drop a DLL or EXE (from the IIS site folder, say) to see its assembly, file and product versions, target framework, Debug or Release, platform, strong name and references. The file is only read, never loaded. |
 | **IIS machine key** | A `<machineKey>` for `web.config` with random keys, the same on every server of a web farm. |
+| **SQL formatter** | Formats T-SQL: one clause per line, the select list and `AND`/`OR` on their own lines, subqueries indented. Paste a whole EF Core log entry (`Executed DbCommand ... [Parameters=[...]]`) or an `exec sp_executesql` from Profiler and the parameter values go into the query, ready to run in SSMS; or keep them as `DECLARE` lines. Says when the log hides the values (`EnableSensitiveDataLogging`). |
+| **XML and XPath** | Formats or minifies XML (`.csproj`, `web.config`, `.resx`, SOAP) and runs XPath on it, with the document's namespaces ready to use (the default one as `x:`). |
+| **Text and lists** | Case for each line (camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE...), sort, remove duplicates or empty lines, trim, number; counts of characters, words, lines and bytes. **Compare lists** shows what is only in A, only in B and in both. |
+| **Number bases** | Decimal, hex, binary and octal of numbers of any size (`0xFF`, `0b1010`, `FFh`), and the same bits read as `int` and `long`. |
+| **GZip and Brotli** | Text to compressed Base64 and back with GZip, Deflate, zlib or Brotli; the format of pasted data is recognised. |
 
 A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
 
@@ -43,6 +48,8 @@ A module that came from an app reads that app's settings the first time (and lea
 ![appsettings copied one by one from the grid](docs/images/appsettings-grid.png)
 
 ![web.config transform preview](docs/images/web-config-transform.png)
+
+![An EF Core log entry turned into a query ready for SSMS](docs/images/sql-formatter.png)
 
 ![NuGet packages](docs/images/packages.png)
 
@@ -69,6 +76,19 @@ A module that came from an app reads that app's settings the first time (and lea
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.
 - **Theme**: follow the system, or force light or dark.
 - The app checks GitHub for a new release at start-up and offers **Update and relaunch**.
+
+### From the command line
+
+`DevToolsHub --run <command>` hands a command to the running app and returns at once. It is meant for keyboard shortcuts set in your desktop's own settings, on systems where an app can't see keys pressed in other apps (Linux, macOS):
+
+| Command | What it does |
+|---|---|
+| `appsettings.next` | appsettings ↔ flat keys, *Copy one by one*: copies the next key or value |
+| `appsettings.back` | the same, one step back |
+
+The commands answer only while the tool that offers them is on. On Windows the same keys work without any setup.
+
+### Where things are kept
 
 Settings live in one file: `%APPDATA%\DevToolsHub\settings.json` on Windows, `~/.config/DevToolsHub/settings.json` on Linux, `~/Library/Application Support/DevToolsHub/settings.json` on macOS. It never holds passwords or secret values. Test coverage keeps its history in `collector.sqlite`, and tools write their logs to `logs/hub-<date>.log` (kept 14 days), both in the local application data folder (`%LOCALAPPDATA%\DevToolsHub` or `~/.local/share/DevToolsHub`).
 
@@ -106,7 +126,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 5. **More small tools** (1.1.0): text encoder, JWT, timestamps, GUIDs, hashes, JSON. The old apps point to DevToolsHub and are archived.
 6. **.NET and text tools** (1.2.0): appsettings ↔ flat keys for Azure, JSON to C#, regex tester, text diff, cron, certificates.
 7. **IIS, web.config and SQL** (1.3.0): appsettings grid and copy one by one with global keys, SQL connection strings, web.config transforms, assembly info, machine key; files in Compare texts.
-8. Next ideas: Windows services and IIS app pools (start, stop, recycle, see the identity), SQL formatter, XML formatter and XPath, colour converter...
+8. **More developer tools** (1.4.0): SQL formatter with EF Core parameters, XML and XPath, text and lists, number bases, GZip and Brotli; acknowledgements.
+9. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
 
 ## Building
 
@@ -120,6 +141,47 @@ dotnet run --project src/DevToolsHub
 
 Needs the .NET 11 SDK. Releases are built by GitHub Actions for Windows, Linux and macOS when a `v*` tag is pushed.
 
+## Acknowledgements
+
+DevToolsHub stands on these open-source projects. Thank you to their authors.
+
+**Used by the app**
+
+| Project | Used for | License |
+|---|---|---|
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia) | The UI framework, its Fluent theme and the Inter font package | MIT |
+| [Inter](https://github.com/rsms/inter) | The UI font (shipped with Avalonia.Fonts.Inter) | SIL Open Font License 1.1 |
+| [AvaloniaEdit](https://github.com/AvaloniaUI/AvaloniaEdit) | The text editor of the `.http` files tool | MIT |
+| [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | View models: observable properties and commands | MIT |
+| [Microsoft.OpenApi](https://github.com/microsoft/OpenAPI.NET) (and its YAML reader) | Reading OpenAPI descriptions in the `.http` files and API client tools | MIT |
+| [Entity Framework Core](https://github.com/dotnet/efcore) and [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) | The test coverage history, and reading the old apps' databases once | MIT |
+| [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | The native SQLite library under Microsoft.Data.Sqlite | Apache 2.0 |
+| [SQLite](https://sqlite.org) | The database engine | Public domain |
+| [.NET](https://github.com/dotnet/runtime) | The runtime and base library everything else is built on | MIT |
+
+**Tools the app runs for you (installed separately, not shipped with it)**
+
+| Project | Used by | License |
+|---|---|---|
+| [Kiota](https://github.com/microsoft/kiota) | API client generator | MIT |
+| [dotnet-ef](https://github.com/dotnet/efcore) | EF Core migrations | MIT |
+| [ReportGenerator](https://github.com/danielpalme/ReportGenerator) | Test coverage reports | Apache 2.0 |
+| [coverlet](https://github.com/coverlet-coverage/coverlet) | Test coverage, in your test projects | MIT |
+| [Azure Artifacts Credential Provider](https://github.com/microsoft/artifacts-credprovider) | NuGet packages, sign-in to Azure Artifacts feeds | MIT |
+
+**Used to build and test it**
+
+| Project | License |
+|---|---|
+| [xUnit.net](https://github.com/xunit/xunit) | Apache 2.0 |
+| [NSubstitute](https://github.com/nsubstitute/NSubstitute) | BSD 3-Clause |
+
+**Inspiration**
+
+The idea of one app with many small developer tools comes from [DevToys](https://github.com/DevToys-app/DevToys) (MIT). DevToolsHub shares no code, design or assets with it: its tools are written from the formats' own documentation.
+
+The web.config transform tool follows the documented XDT syntax of Visual Studio and Web Deploy, and the connection string tool the documented keywords of Microsoft.Data.SqlClient. Neither uses their code.
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
