@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.AppSettingsView"
+             x:DataType="vm:AppSettingsViewModel"
+             DragDrop.AllowDrop="True">
+    <TabControl Classes="Pages" Padding="0,12,0,0">
+        <TabItem Header="Flatten">
+            <Grid ColumnDefinitions="*,16,*">
+                <Grid RowDefinitions="*,12,Auto">
+                    <Border Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Classes="Section" Text="APPSETTINGS" />
+                                    <TextBlock Classes="Hint" Text="{Binding BaseFile}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Classes="Small" Command="{Binding OpenBaseCommand}">Open...</Button>
+                                    <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                                </StackPanel>
+                            </Grid>
+                            <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
+                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                            </Border>
+                            <TextBox Classes="Mono" Text="{Binding BaseJson}" AcceptsReturn="True" AcceptsTab="True"
+                                     PlaceholderText="Paste, open or drop appsettings.json" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Classes="Section" Text="ENVIRONMENT FILE ON TOP (OPTIONAL)" />
+                                    <TextBlock Classes="Hint" Text="{Binding OverrideFile}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Classes="Small" Command="{Binding OpenOverrideCommand}">Open...</Button>
+                                    <Button Classes="Small" Command="{Binding ClearOverrideCommand}">Clear</Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox Classes="Mono" Height="120" Text="{Binding OverrideJson}" AcceptsReturn="True" AcceptsTab="True"
+                                     PlaceholderText="appsettings.Production.json: wins over the file above" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding !DoubleUnderscore}"
+                                                 ToolTip.Tip="Section:Key, as .NET and the Azure portal on Windows use"><TextBlock Text="A:B:C" /></RadioButton>
+                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding DoubleUnderscore}"
+                                                 ToolTip.Tip="Section__Key, for environment variables, Linux App Service and containers"><TextBlock Text="A__B__C" /></RadioButton>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" Margin="12,0,0,0" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SettingsFormatOption">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBox Text="{Binding Filter}" PlaceholderText="Only keys containing... (e.g. ConnectionStrings)" />
+                                <CheckBox Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding IsAzure}" IsChecked="{Binding SlotSetting}"
+                                          ToolTip.Tip="Sets slotSetting: true, so the values stay with the deployment slot">Slot setting</CheckBox>
+                            </Grid>
+                        </StackPanel>
+                        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                            <TextBlock Classes="Hint" Text="{Binding Summary}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="accent" Command="{Binding CopyOutputCommand}">Copy</Button>
+                        </Grid>
+                        <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Back to JSON">
+            <Grid ColumnDefinitions="*,16,*">
+                <Border Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="FLAT SETTINGS" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" Command="{Binding PasteFlatCommand}">Paste</Button>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Text="key=value lines (: or __), a .env file, the Azure App Service JSON or a flat JSON object. Keys 0, 1, 2... become arrays." />
+                        <TextBox Classes="Mono" Text="{Binding FlatInput}" AcceptsReturn="True"
+                                 PlaceholderText="ConnectionStrings__Default=Server=...&#x0a;Logging:LogLevel:Default=Warning" />
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="APPSETTINGS.JSON" VerticalAlignment="Center" />
+                            <CheckBox Grid.Column="1" Margin="0,0,10,0" IsChecked="{Binding TypedValues}"
+                                      ToolTip.Tip="Write true/false and numbers without quotes">Numbers and booleans</CheckBox>
+                            <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyJsonCommand}">Copy</Button>
+                        </Grid>
+                        <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasUnflattenError}">
+                            <TextBlock Text="{Binding UnflattenError}" TextWrapping="Wrap" />
+                        </Border>
+                        <TextBox Classes="Mono" Text="{Binding JsonOutput}" IsReadOnly="True" AcceptsReturn="True" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>

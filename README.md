@@ -25,8 +25,16 @@ Everything runs on your machine: no account, no telemetry, no keys.
 | **GUIDs** | New GUIDs, random (v4) or time-ordered (v7), in any format (with or without hyphens, braces, C# initializer), up to 1000 at a time. Paste a GUID to see its version, and for v7 when it was created. |
 | **Hashes and checksums** | MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or of a file of any size, HMACs with a key, and a check against the checksum you expect. |
 | **JSON formatter** | Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. |
+| **appsettings ↔ flat keys** | Turns `appsettings.json` (plus an optional environment file on top, such as `appsettings.Production.json`) into flat keys: `Section:Key` or `Section__Key`, arrays as `Section:0`. Copy them as `key=value` lines, the JSON for **Azure App Service → Environment variables → Advanced edit** (with or without slot setting), a `.env` file, a flat JSON object or a YAML name/value list. Filter by key, and see which settings the environment file changes. **Back to JSON** does the reverse: paste flat keys (`:` or `__`), a `.env` file or the Azure JSON and get the nested `appsettings.json`. |
+| **JSON to C# classes** | Paste JSON to get C# classes or records: types inferred from the values (int, long, double, bool, Guid, dates, lists, nested classes), properties missing from some items become nullable, and `[JsonPropertyName]` where the JSON name differs. |
+| **Regex tester** | .NET regular expressions with the options (ignore case, multiline...), matches highlighted in the text, named and numbered groups, replace with `$1`/`${name}`, and the pattern copied as a C# string. Runs with a timeout. |
+| **Compare texts** | Line by line diff of two texts, ignoring case or whitespace if you want, with only the changes and some context or everything. |
+| **Cron expressions** | What a cron expression means in plain English and its next runs in local time. 5 fields or 6 with seconds (Quartz, Hangfire), names like `MON` and macros like `@daily`. |
+| **Certificates** | Open or drop a `.cer`, `.crt`, `.pem`, `.pfx` or `.p12` (or paste PEM) to see subject, issuer, validity (with a warning before it expires), thumbprints, SANs, key and usages. Passwords for `.pfx` are only kept in memory. |
 
 A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
+
+![appsettings to Azure App Service settings](docs/images/appsettings-azure.png)
 
 ![NuGet packages](docs/images/packages.png)
 
@@ -43,6 +51,8 @@ A module that came from an app reads that app's settings the first time (and lea
 ![JWT decoder](docs/images/jwt.png)
 
 ![Hashes and checksums](docs/images/hashes.png)
+
+![Regex tester](docs/images/regex.png)
 
 ## Using it
 
@@ -86,7 +96,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 3. **SecretsUI, PackagesUI and DotnetEnvUI as modules** (0.3.0). Each tool still keeps its own folder; one folder shared by the project tools can come later.
 4. **CollectorUI and KiotaUiClient as modules** (1.0.0). The coverage history moves to the hub's own SQLite database (copied from CollectorUI the first time), Kiota's recent clients move to the settings file, and both log to the hub's log folder instead of Serilog.
 5. **More small tools** (1.1.0): text encoder, JWT, timestamps, GUIDs, hashes, JSON. The old apps point to DevToolsHub and are archived.
-6. Next ideas: regex tester, text diff, JSON to C# classes, certificates, cron expressions, colour converter...
+6. **.NET and text tools** (1.2.0): appsettings ↔ flat keys for Azure, JSON to C#, regex tester, text diff, cron, certificates.
+7. Next ideas: colour converter, QR codes, Markdown preview, XML formatter...
 
 ## Building
 

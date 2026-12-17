@@ -16,6 +16,12 @@ public static class ToolboxModules
         new GuidGeneratorTool(),
         new HashTool(),
         new JsonFormatterTool(),
+        new AppSettingsTool(),
+        new JsonToCSharpTool(),
+        new RegexTool(),
+        new TextDiffTool(),
+        new CronTool(),
+        new CertificateTool(),
     ];
 }
 
@@ -153,4 +159,106 @@ public sealed class JsonFormatterTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["json", "format", "pretty", "minify", "validate", "beautify"];
 
     public object CreateViewModel(IToolHost host) => new JsonFormatterViewModel(host);
+}
+
+public sealed class AppSettingsTool : IToolModule
+{
+    public string Id => "appsettings";
+
+    public string Title => "appsettings ↔ flat keys";
+
+    public string Description => "Flatten appsettings.json to Section:Key or Section__Key for Azure and environment variables, and back";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "A:B";
+
+    public IReadOnlyList<string> Keywords { get; } = ["appsettings", "azure", "app service", "environment", "variables", "flatten", "configuration", "__", "env", "settings"];
+
+    public object CreateViewModel(IToolHost host) => new AppSettingsViewModel(host);
+}
+
+public sealed class JsonToCSharpTool : IToolModule
+{
+    public string Id => "json-to-csharp";
+
+    public string Title => "JSON to C# classes";
+
+    public string Description => "Classes or records for System.Text.Json from a JSON sample";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "C#";
+
+    public IReadOnlyList<string> Keywords { get; } = ["json", "csharp", "class", "record", "poco", "dto", "model", "generate"];
+
+    public object CreateViewModel(IToolHost host) => new JsonToCSharpViewModel(host);
+}
+
+public sealed class RegexTool : IToolModule
+{
+    public string Id => "regex";
+
+    public string Title => "Regex tester";
+
+    public string Description => "Try .NET regular expressions: matches, groups and replace";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => ".*";
+
+    public IReadOnlyList<string> Keywords { get; } = ["regex", "regular expression", "match", "replace", "pattern", "groups"];
+
+    public object CreateViewModel(IToolHost host) => new RegexViewModel(host);
+}
+
+public sealed class TextDiffTool : IToolModule
+{
+    public string Id => "text-diff";
+
+    public string Title => "Compare texts";
+
+    public string Description => "Line by line differences between two texts";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => "±";
+
+    public IReadOnlyList<string> Keywords { get; } = ["diff", "compare", "difference", "text", "changes"];
+
+    public object CreateViewModel(IToolHost host) => new TextDiffViewModel(host);
+}
+
+public sealed class CronTool : IToolModule
+{
+    public string Id => "cron";
+
+    public string Title => "Cron expressions";
+
+    public string Description => "What a cron expression means and when it runs next";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => "CR";
+
+    public IReadOnlyList<string> Keywords { get; } = ["cron", "schedule", "quartz", "hangfire", "crontab", "timer"];
+
+    public object CreateViewModel(IToolHost host) => new CronViewModel(host);
+}
+
+public sealed class CertificateTool : IToolModule
+{
+    public string Id => "certificates";
+
+    public string Title => "Certificates";
+
+    public string Description => "Read PEM, CRT and PFX certificates: names, expiry, thumbprints, chain";
+
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
+
+    public string Badge => "X509";
+
+    public IReadOnlyList<string> Keywords { get; } = ["certificate", "x509", "pem", "pfx", "ssl", "tls", "thumbprint", "expiry"];
+
+    public object CreateViewModel(IToolHost host) => new CertificateViewModel(host);
 }
