@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The logic of the hub's small tools, without any UI. Only the .NET base library. -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.Toolbox.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

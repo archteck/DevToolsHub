@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The contract between the hub's shell and its modules. No UI framework, no packages. -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.Abstractions</RootNamespace>
+  </PropertyGroup>
+</Project>
