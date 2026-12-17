@@ -19,6 +19,7 @@ public partial class WebConfigTransformView : UserControl
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
+        e.Handled = true;
         if (DataContext is not WebConfigTransformViewModel vm)
         {
             return;

@@ -19,6 +19,7 @@ public partial class AssemblyInfoView : UserControl
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        e.Handled = true;
         var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
         if (path is not null && File.Exists(path) && DataContext is AssemblyInfoViewModel vm)
         {

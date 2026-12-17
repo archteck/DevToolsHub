@@ -3,7 +3,7 @@
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              x:Class="DevToolsHub.Toolbox.UI.Views.Base64FileView"
              x:DataType="vm:Base64FileViewModel">
-    <TabControl Classes="Pages" Padding="0,12,0,0">
+    <TabControl Classes="Pages" Padding="0,12,0,0" SelectedIndex="{Binding Page}">
         <TabItem Header="File → Base64">
             <DockPanel>
                 <Border Name="DropZone" DockPanel.Dock="Top" Classes="Card" DragDrop.AllowDrop="True"

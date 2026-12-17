@@ -12,7 +12,7 @@ using DevToolsHub.HttpFile.UI.Services;
 
 namespace DevToolsHub.HttpFile.UI.ViewModels;
 
-public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClosingGuard
+public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClosingGuard, IAcceptsFiles
 {
     public const string NoEnvironment = "(no environment)";
 
@@ -217,6 +217,8 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
 
         OpenFile(path);
     }
+
+    public Task OpenFilesAsync(IReadOnlyList<string> paths) => paths.Count > 0 ? OpenPathAsync(paths[0]) : Task.CompletedTask;
 
     /// <summary>Opens a file picked outside the list (File > Open).</summary>
     public async Task OpenPathAsync(string path)

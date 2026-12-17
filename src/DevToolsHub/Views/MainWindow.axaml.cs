@@ -1,5 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using DevToolsHub.Services;
 using DevToolsHub.ViewModels;
 
 namespace DevToolsHub.Views;
@@ -10,6 +14,52 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SearchBox.KeyDown += SearchBox_OnKeyDown;
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropOverlay.IsVisible = false);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Bubble, handledEventsToo: true);
+
+        // Tools with drop zones of their own handle the drop first; only what they leave comes here.
+        AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>Ctrl+Shift+V works even with the focus in a text box (which would paste plain text).</summary>
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.V && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)
+            && DataContext is MainWindowViewModel vm)
+        {
+            vm.PasteAnythingCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnDragEnter(object? sender, DragEventArgs e) =>
+        DropOverlay.IsVisible = e.DataTransfer.Contains(DataFormat.File);
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        DropOverlay.IsVisible = e.DataTransfer.Contains(DataFormat.File);
+        if (!e.Handled)
+        {
+            e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        DropOverlay.IsVisible = false;
+        if (e.Handled || DataContext is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths is { Count: > 0 })
+        {
+            e.Handled = true;
+            vm.OpenFiles(paths);
+        }
     }
 
     private bool _closeConfirmed;
@@ -35,7 +85,54 @@ public partial class MainWindow : Window
             return;
         }
 
+        vm.SavePlacement(new WindowPlacement
+        {
+            Width = _normalSize.Width,
+            Height = _normalSize.Height,
+            Left = _normalPosition.X,
+            Top = _normalPosition.Y,
+            Maximized = WindowState == WindowState.Maximized,
+        });
         vm.CloseTools();
+    }
+
+    private Size _normalSize;
+    private PixelPoint _normalPosition;
+
+    /// <summary>Opens where it was closed, if that place is still on a screen.</summary>
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        _normalSize = ClientSize;
+        _normalPosition = Position;
+        if (DataContext is MainWindowViewModel { SavedPlacement: { Width: >= 600, Height: >= 400 } placement })
+        {
+            Width = placement.Width;
+            Height = placement.Height;
+            var place = new PixelPoint(placement.Left, placement.Top);
+            if (Screens.ScreenFromPoint(place + new PixelPoint(40, 40)) is not null)
+            {
+                Position = place;
+            }
+
+            if (placement.Maximized)
+            {
+                WindowState = WindowState.Maximized;
+            }
+        }
+
+        PositionChanged += (_, _) => Remember();
+        SizeChanged += (_, _) => Remember();
+    }
+
+    // Size and place while the window is normal, so a maximised window comes back to them.
+    private void Remember()
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            _normalSize = ClientSize;
+            _normalPosition = Position;
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

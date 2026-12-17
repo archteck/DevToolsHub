@@ -22,6 +22,7 @@ public partial class TextDiffView : UserControl
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
+        e.Handled = true;
         if (DataContext is not TextDiffViewModel vm)
         {
             return;

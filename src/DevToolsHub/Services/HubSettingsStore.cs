@@ -15,6 +15,25 @@ public sealed class ShellSettings
     public List<string> Favorites { get; set; } = [];
 
     public string? LastToolId { get; set; }
+
+    /// <summary>The tools opened last, newest first.</summary>
+    public List<string> Recent { get; set; } = [];
+
+    /// <summary>The window as it was closed: size and place when not maximised.</summary>
+    public WindowPlacement? Window { get; set; }
+}
+
+public sealed class WindowPlacement
+{
+    public double Width { get; set; }
+
+    public double Height { get; set; }
+
+    public int Left { get; set; }
+
+    public int Top { get; set; }
+
+    public bool Maximized { get; set; }
 }
 
 [JsonSerializable(typeof(ShellSettings))]

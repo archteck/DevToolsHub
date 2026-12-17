@@ -5,7 +5,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
 {
     [ObservableProperty]
     private string _oldText = string.Empty;
@@ -114,6 +114,20 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Host.Notifier.ShowError("Couldn't read the file: " + ex.Message);
+        }
+    }
+
+    /// <summary>Two files: the first is the original. One file: the empty side, else the changed side.</summary>
+    public async Task OpenFilesAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count >= 2)
+        {
+            await LoadFileAsync(paths[0], changed: false).ConfigureAwait(true);
+            await LoadFileAsync(paths[1], changed: true).ConfigureAwait(true);
+        }
+        else if (paths.Count == 1)
+        {
+            await LoadFileAsync(paths[0], changed: OldText.Length > 0 && NewText.Length == 0).ConfigureAwait(true);
         }
     }
 

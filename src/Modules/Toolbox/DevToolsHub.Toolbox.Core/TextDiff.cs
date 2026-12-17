@@ -7,8 +7,15 @@ public enum DiffKind
     Added,
 }
 
+/// <summary>A piece of a changed line; <see cref="Changed"/> marks the words that differ from the other side.</summary>
+public sealed record DiffSegment(string Text, bool Changed);
+
 /// <summary>One line of a diff with its line numbers on each side (null where the line doesn't exist).</summary>
-public sealed record DiffLine(DiffKind Kind, int? OldNumber, int? NewNumber, string Text);
+public sealed record DiffLine(DiffKind Kind, int? OldNumber, int? NewNumber, string Text)
+{
+    /// <summary>For a changed line paired with its new version: the line cut where the words differ.</summary>
+    public IReadOnlyList<DiffSegment>? Segments { get; init; }
+}
 
 public sealed record DiffResult(IReadOnlyList<DiffLine> Lines, int Added, int Removed)
 {
@@ -79,7 +86,170 @@ public static class TextDiff
             lines.Add(new DiffLine(DiffKind.Same, i + 1, j + 1, b[j]));
         }
 
+        MarkWords(lines);
         return new DiffResult(lines, added, removed);
+    }
+
+    private const int MaxWordLine = 2000;
+    private const int MaxLookAhead = 20;
+
+    /// <summary>
+    /// Pairs each block of removed lines with the added lines right after it, line by line, and marks
+    /// the words that changed, so a changed value in a long line stands out.
+    /// </summary>
+    private static void MarkWords(List<DiffLine> lines)
+    {
+        var i = 0;
+        while (i < lines.Count)
+        {
+            if (lines[i].Kind != DiffKind.Removed)
+            {
+                i++;
+                continue;
+            }
+
+            var removedStart = i;
+            while (i < lines.Count && lines[i].Kind == DiffKind.Removed)
+            {
+                i++;
+            }
+
+            var addedStart = i;
+            while (i < lines.Count && lines[i].Kind == DiffKind.Added)
+            {
+                i++;
+            }
+
+            // Each removed line goes with the next added line like it, in order; a removed line with
+            // no look-alike (a deleted setting) stays whole.
+            var next = addedStart;
+            for (var r = removedStart; r < addedStart && next < i; r++)
+            {
+                var best = -1;
+                var bestScore = 0.0;
+                IReadOnlyList<DiffSegment>? bestBefore = null, bestAfter = null;
+                for (var c = next; c < i && c < next + MaxLookAhead; c++)
+                {
+                    var (before, after, score) = Words(lines[r].Text, lines[c].Text);
+                    if (before is not null && score > bestScore)
+                    {
+                        (best, bestScore, bestBefore, bestAfter) = (c, score, before, after);
+                    }
+                }
+
+                if (best >= 0)
+                {
+                    lines[r] = lines[r] with { Segments = bestBefore };
+                    lines[best] = lines[best] with { Segments = bestAfter };
+                    next = best + 1;
+                }
+            }
+        }
+    }
+
+    /// <summary>The two lines cut into words, marking what differs; nulls when they have too little in common.</summary>
+    public static (IReadOnlyList<DiffSegment>? Before, IReadOnlyList<DiffSegment>? After) WordSegments(string before, string after)
+    {
+        var (a, b, _) = Words(before, after);
+        return (a, b);
+    }
+
+    private static (IReadOnlyList<DiffSegment>? Before, IReadOnlyList<DiffSegment>? After, double Score) Words(string before, string after)
+    {
+        if (before.Length > MaxWordLine || after.Length > MaxWordLine)
+        {
+            return (null, null, 0);
+        }
+
+        var a = Tokens(before);
+        var b = Tokens(after);
+        var steps = Myers(a, b);
+        var same = steps.Count(s => s == DiffKind.Same);
+        var sameChars = 0;
+        var oldSegments = new List<DiffSegment>();
+        var newSegments = new List<DiffSegment>();
+        int x = 0, y = 0;
+        foreach (var step in steps)
+        {
+            switch (step)
+            {
+                case DiffKind.Same:
+                    sameChars += WordChars(a[x]);
+                    Append(oldSegments, a[x++], false);
+                    Append(newSegments, b[y++], false);
+                    break;
+                case DiffKind.Removed:
+                    Append(oldSegments, a[x++], true);
+                    break;
+                default:
+                    Append(newSegments, b[y++], true);
+                    break;
+            }
+        }
+
+        // Lines that share only spaces and punctuation are different lines, not an edit of one.
+        var longest = Math.Max(WordChars(before), WordChars(after));
+        var score = longest == 0 ? 0 : (double)sameChars / longest;
+        if (same == 0 || score < 0.4)
+        {
+            return (null, null, 0);
+        }
+
+        return (oldSegments, newSegments, score);
+    }
+
+    private static int WordChars(string text) => text.Count(c => char.IsLetterOrDigit(c) || c == '_');
+
+    private static void Append(List<DiffSegment> segments, string text, bool changed)
+    {
+        // Spaces between two changed words belong to the change: one highlight, not two.
+        if (changed && segments.Count >= 2 && !segments[^1].Changed && segments[^2].Changed && string.IsNullOrWhiteSpace(segments[^1].Text))
+        {
+            var space = segments[^1].Text;
+            segments.RemoveAt(segments.Count - 1);
+            segments[^1] = segments[^1] with { Text = segments[^1].Text + space + text };
+        }
+        else if (segments.Count > 0 && segments[^1].Changed == changed)
+        {
+            segments[^1] = segments[^1] with { Text = segments[^1].Text + text };
+        }
+        else
+        {
+            segments.Add(new DiffSegment(text, changed));
+        }
+    }
+
+    // Words (letters, digits, _), runs of spaces, and each other character on its own.
+    private static string[] Tokens(string line)
+    {
+        var tokens = new List<string>();
+        var i = 0;
+        while (i < line.Length)
+        {
+            var start = i;
+            if (char.IsLetterOrDigit(line[i]) || line[i] == '_')
+            {
+                while (i < line.Length && (char.IsLetterOrDigit(line[i]) || line[i] == '_'))
+                {
+                    i++;
+                }
+            }
+            else if (char.IsWhiteSpace(line[i]))
+            {
+                while (i < line.Length && char.IsWhiteSpace(line[i]))
+                {
+                    i++;
+                }
+            }
+            else
+            {
+                i++;
+            }
+
+            tokens.Add(line[start..i]);
+        }
+
+        return [.. tokens];
     }
 
     private static string[] SplitLines(string text) =>

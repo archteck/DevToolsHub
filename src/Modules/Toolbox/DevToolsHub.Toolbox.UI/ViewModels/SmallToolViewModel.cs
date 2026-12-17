@@ -5,7 +5,7 @@ using DevToolsHub.Abstractions;
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
 /// <summary>What the text tools share: the host and a Copy command for any piece of text.</summary>
-public abstract partial class SmallToolViewModel(IToolHost host) : ObservableObject
+public abstract partial class SmallToolViewModel(IToolHost host) : ObservableObject, IAcceptsText
 {
     protected IToolHost Host { get; } = host;
 
@@ -30,6 +30,8 @@ public abstract partial class SmallToolViewModel(IToolHost host) : ObservableObj
             OnPaste(text);
         }
     }
+
+    public void ReceiveText(string text) => OnPaste(text);
 
     protected abstract void OnPaste(string text);
 }

@@ -57,3 +57,13 @@ public sealed partial class ToolItemViewModel(IToolModule module) : NavEntry
             || Module.Keywords.Any(k => k.Contains(word, StringComparison.OrdinalIgnoreCase)));
     }
 }
+
+/// <summary>Another tool that fits what was pasted or dropped: a chip under the tool's title.</summary>
+public sealed class SuggestionViewModel(ToolItemViewModel tool, string what)
+{
+    public ToolItemViewModel Tool { get; } = tool;
+
+    public string What { get; } = what;
+
+    public string Title => Tool.Title;
+}

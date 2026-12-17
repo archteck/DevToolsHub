@@ -5,7 +5,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class XmlViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class XmlViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
 {
     [ObservableProperty]
     private string _input = string.Empty;
@@ -47,11 +47,16 @@ public sealed partial class XmlViewModel(IToolHost host) : SmallToolViewModel(ho
     {
         var path = await Host.Dialogs.OpenFileAsync("Open an XML file",
             [new FileFilter("XML", ["*.xml", "*.config", "*.csproj", "*.props", "*.targets", "*.resx", "*.xsd", "*.nuspec"]), new FileFilter("All files", ["*"])]).ConfigureAwait(true);
-        if (path is null)
+        if (path is not null)
         {
-            return;
+            await LoadFileAsync(path).ConfigureAwait(true);
         }
+    }
 
+    public Task OpenFilesAsync(IReadOnlyList<string> paths) => paths.Count > 0 ? LoadFileAsync(paths[0]) : Task.CompletedTask;
+
+    public async Task LoadFileAsync(string path)
+    {
         try
         {
             Input = await File.ReadAllTextAsync(path).ConfigureAwait(true);

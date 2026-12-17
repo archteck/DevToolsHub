@@ -49,6 +49,7 @@
                     <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF4F46E5" />
                     <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFD97706" />
                     <SolidColorBrush x:Key="GroupTextBrush" Color="#FF059669" />
+                    <SolidColorBrush x:Key="GroupWebServerAndSqlBrush" Color="#FFDB2777" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF14161B" />
@@ -80,6 +81,7 @@
                     <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF6366F1" />
                     <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFF59E0B" />
                     <SolidColorBrush x:Key="GroupTextBrush" Color="#FF10B981" />
+                    <SolidColorBrush x:Key="GroupWebServerAndSqlBrush" Color="#FFEC4899" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

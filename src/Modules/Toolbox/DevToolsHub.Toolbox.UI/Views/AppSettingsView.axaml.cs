@@ -34,10 +34,11 @@ public partial class AppSettingsView : UserControl
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
-        var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
-        if (path is not null && File.Exists(path) && DataContext is AppSettingsViewModel vm)
+        e.Handled = true;
+        var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().Where(File.Exists).ToList();
+        if (paths is { Count: > 0 } && DataContext is AppSettingsViewModel vm)
         {
-            await vm.LoadBaseAsync(path);
+            await vm.OpenFilesAsync(paths);
         }
     }
 }

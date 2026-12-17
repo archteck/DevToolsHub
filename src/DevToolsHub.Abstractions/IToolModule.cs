@@ -60,3 +60,19 @@ public interface IClosingGuard
     /// <summary>False keeps the window open.</summary>
     Task<bool> CanCloseAsync();
 }
+
+/// <summary>
+/// For a tool that takes a piece of text from the shell: "paste anything" opens the tool and hands
+/// it what was on the clipboard, as if the user had pressed the tool's own Paste.
+/// </summary>
+public interface IAcceptsText
+{
+    void ReceiveText(string text);
+}
+
+/// <summary>For a tool that opens files: a file dropped anywhere on the window, or a path pasted, goes here.</summary>
+public interface IAcceptsFiles
+{
+    /// <summary>Opens the files (most tools use the first one; a diff takes two).</summary>
+    Task OpenFilesAsync(IReadOnlyList<string> paths);
+}
