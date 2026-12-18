@@ -37,7 +37,7 @@ jobs:
               run: dotnet restore
 
             - name: Build
-              run: dotnet publish src/DevToolsHub/DevToolsHub.csproj -c Release -o publish --self-contained true -p:PublishSingleFile=true -r ${{ matrix.os == 'windows-latest' && 'win-x64' || matrix.os == 'ubuntu-latest' && 'linux-x64' || 'osx-x64' }}
+              run: dotnet publish src/DevToolsHub/DevToolsHub.csproj -c Release -o publish --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=true -r ${{ matrix.os == 'windows-latest' && 'win-x64' || matrix.os == 'ubuntu-latest' && 'linux-x64' || 'osx-x64' }}
 
             - name: Publish Updater (Windows)
               if: matrix.os == 'windows-latest'

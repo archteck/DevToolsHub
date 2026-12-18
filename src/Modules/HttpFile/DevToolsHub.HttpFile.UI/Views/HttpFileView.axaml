@@ -100,9 +100,11 @@
             <Grid RowDefinitions="Auto,Auto,*,Auto,1.6*">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="Section" Text="FOLDER" Margin="4,2,0,0" />
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
                         <TextBox Text="{Binding RootFolder}" PlaceholderText="Repository or folder of repositories" />
                         <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
+                        <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}"
+                                ToolTip.Tip="Close the folder: forget it, its files and the open file">&#x2715;</Button>
                     </Grid>
                     <Grid ColumnDefinitions="*,*">
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"
@@ -118,6 +120,10 @@
                                     <MenuItem Header="Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
                                     <MenuItem Header="Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
                                     <MenuItem Header="Open containing folder" Click="OpenFolder_OnClick" IsEnabled="{Binding HasFile}" />
+                                    <Separator />
+                                    <MenuItem Header="Close file" Command="{Binding CloseFileCommand}" IsEnabled="{Binding HasFile}" />
+                                    <MenuItem Header="Close folder" Command="{Binding CloseFolderCommand}"
+                                              ToolTip.Tip="Forget the folder and its files" />
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>

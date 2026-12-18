@@ -14,10 +14,10 @@ Everything runs on your machine: no account, no telemetry, no keys. The app only
 | **User secrets** | Lists the projects with a `UserSecretsId` and the secret stores no project uses any more. Shows the secrets hidden by default, edits, adds and removes them, copies them as JSON or environment variables, and adds a `UserSecretsId` to a project. Was the SecretsUI app. |
 | **NuGet packages** | Reads the package versions from the project files, `Directory.Build.props` and `Directory.Packages.props` (no restore), checks them on the feeds of your `NuGet.Config` (private feeds and Azure Artifacts too), shows outdated, vulnerable and deprecated packages, and writes new versions back into the files. Was the PackagesUI app. |
 | **.NET SDKs and runtimes** | Lists the installed SDKs and runtimes, shows which SDK each `global.json` picks, selects the superseded patches and removes them the right way for how they were installed. Was the DotnetEnvUI app. |
-| **.http files** | Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description. Was the HttpFileUI app. |
+| **.http files** | Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description: one file, one per tag (controller) or one per request, in a folder you pick. **Close file** and the **✕** next to the folder forget them. Was the HttpFileUI app. |
 | **Test coverage** | Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time). |
 | **API client generator** | A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json`, remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app. |
-| **File ↔ Base64** | Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), images get a preview, and it can be saved with the right extension. |
+| **File ↔ Base64** | Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), and you see it before saving: images, text (JSON formatted) and the list of files of a ZIP (`.nupkg`, `.docx` too). Save it with the right extension, then **Open** it in its app or **Show in folder**; **Open** also works without saving (a copy in the temp folder). |
 | **Text encoder** | Text to and from Base64, Base64URL, URL encoding, HTML entities, hex (UTF-8) and Unicode escapes, as you type. **Swap** takes the result back as the input. |
 | **JWT decoder** | Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. The signature is not checked: that needs the issuer's key. |
 | **Timestamps** | Unix seconds, milliseconds or microseconds, .NET ticks or a date, shown as ISO 8601 (UTC and local), RFC 1123, ticks and "3 days ago". |
@@ -51,6 +51,8 @@ A module that came from an app reads that app's settings the first time (and lea
 
 ![Compare texts with the changed words highlighted](docs/images/text-diff.png)
 
+![Base64 to a file, with the files of a ZIP listed before saving](docs/images/base64-preview.png)
+
 ![web.config transform preview](docs/images/web-config-transform.png)
 
 ![An EF Core log entry turned into a query ready for SSMS](docs/images/sql-formatter.png)
@@ -81,6 +83,8 @@ A module that came from an app reads that app's settings the first time (and lea
 - **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them.
 - **Recent**: the last tools you used, as tiles under the search box.
 - The window opens where you left it, with the same size.
+- The **✕** next to a folder (EF Core migrations, User secrets, NuGet packages, .NET SDKs, .http files) or **Close solution** (Test coverage) forgets it, so it isn't scanned again at the next start.
+- **Memory**: the app keeps only a small amount of spare memory, and gives memory back to the system a few seconds after it goes to the background.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the first match.
 - The **star** next to a tool puts it in *Favourites* at the top of the list.
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.
@@ -138,7 +142,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 7. **IIS, web.config and SQL** (1.3.0): appsettings grid and copy one by one with global keys, SQL connection strings, web.config transforms, assembly info, machine key; files in Compare texts.
 8. **More developer tools** (1.4.0): SQL formatter with EF Core parameters, XML and XPath, text and lists, number bases, GZip and Brotli; acknowledgements.
 9. **Less clicking** (1.5.0): paste anything and drop anything open the right tool, recent tools, appsettings compare and environment files, changed words in Compare texts, window placement remembered.
-10. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
+10. **Lighter** (1.6.0): a view that stayed in memory after each visit to EF Core migrations, smaller GC budget, memory given back in the background, ReadyToRun builds; Base64 previews and Open; close folders and solutions; OpenAPI to one `.http` file per tag or per request.
+11. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
 
 ## Building
 

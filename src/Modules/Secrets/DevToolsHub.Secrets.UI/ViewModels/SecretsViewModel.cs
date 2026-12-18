@@ -123,6 +123,22 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
 
     // ---------------------------------------------------------------- scanning
 
+    /// <summary>Forgets the folder: only the secret stores themselves stay listed.</summary>
+    [RelayCommand]
+    private async Task CloseFolderAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        ProjectRoot = null;
+        _settings.ProjectRoot = null;
+        _settingsStore.Save(_settings);
+        await ScanAsync();
+        StatusMessage = "Folder closed.";
+    }
+
     [RelayCommand]
     private async Task ScanAsync()
     {

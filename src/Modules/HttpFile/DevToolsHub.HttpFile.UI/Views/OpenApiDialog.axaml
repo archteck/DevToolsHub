@@ -12,6 +12,20 @@
             <TextBox x:Name="SourceBox" PlaceholderText="Path or URL of the description" />
             <Button Grid.Column="1" Margin="6,0,0,0" Click="Browse_OnClick" ToolTip.Tip="Pick a file">...</Button>
         </Grid>
+        <StackPanel Spacing="6">
+            <TextBlock Classes="Section" Text="FILES" />
+            <RadioButton x:Name="OneFile" GroupName="Split" IsChecked="True">
+                <TextBlock Text="One .http file with every request" />
+            </RadioButton>
+            <RadioButton x:Name="ByTag" GroupName="Split">
+                <TextBlock Text="One file per tag (usually per controller): Books.http, Authors.http..." />
+            </RadioButton>
+            <RadioButton x:Name="ByOperation" GroupName="Split">
+                <TextBlock Text="One file per request: GetBooks.http, CreateBook.http..." />
+            </RadioButton>
+            <TextBlock Classes="Hint" TextWrapping="Wrap"
+                       Text="With several files you pick a folder for them, and it becomes the folder of the list." />
+        </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <Button x:Name="CreateButton" Classes="accent" MinWidth="90" IsDefault="True" Click="Create_OnClick">Create</Button>
             <Button MinWidth="90" Click="Cancel_OnClick">Cancel</Button>

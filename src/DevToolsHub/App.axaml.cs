@@ -19,6 +19,7 @@ public partial class App : Application
             var settings = new HubSettingsStore();
             var viewModel = new MainWindowViewModel(ModuleCatalog.All, settings, new UpdateService());
             var window = new MainWindow { DataContext = viewModel };
+            _ = new MemoryTrimmer(window);
             TopLevel? TopLevel() => window;
             var shortcuts = new GlobalShortcuts();
             shortcuts.StartCommandServer();

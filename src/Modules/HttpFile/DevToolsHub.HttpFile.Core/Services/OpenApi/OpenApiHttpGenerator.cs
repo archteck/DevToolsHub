@@ -9,8 +9,27 @@ using Microsoft.OpenApi.Reader;
 
 namespace DevToolsHub.HttpFile.Core.Services.OpenApi;
 
-/// <summary>What came out of an OpenAPI description.</summary>
-public sealed record OpenApiHttpResult(string Text, string Title, int RequestCount, IReadOnlyList<string> Warnings);
+/// <summary>How many .http files to write for one description.</summary>
+public enum OpenApiSplit
+{
+    /// <summary>Everything in one file.</summary>
+    OneFile,
+
+    /// <summary>One file per tag (the controller, usually): Books.http, Authors.http...</summary>
+    ByTag,
+
+    /// <summary>One file per operation: GetBooks.http, CreateBook.http...</summary>
+    ByOperation,
+}
+
+/// <summary>One .http file to write: its name (no folder) and text.</summary>
+public sealed record OpenApiHttpFile(string FileName, string Text, int RequestCount);
+
+/// <summary>What came out of an OpenAPI description. <see cref="Text"/> is the single-file text; <see cref="Files"/> the split.</summary>
+public sealed record OpenApiHttpResult(string Text, string Title, int RequestCount, IReadOnlyList<string> Warnings)
+{
+    public IReadOnlyList<OpenApiHttpFile> Files { get; init; } = [];
+}
 
 /// <summary>
 /// Writes a .http file with one request per operation of an OpenAPI description (2.0, 3.0, 3.1 or 3.2, JSON or YAML),
@@ -39,7 +58,8 @@ public static partial class OpenApiHttpGenerator
     private static partial Regex NotIdentifierRegex();
 
     /// <summary>Reads a description from a file path or an http(s) URL and writes the .http text.</summary>
-    public static async Task<OpenApiHttpResult> GenerateAsync(string pathOrUrl, HttpClient? http = null, CancellationToken cancellationToken = default)
+    public static async Task<OpenApiHttpResult> GenerateAsync(string pathOrUrl, HttpClient? http = null, OpenApiSplit split = OpenApiSplit.OneFile,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pathOrUrl);
         pathOrUrl = pathOrUrl.Trim();
@@ -63,11 +83,12 @@ public static partial class OpenApiHttpGenerator
             bytes = await File.ReadAllBytesAsync(pathOrUrl, cancellationToken).ConfigureAwait(false);
         }
 
-        return await GenerateAsync(bytes, source, Path.GetFileName(source?.AbsolutePath ?? pathOrUrl), cancellationToken).ConfigureAwait(false);
+        return await GenerateAsync(bytes, source, Path.GetFileName(source?.AbsolutePath ?? pathOrUrl), split, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Reads a description from its bytes. <paramref name="source"/> resolves relative server URLs.</summary>
-    public static async Task<OpenApiHttpResult> GenerateAsync(byte[] description, Uri? source, string sourceName, CancellationToken cancellationToken = default)
+    public static async Task<OpenApiHttpResult> GenerateAsync(byte[] description, Uri? source, string sourceName, OpenApiSplit split = OpenApiSplit.OneFile,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(description);
         var settings = new OpenApiReaderSettings
@@ -91,18 +112,16 @@ public static partial class OpenApiHttpGenerator
             warnings.Add($"The description has {readErrors.Count} problem(s); the first: {readErrors[0].Message}");
         }
 
-        return Generate(document, source, sourceName, warnings);
+        return Generate(document, source, sourceName, warnings, split);
     }
 
-    internal static OpenApiHttpResult Generate(OpenApiDocument document, Uri? source, string sourceName, List<string> warnings)
+    internal static OpenApiHttpResult Generate(OpenApiDocument document, Uri? source, string sourceName, List<string> warnings,
+        OpenApiSplit split = OpenApiSplit.OneFile)
     {
         var title = document.Info?.Title is { Length: > 0 } t ? t : Path.GetFileNameWithoutExtension(sourceName);
-        var header = new StringBuilder();
-        var requests = new StringBuilder();
-        var pathVariables = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var authHeaders = new List<string>();
-        var authVariables = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var all = new Group("all");
+        var groups = new List<Group>();
         var count = 0;
 
         foreach (var (path, item) in document.Paths)
@@ -116,49 +135,138 @@ public static partial class OpenApiHttpGenerator
             {
                 count++;
                 var parameters = MergeParameters(item.Parameters, operation.Parameters);
-                WriteRequest(requests, document, path, method, operation, parameters, pathVariables, authHeaders, authVariables, usedNames);
+                var one = new Group(string.Empty);
+                var name = WriteRequest(one.Requests, document, path, method, operation, parameters, one.PathVariables, one.AuthVariables, usedNames);
+                all.Add(one);
+                var key = split switch
+                {
+                    OpenApiSplit.ByTag => operation.Tags?.FirstOrDefault()?.Name is { Length: > 0 } tag ? tag : FirstSegment(path),
+                    OpenApiSplit.ByOperation => name ?? $"{method.Method} {path}",
+                    _ => null,
+                };
+                if (key is not null)
+                {
+                    var group = groups.Find(g => string.Equals(g.Key, key, StringComparison.OrdinalIgnoreCase));
+                    if (group is null)
+                    {
+                        group = new Group(key);
+                        groups.Add(group);
+                    }
+
+                    group.Add(one);
+                }
             }
         }
 
         var baseUrl = BaseUrl(document, source, out var baseUrlNote);
+        if (count == 0)
+        {
+            warnings.Add("The description has no operations.");
+        }
+
+        var files = new List<OpenApiHttpFile>();
+        var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            var fileName = FileNameFor(group.Key);
+            for (var n = 2; !fileNames.Add(fileName); n++)
+            {
+                fileName = FileNameFor(group.Key + "-" + n.ToString(CultureInfo.InvariantCulture));
+            }
+
+            files.Add(new OpenApiHttpFile(fileName, Write(group, document, title, sourceName, baseUrl, baseUrlNote, group.Key), group.Count));
+        }
+
+        return new OpenApiHttpResult(Write(all, document, title, sourceName, baseUrl, baseUrlNote, null), title, count, warnings) { Files = files };
+    }
+
+    /// <summary>A file name from a tag or request name: letters, digits, '-' and '_'.</summary>
+    public static string FileNameFor(string key)
+    {
+        var name = new string(key.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-');
+        while (name.Contains("--", StringComparison.Ordinal))
+        {
+            name = name.Replace("--", "-", StringComparison.Ordinal);
+        }
+
+        return (name.Length == 0 ? "requests" : name) + ".http";
+    }
+
+    private static string FirstSegment(string path) =>
+        path.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(s => !s.StartsWith('{')) ?? "root";
+
+    private static string Write(Group group, OpenApiDocument document, string title, string sourceName, string baseUrl, string? baseUrlNote, string? part)
+    {
+        var header = new StringBuilder();
         header.Append("# ").Append(title);
         if (document.Info?.Version is { Length: > 0 } version)
         {
             header.Append(' ').Append(version);
         }
 
-        header.Append('\n').Append("# Generated by HttpFileUI from ").Append(sourceName).Append('\n');
+        if (part is not null)
+        {
+            header.Append(" - ").Append(part);
+        }
+
+        header.Append('\n').Append("# Generated by DevToolsHub from ").Append(sourceName).Append('\n');
         if (baseUrlNote is not null)
         {
             header.Append("# ").Append(baseUrlNote).Append('\n');
         }
 
         header.Append('\n').Append('@').Append(BaseUrlVariable).Append(" = ").Append(baseUrl).Append('\n');
-        foreach (var (name, value) in authVariables)
+        foreach (var (name, value) in group.AuthVariables)
         {
             header.Append('@').Append(name).Append(" = ").Append(value).Append('\n');
         }
 
-        foreach (var (name, value) in pathVariables)
+        foreach (var (name, value) in group.PathVariables)
         {
             header.Append('@').Append(name).Append(" = ").Append(value).Append('\n');
         }
 
-        if (count == 0)
-        {
-            warnings.Add("The description has no operations.");
-        }
-
-        return new OpenApiHttpResult(header.Append(requests).ToString(), title, count, warnings);
+        return header.Append(group.Requests).ToString();
     }
 
-    private static void WriteRequest(StringBuilder text, OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation,
-        IReadOnlyList<IOpenApiParameter> parameters, SortedDictionary<string, string> pathVariables, List<string> authHeaders,
+    /// <summary>The requests of one file and the variables they need.</summary>
+    private sealed class Group(string key)
+    {
+        public string Key { get; } = key;
+
+        public StringBuilder Requests { get; } = new();
+
+        public SortedDictionary<string, string> PathVariables { get; } = new(StringComparer.Ordinal);
+
+        public SortedDictionary<string, string> AuthVariables { get; } = new(StringComparer.Ordinal);
+
+        public int Count { get; private set; }
+
+        public void Add(Group one)
+        {
+            Requests.Append(one.Requests);
+            foreach (var (name, value) in one.PathVariables)
+            {
+                PathVariables.TryAdd(name, value);
+            }
+
+            foreach (var (name, value) in one.AuthVariables)
+            {
+                AuthVariables.TryAdd(name, value);
+            }
+
+            Count += Math.Max(1, one.Count);
+        }
+    }
+
+    private static string? WriteRequest(StringBuilder text, OpenApiDocument document, string path, HttpMethod method, OpenApiOperation operation,
+        IReadOnlyList<IOpenApiParameter> parameters, SortedDictionary<string, string> pathVariables,
         SortedDictionary<string, string> authVariables, HashSet<string> usedNames)
     {
         var heading = OneLine(operation.Summary) ?? $"{method.Method} {path}";
         text.Append("\n### ").Append(heading).Append('\n');
-        if (RequestName(operation, method, path, usedNames) is { } name)
+        var name = RequestName(operation, method, path, usedNames);
+        if (name is not null)
         {
             text.Append("# @name ").Append(name).Append('\n');
         }
@@ -236,6 +344,8 @@ public static partial class OpenApiHttpGenerator
         {
             WriteBody(text, content);
         }
+
+        return name;
     }
 
     private static void WriteBody(StringBuilder text, IDictionary<string, IOpenApiMediaType> content)

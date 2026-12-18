@@ -12,10 +12,14 @@
     <Product>DevToolsHub</Product>
     <!-- App versioning -->
     <!-- Set these to control the version shown in the app and used by the updater. -->
-    <Version>1.5.0</Version>
-    <AssemblyVersion>1.5.0.0</AssemblyVersion>
-    <FileVersion>1.5.0.0</FileVersion>
-    <InformationalVersion>1.5.0</InformationalVersion>
+    <Version>1.6.0</Version>
+    <AssemblyVersion>1.6.0.0</AssemblyVersion>
+    <FileVersion>1.6.0.0</FileVersion>
+    <InformationalVersion>1.6.0</InformationalVersion>
+      <!-- Memory: a desktop app with a small heap. No background GC thread, a small gen0 budget and
+         compaction that gives memory back keep the process near its live data (about 40 MB) instead
+         of letting the GC hold on to 120+ MB it may need some day. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
@@ -41,5 +45,9 @@
     <ProjectReference Include="..\Modules\Kiota\DevToolsHub.Kiota.UI\DevToolsHub.Kiota.UI.csproj" />
     <ProjectReference Include="..\Modules\Toolbox\DevToolsHub.Toolbox.UI\DevToolsHub.Toolbox.UI.csproj" />
     <ProjectReference Include="..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0Size" Value="16777216" />
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 </Project>

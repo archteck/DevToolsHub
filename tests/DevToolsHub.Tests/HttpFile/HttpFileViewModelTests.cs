@@ -61,6 +61,25 @@ public sealed class HttpFileViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Close_file_and_close_folder_forget_them()
+    {
+        var vm = await OpenAsync();
+        await vm.CloseFileCommand.ExecuteAsync(null);
+        Assert.Null(vm.FilePath);
+        Assert.Empty(vm.Requests);
+        Assert.Equal(2, vm.Files.Count);
+
+        await vm.CloseFolderCommand.ExecuteAsync(null);
+        Assert.Null(vm.RootFolder);
+        Assert.Empty(vm.Files);
+
+        var again = CreateViewModel();
+        await again.InitializeAsync();
+        Assert.Null(again.RootFolder);
+        Assert.Null(again.FilePath);
+    }
+
+    [Fact]
     public async Task Finds_files_requests_and_environments()
     {
         var vm = await OpenAsync();

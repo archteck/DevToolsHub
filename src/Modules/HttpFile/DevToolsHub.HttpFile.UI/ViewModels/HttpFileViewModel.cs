@@ -59,7 +59,7 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
     public Func<string, Task<string?>>? PickNewFilePath { get; set; }
 
     /// <summary>Set by the view: asks for the path or URL of an OpenAPI description (null = cancelled).</summary>
-    public Func<Task<string?>>? AskOpenApiSource { get; set; }
+    public Func<Task<OpenApiChoice?>>? AskOpenApiSource { get; set; }
 
     [ObservableProperty] private string _statusMessage = "Ready.";
     [ObservableProperty] private bool _isBusy;
@@ -258,6 +258,62 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         StatusMessage = $"{Path.GetFileName(path)}: {Requests.Count} request(s).";
     }
 
+    /// <summary>Closes the open file (asking to save it first): the editor and the response are emptied.</summary>
+    [RelayCommand]
+    private async Task CloseFileAsync()
+    {
+        if (_file is null && FilePath is null)
+        {
+            return;
+        }
+
+        if (!await ConfirmLeaveAsync())
+        {
+            return;
+        }
+
+        CloseFileNow();
+        StatusMessage = "File closed.";
+    }
+
+    /// <summary>Forgets the folder and its file list, and closes the open file.</summary>
+    [RelayCommand]
+    private async Task CloseFolderAsync()
+    {
+        if (!await ConfirmLeaveAsync())
+        {
+            return;
+        }
+
+        CloseFileNow();
+        _switchingFile = true;
+        Files.Clear();
+        SelectedFile = null;
+        _switchingFile = false;
+        RootFolder = null;
+        _settings.RootFolder = null;
+        SaveSettings();
+        StatusMessage = "Folder closed.";
+    }
+
+    private void CloseFileNow()
+    {
+        _file = null;
+        FilePath = null;
+        _restoring = true;
+        EditorText = string.Empty;
+        _restoring = false;
+        IsDirty = false;
+        Reparse();
+        LoadEnvironments();
+        ClearResponse();
+        _switchingFile = true;
+        SelectedFile = null;
+        _switchingFile = false;
+        _settings.LastFile = null;
+        SaveSettings();
+    }
+
     /// <summary>True when it's fine to leave the current file (saved, discarded, or nothing to save).</summary>
     public async Task<bool> ConfirmLeaveAsync()
     {
@@ -345,23 +401,27 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         CreateFile(path, NewFileTemplate);
     }
 
-    /// <summary>Writes a .http file with one request per operation of an OpenAPI description, then opens it.</summary>
+    /// <summary>
+    /// Writes .http files from an OpenAPI description: one file, or one per tag or per operation in a
+    /// folder you pick (which becomes the folder of the list). Then opens the (first) file.
+    /// </summary>
     [RelayCommand]
     private async Task NewFromOpenApiAsync()
     {
         if (AskOpenApiSource is null || PickNewFilePath is null || !await ConfirmLeaveAsync()
-            || await AskOpenApiSource() is not { Length: > 0 } source)
+            || await AskOpenApiSource() is not { Source.Length: > 0 } choice)
         {
             return;
         }
 
+        var source = choice.Source;
         OpenApiHttpResult result;
         IsBusy = true;
         StatusMessage = $"Reading {source}...";
         try
         {
             using var http = HttpSender.CreateClient(CurrentSendOptions());
-            result = await OpenApiHttpGenerator.GenerateAsync(source, http);
+            result = await OpenApiHttpGenerator.GenerateAsync(source, http, choice.Split);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException
                                        or TaskCanceledException or ArgumentException or NotSupportedException or System.Text.Json.JsonException)
@@ -374,17 +434,73 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
             IsBusy = false;
         }
 
-        StatusMessage = $"Found {result.RequestCount} operation(s) in {result.Title}. Pick where to save the .http file.";
-        if (await PickNewFilePath(SuggestFileName(result.Title)) is not { } path)
+        var warnings = result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings) : string.Empty;
+        if (choice.Split == OpenApiSplit.OneFile || result.Files.Count == 0)
+        {
+            StatusMessage = $"Found {result.RequestCount} operation(s) in {result.Title}. Pick where to save the .http file.";
+            if (await PickNewFilePath(SuggestFileName(result.Title)) is not { } path)
+            {
+                StatusMessage = "Not created.";
+                return;
+            }
+
+            if (CreateFile(path, result.Text))
+            {
+                StatusMessage = $"Wrote {result.RequestCount} request(s) from {result.Title}." + warnings;
+            }
+
+            return;
+        }
+
+        StatusMessage = $"Found {result.RequestCount} operation(s) in {result.Title}: {result.Files.Count} files. Pick the folder for them.";
+        var start = RootFolder is { } root && Directory.Exists(root) ? root : null;
+        if (await _host.Dialogs.PickFolderAsync($"Folder for the {result.Files.Count} .http files of {result.Title}", start) is not { } folder)
         {
             StatusMessage = "Not created.";
             return;
         }
 
-        if (CreateFile(path, result.Text))
+        var existing = result.Files.Count(f => File.Exists(Path.Combine(folder, f.FileName)));
+        if (existing > 0 && Ask is not null
+            && await Ask("Files already there", $"{existing} of the {result.Files.Count} files already exist in {folder}. Replace them?", ["Replace", "Cancel"]) != 0)
         {
-            StatusMessage = $"Wrote {result.RequestCount} request(s) from {result.Title}."
-                            + (result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings) : string.Empty);
+            StatusMessage = "Not created.";
+            return;
+        }
+
+        var written = new List<string>();
+        try
+        {
+            foreach (var file in result.Files)
+            {
+                var path = Path.Combine(folder, file.FileName);
+                HttpFileStore.Save(HttpFileStore.New(path), file.Text);
+                written.Add(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Wrote {written.Count} of {result.Files.Count} files, then: {ex.Message}";
+        }
+
+        if (written.Count == 0)
+        {
+            return;
+        }
+
+        // The new files go in the list: the folder becomes the list's folder unless it is already inside it.
+        if (RootFolder is null || !IsUnder(folder, RootFolder))
+        {
+            RootFolder = folder;
+            _settings.RootFolder = folder;
+            SaveSettings();
+        }
+
+        ScanFiles();
+        OpenFile(written[0]);
+        if (written.Count == result.Files.Count)
+        {
+            StatusMessage = $"Wrote {result.RequestCount} request(s) from {result.Title} into {written.Count} files in {folder}." + warnings;
         }
     }
 
@@ -777,3 +893,6 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         return !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative);
     }
 }
+
+/// <summary>The OpenAPI dialog's answer: the description and how many files to make of it.</summary>
+public sealed record OpenApiChoice(string Source, OpenApiSplit Split);

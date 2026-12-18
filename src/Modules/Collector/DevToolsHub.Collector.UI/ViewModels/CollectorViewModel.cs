@@ -122,6 +122,21 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>Closes the solution: its test projects go; the history stays in the list.</summary>
+    [RelayCommand]
+    private void CloseSolution()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        CurrentSolution = null;
+        TestProjects = [];
+        SolutionPath = "Please select a solution file (.sln/.slnx)";
+        StatusMessage = "Solution closed.";
+    }
+
     [RelayCommand]
     public async Task LoadSolutionAsync(string path)
     {

@@ -288,3 +288,35 @@ public class WordDiffPairingTests
         Assert.All(cdn, l => Assert.NotNull(l.Segments));
     }
 }
+
+public class FilePreviewTests
+{
+    [Fact]
+    public void Text_files_show_as_text_and_json_formatted()
+    {
+        var json = System.Text.Encoding.UTF8.GetBytes("{\"a\":1}");
+        var preview = FilePreview.For(json, FileTypes.Detect(json));
+        Assert.Contains("\"a\": 1", preview.Text, StringComparison.Ordinal);
+        Assert.Null(FilePreview.For([1, 2, 0, 4], FileTypes.Binary).Text);
+    }
+
+    [Fact]
+    public void Zip_files_list_their_files()
+    {
+        using var memory = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var writer = new StreamWriter(zip.CreateEntry("lib/net10.0/Bookstore.dll").Open()))
+            {
+                writer.Write("MZ fake");
+            }
+
+            zip.CreateEntry("readme.md");
+        }
+
+        var bytes = memory.ToArray();
+        var preview = FilePreview.For(bytes, FileTypes.Detect(bytes));
+        Assert.Equal(["lib/net10.0/Bookstore.dll", "readme.md"], preview.Entries!.Select(e => e.Name));
+        Assert.Equal(7, preview.Entries![0].Size);
+    }
+}
