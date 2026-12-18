@@ -5,6 +5,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using AvaloniaEdit.Document;
+using DevToolsHub.HttpFile.Core.Services.OpenApi;
 using DevToolsHub.HttpFile.Core.Services.Syntax;
 using DevToolsHub.HttpFile.UI.ViewModels;
 
@@ -16,6 +17,7 @@ public partial class HttpFileView : UserControl
 
     private bool _loadingEditor;
     private string? _lastOpenApiSource;
+    private OpenApiSplit _lastSplit;
     private readonly SyntaxColorizer _responseColors;
     private HttpFileViewModel? _boundViewModel;
 
@@ -191,16 +193,20 @@ public partial class HttpFileView : UserControl
         }
     }
 
-    private async Task<string?> AskOpenApiSourceAsync()
+    private async Task<OpenApiChoice?> AskOpenApiSourceAsync()
     {
         if (Top is not Window owner)
         {
             return null;
         }
 
-        var source = await OpenApiDialog.AskAsync(owner, _lastOpenApiSource);
-        _lastOpenApiSource = source ?? _lastOpenApiSource;
-        return source;
+        var choice = await OpenApiDialog.AskAsync(owner, _lastOpenApiSource, _lastSplit);
+        if (choice is not null)
+        {
+            (_lastOpenApiSource, _lastSplit) = (choice.Source, choice.Split);
+        }
+
+        return choice;
     }
 
     private async Task<string?> PickNewFilePathAsync(string suggestedName)

@@ -58,14 +58,42 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanSaveDecoded))]
     private FileTypeInfo? _decodedType;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasPreview))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasPreview), nameof(HasImage))]
     private Bitmap? _preview;
 
     public bool HasDecodeError => DecodeError is not null;
 
     public bool CanSaveDecoded => DecodedType is not null;
 
-    public bool HasPreview => Preview is not null;
+    public bool HasPreview => Preview is not null || TextPreview is not null || ArchiveEntries is not null;
+
+    public bool HasImage => Preview is not null;
+
+    public bool HasTextPreview => TextPreview is not null;
+
+    public bool HasArchive => ArchiveEntries is not null;
+
+    /// <summary>The decoded text (JSON formatted), for text files.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreview), nameof(HasTextPreview))]
+    private string? _textPreview;
+
+    /// <summary>The files inside a ZIP (also .nupkg, .docx, .xlsx).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreview), nameof(HasArchive))]
+    private IReadOnlyList<ArchiveEntryRow>? _archiveEntries;
+
+    [ObservableProperty]
+    private string _previewNote = string.Empty;
+
+    /// <summary>Where the decoded file was saved last, for Open and Show in folder.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSavedFile))]
+    private string? _savedPath;
+
+    public bool HasSavedFile => SavedPath is not null;
+
+    private readonly List<string> _tempFiles = [];
 
     /// <summary>0 = File → Base64, 1 = Base64 → File.</summary>
     [ObservableProperty]
@@ -197,6 +225,10 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
         old?.Dispose();
         _decodedBytes = null;
         DecodedType = null;
+        TextPreview = null;
+        ArchiveEntries = null;
+        PreviewNote = string.Empty;
+        SavedPath = null;
         if (string.IsNullOrWhiteSpace(DecodeInput))
         {
             DecodeError = null;
@@ -225,6 +257,59 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
         if (detected.IsImage && detected.Extension != ".svg")
         {
             Preview = TryLoadBitmap(_decodedBytes);
+            PreviewNote = Preview is { } image ? $"{image.PixelSize.Width} × {image.PixelSize.Height} pixels" : string.Empty;
+            return;
+        }
+
+        var preview = FilePreview.For(_decodedBytes, detected);
+        TextPreview = preview.Text;
+        ArchiveEntries = preview.Entries?.Select(e => new ArchiveEntryRow(e.Name, Sizes.Format(e.Size))).ToList();
+        PreviewNote = preview switch
+        {
+            { Entries: { } entries } => $"{entries.Count:N0} files{(preview.Truncated ? " (the first ones)" : string.Empty)}",
+            { Text: not null, Truncated: true } => $"The first {FilePreview.MaxTextChars:N0} characters",
+            _ => string.Empty,
+        };
+    }
+
+    /// <summary>Opens the decoded file in the app the system uses for it (saved, or a copy in the temp folder).</summary>
+    [RelayCommand]
+    private async Task OpenDecodedAsync()
+    {
+        if (_decodedBytes is null || DecodedType is null)
+        {
+            return;
+        }
+
+        var path = SavedPath;
+        if (path is null || !File.Exists(path))
+        {
+            try
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "DevToolsHub")).FullName;
+                path = Path.Combine(folder, $"decoded-{DateTime.Now:yyyyMMdd-HHmmss}{DecodedType.Extension}");
+                await File.WriteAllBytesAsync(path, _decodedBytes).ConfigureAwait(true);
+                _tempFiles.Add(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                host.Notifier.ShowError($"Couldn't write the file: {ex.Message}");
+                return;
+            }
+        }
+
+        if (!await host.Dialogs.OpenInSystemAsync(path).ConfigureAwait(true))
+        {
+            host.Notifier.ShowError($"No app opens {DecodedType.Extension} files here. It is at {path}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ShowInFolderAsync()
+    {
+        if (SavedPath is not null && Path.GetDirectoryName(SavedPath) is { } folder)
+        {
+            await host.Dialogs.OpenInSystemAsync(folder).ConfigureAwait(true);
         }
     }
 
@@ -275,6 +360,7 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
         try
         {
             await File.WriteAllBytesAsync(path, _decodedBytes).ConfigureAwait(true);
+            SavedPath = path;
             host.Notifier.ShowInfo($"Saved {Sizes.Format(_decodedBytes.LongLength)} to {path}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -283,5 +369,22 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
         }
     }
 
-    public void Dispose() => Preview?.Dispose();
+    /// <summary>Frees the preview and deletes the copies made for Open.</summary>
+    public void Dispose()
+    {
+        Preview?.Dispose();
+        foreach (var file in _tempFiles)
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Still open in its app: the temp folder is cleaned by the system.
+            }
+        }
+    }
 }
+
+public sealed record ArchiveEntryRow(string Name, string Size);

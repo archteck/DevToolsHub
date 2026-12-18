@@ -165,6 +165,30 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         _settingsStore.Save(_settings);
     }
 
+    /// <summary>Forgets the folder: the contexts and migrations go, and it isn't scanned at the next start.</summary>
+    [RelayCommand]
+    private void CloseFolder()
+    {
+        if (IsRunning || IsScanning)
+        {
+            StatusMessage = "Wait for the running command to finish.";
+            return;
+        }
+
+        _projects = [];
+        _allItems.Clear();
+        _scannedRoot = string.Empty;
+        SelectedContext = null;
+        CloseContext();
+        ApplyFilter();
+        ProjectRoot = null;
+        _settings.ProjectRoot = null;
+        _settings.LastContext = null;
+        _settingsStore.Save(_settings);
+        ScanSummary = "Scan a folder that holds your repositories to find the projects that use EF Core.";
+        StatusMessage = "Folder closed.";
+    }
+
     /// <summary>Scans again and opens <paramref name="keepKey"/> again, keeping known database states.</summary>
     private async Task RescanAsync(string? keepKey, IReadOnlyDictionary<string, MigrationState>? states = null)
     {

@@ -194,7 +194,30 @@ public sealed partial class PackagesViewModel : ViewModelBase
         await ScanCoreAsync(lookUp: true);
     }
 
-    private async Task ScanCoreAsync(bool lookUp)
+/// <summary>Forgets the folder and its packages; it isn't scanned at the next start.</summary>
+    [RelayCommand]
+    private void CloseFolder()
+    {
+        if (IsBusy)
+        {
+            StatusMessage = "Wait for the scan or the update to finish.";
+            return;
+        }
+
+        _allRows.Clear();
+        _scannedRoot = null;
+        SelectedPackage = null;
+        Projects.Clear();
+        SelectedProject = null;
+        Packages.Clear();
+        ProjectRoot = null;
+        _settings.ProjectRoot = null;
+        _settingsStore.Save(_settings);
+        Summary = "Scan a folder to list the NuGet packages of its projects.";
+        StatusMessage = "Folder closed.";
+    }
+
+        private async Task ScanCoreAsync(bool lookUp)
     {
         var root = string.IsNullOrWhiteSpace(ProjectRoot) ? null : ProjectRoot.Trim();
         if (root is null)

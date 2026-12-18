@@ -266,6 +266,23 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
     private static string FirstLines(string text, int count) =>
         string.Join(Environment.NewLine, text.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.Length > 0).Take(count));
 
+    /// <summary>Forgets the scanned folder and its global.json list.</summary>
+    [RelayCommand]
+    private void CloseFolder()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        ScanResults.Clear();
+        ProjectRoot = null;
+        _settings.ProjectRoots = [];
+        _settingsStore.Save(_settings);
+        ScanSummary = "Scan a folder that holds your repositories to see which SDKs they need.";
+        StatusMessage = "Folder closed.";
+    }
+
     [RelayCommand]
     private async Task ScanAsync()
     {

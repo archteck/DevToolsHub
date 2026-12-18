@@ -63,6 +63,9 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                         <Button Command="{Binding ClearDecodeCommand}">Clear</Button>
                         <Button Command="{Binding PasteCommand}">Paste</Button>
+                        <Button Command="{Binding ShowInFolderCommand}" IsVisible="{Binding HasSavedFile}">Show in folder</Button>
+                        <Button Command="{Binding OpenDecodedCommand}" IsEnabled="{Binding CanSaveDecoded}"
+                                ToolTip.Tip="Opens it in the app your system uses for this kind of file">Open</Button>
                         <Button Classes="accent" Command="{Binding SaveDecodedCommand}"
                                 IsEnabled="{Binding CanSaveDecoded}">Save file...</Button>
                     </StackPanel>
@@ -73,12 +76,30 @@
                                  Text="{Binding DecodeInput}"
                                  PlaceholderText="Paste Base64, URL-safe Base64 or a data URI (data:image/png;base64,...)" />
                     </Border>
-                    <Border Grid.Column="1" Classes="Card" Margin="12,0,0,0" Width="260" IsVisible="{Binding HasPreview}"
-                            Padding="12" VerticalAlignment="Top">
-                        <StackPanel Spacing="8">
-                            <TextBlock Classes="Section" Text="PREVIEW" Margin="0" />
-                            <Image Source="{Binding Preview}" Stretch="Uniform" MaxHeight="320" />
-                        </StackPanel>
+                    <Border Grid.Column="1" Classes="Card" Margin="12,0,0,0" Width="420" IsVisible="{Binding HasPreview}" Padding="12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <TextBlock Classes="Section" Text="PREVIEW" Margin="0" />
+                                <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding PreviewNote}" />
+                            </Grid>
+                            <Panel>
+                                <Image Source="{Binding Preview}" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top"
+                                       IsVisible="{Binding HasImage}" />
+                                <TextBox Classes="Mono" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                         Text="{Binding TextPreview}" IsVisible="{Binding HasTextPreview}" />
+                                <ListBox Classes="Plain" ItemsSource="{Binding ArchiveEntries}" IsVisible="{Binding HasArchive}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ArchiveEntryRow">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Classes="Mono" FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Name}" />
+                                                <TextBlock Grid.Column="1" Classes="Hint" Margin="10,0,0,0" Text="{Binding Size}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Panel>
+                        </DockPanel>
                     </Border>
                 </Grid>
             </DockPanel>

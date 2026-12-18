@@ -2,10 +2,12 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using DevToolsHub.HttpFile.Core.Services.OpenApi;
+using DevToolsHub.HttpFile.UI.ViewModels;
 
 namespace DevToolsHub.HttpFile.UI.Views;
 
-/// <summary>Asks for the path or URL of an OpenAPI description. Returns it, or null when cancelled.</summary>
+/// <summary>Asks for the path or URL of an OpenAPI description and how to split it. Returns null when cancelled.</summary>
 public partial class OpenApiDialog : Window
 {
     private static readonly FilePickerFileType s_descriptions = new("OpenAPI descriptions") { Patterns = ["*.json", "*.yaml", "*.yml"] };
@@ -23,12 +25,15 @@ public partial class OpenApiDialog : Window
         Opened += (_, _) => SourceBox.Focus();
     }
 
-    public static Task<string?> AskAsync(Window owner, string? initial)
+    public static Task<OpenApiChoice?> AskAsync(Window owner, string? initial, OpenApiSplit split = OpenApiSplit.OneFile)
     {
         ArgumentNullException.ThrowIfNull(owner);
         var dialog = new OpenApiDialog();
         dialog.SourceBox.Text = initial;
-        return dialog.ShowDialog<string?>(owner);
+        dialog.ByTag.IsChecked = split == OpenApiSplit.ByTag;
+        dialog.ByOperation.IsChecked = split == OpenApiSplit.ByOperation;
+        dialog.OneFile.IsChecked = split == OpenApiSplit.OneFile;
+        return dialog.ShowDialog<OpenApiChoice?>(owner);
     }
 
     private async void Browse_OnClick(object? sender, RoutedEventArgs e)
@@ -50,7 +55,8 @@ public partial class OpenApiDialog : Window
         var source = SourceBox.Text?.Trim();
         if (!string.IsNullOrEmpty(source))
         {
-            Close(source);
+            var split = ByTag.IsChecked == true ? OpenApiSplit.ByTag : ByOperation.IsChecked == true ? OpenApiSplit.ByOperation : OpenApiSplit.OneFile;
+            Close(new OpenApiChoice(source, split));
         }
     }
 

@@ -95,6 +95,36 @@ public sealed class OpenApiHttpGeneratorTests
         OpenApiHttpGenerator.GenerateAsync(Encoding.UTF8.GetBytes(text), source, "bookstore.yaml");
 
     [Fact]
+    public async Task Splits_into_one_file_per_request_or_per_group()
+    {
+        var perRequest = await OpenApiHttpGenerator.GenerateAsync(Encoding.UTF8.GetBytes(BookstoreYaml), null, "bookstore.yaml", OpenApiSplit.ByOperation,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(["listBooks.http", "addBook.http", "delete_books_bookId.http", "login.http"], perRequest.Files.Select(f => f.FileName));
+        foreach (var file in perRequest.Files)
+        {
+            var doc = HttpFileParser.Parse(file.Text);
+            Assert.Single(doc.Requests);
+            Assert.Contains(doc.Variables, v => v.Name == "baseUrl");
+        }
+
+        // Only the file that needs the path variable declares it.
+        Assert.Contains("@bookId", perRequest.Files[2].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("@bookId", perRequest.Files[0].Text, StringComparison.Ordinal);
+
+        var byTag = await OpenApiHttpGenerator.GenerateAsync(Encoding.UTF8.GetBytes(BookstoreYaml), null, "bookstore.yaml", OpenApiSplit.ByTag,
+            TestContext.Current.CancellationToken);
+        Assert.Equal(4, byTag.Files.Sum(f => f.RequestCount));
+        Assert.All(byTag.Files, f => Assert.Equal(f.RequestCount, HttpFileParser.Parse(f.Text).Requests.Count));
+        Assert.Empty((await GenerateAsync(BookstoreYaml)).Files);
+    }
+
+    [Theory]
+    [InlineData("Books", "Books.http")]
+    [InlineData("Book / Authors", "Book-Authors.http")]
+    [InlineData("??", "requests.http")]
+    public void File_names_are_safe(string key, string expected) => Assert.Equal(expected, OpenApiHttpGenerator.FileNameFor(key));
+
+    [Fact]
     public async Task Writes_one_request_per_operation_that_the_parser_reads()
     {
         var result = await GenerateAsync(BookstoreYaml);

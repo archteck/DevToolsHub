@@ -48,6 +48,9 @@
                     <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                             Command="{Binding SelectSolutionCommand}"
                             ToolTip.Tip="Open a .sln or .slnx (Ctrl+O). You can also drop it here.">Open solution...</Button>
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseSolutionCommand}"
+                            IsVisible="{Binding CurrentSolution, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            ToolTip.Tip="Close the solution; its reports stay in Recent">Close solution</Button>
                     <TextBlock Classes="Hint" TextWrapping="Wrap" Margin="4,0" Text="Or drop a .sln or .slnx file on this tool." />
                     <TextBlock Classes="Section" Text="RECENT" Margin="4,10,0,0" />
                 </StackPanel>

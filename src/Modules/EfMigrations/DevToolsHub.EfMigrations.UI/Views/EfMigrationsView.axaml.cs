@@ -27,20 +27,36 @@ public partial class EfMigrationsView : UserControl
             return;
         }
 
-        if (_subscribed != vm)
-        {
-            _subscribed = vm;
-            // Keep the newest output in view.
-            vm.Log.CollectionChanged += (_, args) =>
-            {
-                if (args.Action == NotifyCollectionChangedAction.Add)
-                {
-                    Dispatcher.UIThread.Post(() => LogScroller.ScrollToEnd(), DispatcherPriority.Background);
-                }
-            };
-        }
+        // Keep the newest output in view. The view model outlives this view (it is created again each
+        // time the tool is shown), so the handler must go when the view leaves, or every visit leaks a view.
+        Unsubscribe();
+        _subscribed = vm;
+        vm.Log.CollectionChanged += OnLogChanged;
 
         await vm.InitializeAsync();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Unsubscribe();
+    }
+
+    private void Unsubscribe()
+    {
+        if (_subscribed is not null)
+        {
+            _subscribed.Log.CollectionChanged -= OnLogChanged;
+            _subscribed = null;
+        }
+    }
+
+    private void OnLogChanged(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (args.Action == NotifyCollectionChangedAction.Add)
+        {
+            Dispatcher.UIThread.Post(() => LogScroller.ScrollToEnd(), DispatcherPriority.Background);
+        }
     }
 
     private async void BrowseRoot_OnClick(object? sender, RoutedEventArgs e)
