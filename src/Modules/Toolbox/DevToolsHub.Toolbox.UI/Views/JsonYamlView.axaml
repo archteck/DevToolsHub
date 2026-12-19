@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             x:Class="DevToolsHub.Toolbox.UI.Views.JsonYamlView"
+             x:DataType="vm:JsonYamlViewModel">
+    <Grid ColumnDefinitions="*,Auto,*">
+        <Border Classes="Card" Padding="16,12">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <TextBlock Classes="Section" Text="{Binding InputLabel}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <ComboBox ItemsSource="{Binding Directions}" SelectedItem="{Binding Direction}" MinWidth="140" />
+                        <Button Classes="Small" Command="{Binding OpenCommand}">Open...</Button>
+                        <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        <Button Classes="Small" Command="{Binding ClearCommand}">Clear</Button>
+                    </StackPanel>
+                </Grid>
+                <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+                <TextBox Classes="Mono" FontSize="12" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="False"
+                         PlaceholderText="Paste JSON to get YAML, or YAML (a pipeline, docker-compose, an OpenAPI file...) to get JSON." />
+            </DockPanel>
+        </Border>
+        <Button Grid.Column="1" VerticalAlignment="Center" Margin="8,0" Command="{Binding SwapCommand}"
+                ToolTip.Tip="Use the result as the input">⇄</Button>
+        <Border Grid.Column="2" Classes="Card" Padding="16,12">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <TextBlock Classes="Section" Text="{Binding OutputLabel}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
+                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <TextBox Classes="Mono" FontSize="12" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

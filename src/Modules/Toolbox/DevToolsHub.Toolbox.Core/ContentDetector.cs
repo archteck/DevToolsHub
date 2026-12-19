@@ -56,6 +56,18 @@ public static partial class ContentDetector
             return [new("guids", "a GUID")];
         }
 
+        if (oneLine && (t.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        {
+            found.Add(new("url-parser", "a URL"));
+            found.Add(new("text-encoder", "a URL"));
+            return found;
+        }
+
+        if (t[0] == '{' && !oneLine && JsonLogs.Looks(t))
+        {
+            return [new("json-logs", "JSON log lines"), new("text-tools", "text")];
+        }
+
         if (t[0] is '{' or '[')
         {
             DetectJson(t, found);
@@ -70,6 +82,11 @@ public static partial class ContentDetector
 
         if (EfLog().IsMatch(t) || t.Contains("sp_executesql", StringComparison.OrdinalIgnoreCase) || SqlStatement().IsMatch(t))
         {
+            if (CreateTable().IsMatch(t))
+            {
+                found.Add(new("sql-to-csharp", "a CREATE TABLE script"));
+            }
+
             found.Add(new("sql-formatter", EfLog().IsMatch(t) ? "an EF Core log" : "SQL"));
             found.Add(new("text-tools", "text"));
             return found;
@@ -100,6 +117,11 @@ public static partial class ContentDetector
             found.Add(new("text-encoder", "escaped text"));
         }
 
+        if (!oneLine && LooksLikeYaml(t))
+        {
+            found.Add(new("json-yaml", "YAML"));
+        }
+
         if (!oneLine && KeyValueLines().Count(t) >= 2)
         {
             found.Add(new("appsettings", "flat settings (key=value)"));
@@ -128,6 +150,8 @@ public static partial class ContentDetector
                 return [new("certificates", "a certificate"), new("hashes", "a file")];
             case ".HTTP" or ".REST":
                 return [new("http-file", "an .http file"), new("text-diff", "a text file")];
+            case ".JSON" when IsText(path) && LogFile(path):
+                return [new("json-logs", "JSON log lines"), new("text-diff", "a text file")];
             case ".JSON":
                 return name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
                        || name.StartsWith("secrets", StringComparison.OrdinalIgnoreCase)
@@ -139,7 +163,13 @@ public static partial class ContentDetector
             case ".XML" or ".CSPROJ" or ".VBPROJ" or ".FSPROJ" or ".PROPS" or ".TARGETS" or ".RESX" or ".NUSPEC" or ".XSD" or ".PUBXML" or ".SLNX":
                 return [new("xml", "XML"), new("text-diff", "a text file")];
             case ".SQL":
-                return [new("sql-formatter", "SQL"), new("text-diff", "a text file")];
+                return SqlFileHasTable(path)
+                    ? [new("sql-to-csharp", "a CREATE TABLE script"), new("sql-formatter", "SQL"), new("text-diff", "a text file")]
+                    : [new("sql-formatter", "SQL"), new("text-diff", "a text file")];
+            case ".YML" or ".YAML":
+                return [new("json-yaml", "YAML"), new("text-diff", "a text file")];
+            case ".CLEF" or ".JSONL" or ".NDJSON":
+                return [new("json-logs", "JSON log lines"), new("text-diff", "a text file")];
             case ".ENV":
                 return [new("appsettings", "flat settings (key=value)"), new("text-diff", "a text file")];
         }
@@ -190,6 +220,56 @@ public static partial class ContentDetector
         }
     }
 
+    private static bool LogFile(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path);
+            var head = new StringBuilder();
+            for (var i = 0; i < 5 && reader.ReadLine() is { } line; i++)
+            {
+                head.AppendLine(line);
+            }
+
+            return JsonLogs.Looks(head.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool SqlFileHasTable(string path)
+    {
+        try
+        {
+            return IsText(path) && CreateTable().IsMatch(File.ReadAllText(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Mostly "key: value" and "- item" lines that read as a YAML mapping or list.</summary>
+    private static bool LooksLikeYaml(string t)
+    {
+        var lines = t.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#')).ToList();
+        if (lines.Count < 2 || YamlLine().Count(t) * 2 < lines.Count)
+        {
+            return false;
+        }
+
+        try
+        {
+            return Yaml.Parse(t) is JsonObject or JsonArray;
+        }
+        catch (Yaml.YamlException)
+        {
+            return false;
+        }
+    }
+
     private static bool IsTransformName(string name) =>
         name.Count(c => c == '.') >= 2 && !name.EndsWith(".exe.config", StringComparison.OrdinalIgnoreCase);
 
@@ -213,6 +293,7 @@ public static partial class ContentDetector
 
         found.Add(new("json-formatter", "JSON"));
         found.Add(new("json-to-csharp", "JSON"));
+        found.Add(new("json-yaml", "JSON"));
         if (node is JsonObject && !found.Exists(m => m.ToolId == "appsettings"))
         {
             found.Add(new("appsettings", "JSON"));
@@ -376,6 +457,12 @@ public static partial class ContentDetector
 
     [GeneratedRegex(@"^\s*(SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH\s+\w+\s+AS|MERGE|CREATE\s+(TABLE|VIEW|PROCEDURE|PROC|INDEX|FUNCTION)|ALTER\s+TABLE|DECLARE\s+@|EXEC(UTE)?\s)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SqlStatement();
+
+    [GeneratedRegex(@"\bCREATE\s+TABLE\b", RegexOptions.IgnoreCase)]
+    private static partial Regex CreateTable();
+
+    [GeneratedRegex(@"^\s*(-\s+)?[\w""'./@$-]+:(\s|$)|^\s*-\s", RegexOptions.Multiline)]
+    private static partial Regex YamlLine();
 
     [GeneratedRegex(@"^(0x[0-9A-Fa-f_]+|0b[01_]+|&H[0-9A-Fa-f]+)$")]
     private static partial Regex NumberPrefix();
