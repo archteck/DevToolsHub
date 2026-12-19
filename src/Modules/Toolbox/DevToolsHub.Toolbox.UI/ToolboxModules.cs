@@ -31,6 +31,12 @@ public static class ToolboxModules
         new TextToolsTool(),
         new NumberBaseTool(),
         new CompressionTool(),
+        new JsonYamlTool(),
+        new StringEscaperTool(),
+        new UrlParserTool(),
+        new FakeDataTool(),
+        new SqlToCSharpTool(),
+        new JsonLogsTool(),
     ];
 }
 
@@ -423,4 +429,106 @@ public sealed class CompressionTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["gzip", "deflate", "brotli", "zlib", "compress", "decompress", "base64"];
 
     public object CreateViewModel(IToolHost host) => new CompressionViewModel(host);
+}
+
+public sealed class JsonYamlTool : IToolModule
+{
+    public string Id => "json-yaml";
+
+    public string Title => "JSON ⇄ YAML";
+
+    public string Description => "Convert JSON to YAML and YAML to JSON: pipelines, docker-compose, OpenAPI";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Badge => "YML";
+
+    public IReadOnlyList<string> Keywords { get; } = ["yaml", "yml", "json", "convert", "pipeline", "azure devops", "openapi", "compose"];
+
+    public object CreateViewModel(IToolHost host) => new JsonYamlViewModel(host);
+}
+
+public sealed class StringEscaperTool : IToolModule
+{
+    public string Id => "string-escaper";
+
+    public string Title => "String escaper";
+
+    public string Description => "Escape and unescape text for C#, JSON, SQL, XML, regex and CSV literals";
+
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
+
+    public string Badge => "\\n";
+
+    public IReadOnlyList<string> Keywords { get; } = ["escape", "unescape", "string", "literal", "csharp", "json", "sql", "xml", "quote", "regex", "csv"];
+
+    public object CreateViewModel(IToolHost host) => new StringEscaperViewModel(host);
+}
+
+public sealed class UrlParserTool : IToolModule
+{
+    public string Id => "url-parser";
+
+    public string Title => "URL parser";
+
+    public string Description => "Take a URL or query string apart, edit its parameters and build it again";
+
+    public ToolGroup Group => ToolGroup.HttpAndApis;
+
+    public string Badge => "URL";
+
+    public IReadOnlyList<string> Keywords { get; } = ["url", "uri", "query", "query string", "parameters", "decode", "host", "path", "redirect"];
+
+    public object CreateViewModel(IToolHost host) => new UrlParserViewModel(host);
+}
+
+public sealed class FakeDataTool : IToolModule
+{
+    public string Id => "fake-data";
+
+    public string Title => "Test data and lorem ipsum";
+
+    public string Description => "Made-up people, addresses, IBANs and tax numbers as JSON, CSV, SQL INSERT or C#, and lorem ipsum";
+
+    public ToolGroup Group => ToolGroup.Generate;
+
+    public string Badge => "Li";
+
+    public IReadOnlyList<string> Keywords { get; } = ["lorem", "ipsum", "fake", "test data", "dummy", "mock", "seed", "sample", "nif", "iban", "insert"];
+
+    public object CreateViewModel(IToolHost host) => new FakeDataViewModel(host);
+}
+
+public sealed class SqlToCSharpTool : IToolModule
+{
+    public string Id => "sql-to-csharp";
+
+    public string Title => "SQL table to C#";
+
+    public string Description => "EF Core entity classes from CREATE TABLE scripts, with attributes and a DbContext";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "TBL";
+
+    public IReadOnlyList<string> Keywords { get; } = ["sql", "table", "create table", "entity", "ef core", "class", "poco", "scaffold", "dbcontext", "model"];
+
+    public object CreateViewModel(IToolHost host) => new SqlToCSharpViewModel(host);
+}
+
+public sealed class JsonLogsTool : IToolModule
+{
+    public string Id => "json-logs";
+
+    public string Title => "JSON log viewer";
+
+    public string Description => "Serilog and other JSON logs as a table you can filter by level, text and property";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "LOG";
+
+    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter"];
+
+    public object CreateViewModel(IToolHost host) => new JsonLogsViewModel(host);
 }

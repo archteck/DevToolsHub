@@ -24,7 +24,13 @@ Everything runs on your machine: no account, no telemetry, no keys. The app only
 | **Password generator** | Passwords of any length from 4 to 1024, with the kinds of characters you choose, your own set of symbols, no look-alike characters if you want, and at least one character of each kind. Shows the entropy in bits. Uses the operating system's secure random number generator. |
 | **GUIDs** | New GUIDs, random (v4) or time-ordered (v7), in any format (with or without hyphens, braces, C# initializer), up to 1000 at a time. Paste a GUID to see its version, and for v7 when it was created. |
 | **Hashes and checksums** | MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or of a file of any size, HMACs with a key, and a check against the checksum you expect. |
-| **JSON formatter** | Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. |
+| **JSON formatter** | Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. **JSONPath** queries it as you type (`$..id`, `$.items[0]`, `$..book[?@.price < 10].title`, with `length()`, `count()`, `match()` and `search()`), showing where each match is; **Copy matches** gives them as one JSON array. |
+| **JSON ⇄ YAML** | JSON to YAML and YAML to JSON, the direction picked from what you paste: Azure DevOps pipelines, docker-compose, OpenAPI files. Reads comments, block and flow styles, `|` and `>` texts, anchors and `<<` merges and several documents; plain values follow YAML 1.2, so `yes` stays text. Says on which line YAML goes wrong. Its own reader: no YAML package. |
+| **String escaper** | Text to a string literal and back for C# (`"..."` and `@"..."`), JSON, SQL (`N'...'`), XML/HTML, regex and CSV, with or without the quotes. Unescaping takes the literal as it is in the code, quotes included. |
+| **URL parser** | A URL or a query string in parts: scheme, host (and its IDN form), port, path segments, fragment, and the query parameters decoded. Edit, add or remove parameters and copy the URL built again; a parameter that holds a URL (`redirect_uri`, `returnUrl`) opens in turn. |
+| **Test data and lorem ipsum** | Made-up rows (ids, GUIDs, names, emails at example.com, phones, companies, addresses, dates, amounts, IBANs and Portuguese NIFs with valid check digits) in English or Portuguese, as JSON, CSV, SQL Server `INSERT` or a C# list, with the column names you choose. And lorem ipsum by paragraphs, sentences or words. |
+| **SQL table to C#** | Paste `CREATE TABLE` scripts (SSMS: Script Table as → CREATE To) to get EF Core entity classes: types mapped from SQL Server (PostgreSQL, MySQL and SQLite too), nullable where the column is, `[Key]`, `[PrimaryKey]` for composite keys, `[Column]` where the name or type differs, `[MaxLength]`, `[Unicode(false)]`, `[Timestamp]`, singular class names, and a `DbContext` with its `DbSet`s if you want. |
+| **JSON log viewer** | Structured logs as a table: Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in, and the list filters by level (with counts), by text, by `Property=value` and to events with an exception; pick an event for its exception, properties and JSON. Opens files that are still being written, up to 200 MB. |
 | **appsettings ↔ flat keys** | Turns `appsettings.json` (plus an optional environment file on top, such as `appsettings.Production.json`) into flat keys: `Section:Key`, `Section__Key` or `Section.Key` (Azure DevOps variable groups and the File Transform task), arrays as `Section:0`. Pick an `appsettings.<Environment>.json` from the files next to the base, and tick **Only the settings this file changes or adds** to get just what the environment's variable group needs. Copy them as `key=value` lines, the JSON for **Azure App Service → Environment variables → Advanced edit** (with or without slot setting), a `.env` file, a flat JSON object or a YAML name/value list, or see them in a **key / value grid**. **Copy one by one** fills a grid such as an Azure DevOps library: each press of **Ctrl+Alt+→** copies the next key, then its value, then the next key; **Ctrl+Alt+←** goes back. On Windows the keys work while the browser has the focus; on Linux and macOS bind any key in the desktop's shortcut settings to `DevToolsHub --run appsettings.next` / `appsettings.back`. A small always-on-top window shows what comes next. **Back to JSON** does the reverse: paste flat keys (`:` or `__`), a `.env` file or the Azure JSON and get the nested `appsettings.json`. **Compare** puts two settings files side by side, key by key (base and environment, or Staging and Production): what changed, what only one side has, and the differences copied as text. |
 | **JSON to C# classes** | Paste JSON to get C# classes or records: types inferred from the values (int, long, double, bool, Guid, dates, lists, nested classes), properties missing from some items become nullable, and `[JsonPropertyName]` where the JSON name differs. |
 | **Regex tester** | .NET regular expressions with the options (ignore case, multiline...), matches highlighted in the text, named and numbered groups, replace with `$1`/`${name}`, and the pattern copied as a C# string. Runs with a timeout. |
@@ -50,6 +56,12 @@ A module that came from an app reads that app's settings the first time (and lea
 ![Two environment files compared key by key](docs/images/appsettings-compare.png)
 
 ![Compare texts with the changed words highlighted](docs/images/text-diff.png)
+
+![A Serilog file in the JSON log viewer, showing only the errors](docs/images/json-logs.png)
+
+![EF Core classes from a CREATE TABLE script](docs/images/sql-to-csharp.png)
+
+![An Azure DevOps pipeline turned into JSON](docs/images/json-yaml.png)
 
 ![Base64 to a file, with the files of a ZIP listed before saving](docs/images/base64-preview.png)
 
@@ -143,7 +155,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 8. **More developer tools** (1.4.0): SQL formatter with EF Core parameters, XML and XPath, text and lists, number bases, GZip and Brotli; acknowledgements.
 9. **Less clicking** (1.5.0): paste anything and drop anything open the right tool, recent tools, appsettings compare and environment files, changed words in Compare texts, window placement remembered.
 10. **Lighter** (1.6.0): a view that stayed in memory after each visit to EF Core migrations, smaller GC budget, memory given back in the background, ReadyToRun builds; Base64 previews and Open; close folders and solutions; OpenAPI to one `.http` file per tag or per request.
-11. Next ideas: JSON ⇄ YAML, JSONPath, Markdown preview, colour converter, QR codes.
+11. **More for every day** (1.7.0): JSON ⇄ YAML, JSONPath in the JSON formatter, string escaper, URL parser, test data and lorem ipsum, SQL table to C#, JSON log viewer. All written here: no new packages.
+12. Next ideas: Markdown preview, colour converter, QR codes.
 
 ## Building
 

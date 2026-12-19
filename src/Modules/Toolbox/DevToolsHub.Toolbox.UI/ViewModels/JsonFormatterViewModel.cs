@@ -28,9 +28,50 @@ public sealed partial class JsonFormatterViewModel(IToolHost host) : SmallToolVi
     [ObservableProperty]
     private string _summary = string.Empty;
 
+    [ObservableProperty]
+    private string _path = string.Empty;
+
+    [ObservableProperty]
+    private IReadOnlyList<JsonPathHit> _hits = [];
+
+    [ObservableProperty]
+    private string _pathSummary = PathHint;
+
+    private const string PathHint = "JSONPath: try $..id, $.items[0].name or $..items[?@.price < 10]";
+
     public bool HasError => Error is not null;
 
-    partial void OnInputChanged(string value) => Refresh();
+    partial void OnInputChanged(string value)
+    {
+        Refresh();
+        Query();
+    }
+
+    partial void OnPathChanged(string value) => Query();
+
+    [RelayCommand]
+    private Task CopyHitsAsync() => CopyCommand.ExecuteAsync(JsonPath.ToJsonArray(Hits));
+
+    private void Query()
+    {
+        if (string.IsNullOrWhiteSpace(Path))
+        {
+            Hits = [];
+            PathSummary = PathHint;
+            return;
+        }
+
+        if (HasError)
+        {
+            Hits = [];
+            PathSummary = "Fix the JSON first.";
+            return;
+        }
+
+        var result = JsonPath.Query(Input, Path);
+        Hits = result.Hits;
+        PathSummary = result.Error ?? $"{result.Hits.Count} match{(result.Hits.Count == 1 ? string.Empty : "es")}";
+    }
 
     partial void OnSelectedLayoutChanged(string value) => Refresh();
 
