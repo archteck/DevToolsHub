@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The logic of the hub's small tools, without any UI. Only the .NET base library. -->
+  <!-- The logic of the hub's small tools, without any UI. The .NET base library, plus Microsoft.Data.SqlClient for the SQL Server connection test. -->
   <PropertyGroup>
     <RootNamespace>DevToolsHub.Toolbox.Core</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+  </ItemGroup>
 </Project>

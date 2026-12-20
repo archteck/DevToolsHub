@@ -116,6 +116,20 @@ public static partial class JsonLogs
             }
         }
 
+        skipped += ParseLines(text, 1, entries);
+        return new(entries, skipped, Describe(entries));
+    }
+
+    /// <summary>
+    /// Reads JSON lines into <paramref name="entries"/>, numbering them from <paramref name="firstLine"/>: what a
+    /// log that is still being written adds goes after what was read before. A line that is no JSON (a stack
+    /// trace printed after the event) goes with the event before it, also one read earlier. Returns the lines skipped.
+    /// </summary>
+    public static int ParseLines(string text, int firstLine, List<LogEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(entries);
+        var skipped = 0;
         var lines = text.Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
@@ -125,7 +139,6 @@ public static partial class JsonLogs
                 continue;
             }
 
-            // A line that is no JSON (a stack trace printed after the event) goes with the event before it.
             if (line[0] != '{')
             {
                 if (entries.Count > 0)
@@ -145,7 +158,7 @@ public static partial class JsonLogs
             {
                 if (JsonNode.Parse(line, documentOptions: s_json) is JsonObject obj)
                 {
-                    entries.Add(Read(obj, i + 1));
+                    entries.Add(Read(obj, firstLine + i));
                 }
                 else
                 {
@@ -158,10 +171,10 @@ public static partial class JsonLogs
             }
         }
 
-        return new(entries, skipped, Describe(entries));
+        return skipped;
     }
 
-    private static string Describe(List<LogEntry> entries)
+    public static string Describe(IReadOnlyList<LogEntry> entries)
     {
         if (entries.Count == 0)
         {

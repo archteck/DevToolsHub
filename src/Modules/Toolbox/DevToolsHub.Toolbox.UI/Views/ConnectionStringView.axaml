@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
              x:Class="DevToolsHub.Toolbox.UI.Views.ConnectionStringView"
              x:DataType="vm:ConnectionStringViewModel">
     <Grid ColumnDefinitions="*,16,*">
@@ -27,7 +28,7 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Classes="Section" Text="WHAT IT SAYS" Margin="0,0,0,8" />
                     <TextBlock DockPanel.Dock="Top" Classes="Hint" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"
-                               Text="Paste a connection string (also straight from appsettings.json, with the quotes) to see each part, the usual mistakes and ready-made versions for appsettings, environment variables, Azure DevOps and web.config. Nothing connects to the server." />
+                               Text="Paste a connection string (also straight from appsettings.json, with the quotes) to see each part, the usual mistakes and ready-made versions for appsettings, environment variables, Azure DevOps and web.config. Nothing connects to the server until you press Test connection." />
                     <ScrollViewer>
                         <ItemsControl ItemsSource="{Binding Parts}">
                             <ItemsControl.ItemTemplate>
@@ -50,6 +51,38 @@
 
         <ScrollViewer Grid.Column="2">
             <StackPanel Spacing="12" Margin="0,0,14,0">
+                <Border Classes="Card" Padding="16,12" IsVisible="{Binding !IsEmpty}">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                            <TextBlock Classes="Section" Text="CONNECTION TEST" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="Hint" Text="Timeout (s)" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Grid.Column="2" Width="56" Text="{Binding TimeoutSeconds}" IsEnabled="{Binding IsNotTesting}" />
+                            <Button Grid.Column="3" Classes="Small accent" Margin="8,0,0,0" Command="{Binding TestCommand}"
+                                    ToolTip.Tip="Opens a connection with Microsoft.Data.SqlClient (no pooling) and reads the server, database and login">Test connection</Button>
+                            <Button Grid.Column="4" Classes="Small" Margin="6,0,0,0" Command="{Binding StopTestCommand}" IsVisible="{Binding IsTesting}">Stop</Button>
+                        </Grid>
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsTesting}" Height="2" MinHeight="2" />
+                        <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding !HasTestResult}"
+                                   Text="Runs from this computer, with its network and its Windows login for Integrated Security: the result on the server where the app runs can differ." />
+                        <StackPanel Spacing="8" IsVisible="{Binding HasTestResult}">
+                            <Border Classes="Pill good" HorizontalAlignment="Left" IsVisible="{Binding TestSucceeded}"><TextBlock Text="{Binding TestTitle}" /></Border>
+                            <Border Classes="Banner Warning" IsVisible="{Binding TestFailed}">
+                                <SelectableTextBlock Text="{Binding TestTitle}" TextWrapping="Wrap" />
+                            </Border>
+                            <TextBlock Text="{Binding TestHint}" TextWrapping="Wrap" IsVisible="{Binding HasTestHint}" />
+                            <ItemsControl ItemsSource="{Binding TestFacts}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="core:SqlFact">
+                                        <Grid ColumnDefinitions="130,*" Margin="0,2">
+                                            <TextBlock Classes="Hint" Text="{Binding Key}" />
+                                            <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
                 <ItemsControl ItemsSource="{Binding Warnings}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">

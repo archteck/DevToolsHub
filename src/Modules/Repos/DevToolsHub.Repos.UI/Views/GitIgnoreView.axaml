@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.GitIgnoreView"
+             x:DataType="vm:GitIgnoreViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Look for git repositories (F5)">Scan</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text=".gitignore" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to create or edit the .gitignore of each one: the .NET SDK's own Visual Studio template, blocks for editors, operating systems and secrets, and the files git still tracks although they are now ignored." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="230,12,*,12,330" IsVisible="{Binding HasRepositories}">
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="8,4,8,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GitIgnoreRepoViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="Section" Text=".GITIGNORE" VerticalAlignment="Center" />
+                            <Border Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasSelection}"
+                                    ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
+                            <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Path}"
+                                    IsEnabled="{Binding HasSelection}" ToolTip.Tip="Open the repository folder">Open folder</Button>
+                            <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write the .gitignore (Ctrl+S)">Save</Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,10,0,0" IsVisible="{Binding HasTrackedIgnored}">
+                        <StackPanel Spacing="6">
+                            <TextBlock TextWrapping="Wrap" Text="Git still tracks these files although the saved .gitignore ignores them. Ignoring only stops new files: stop tracking these to leave them out of the repository (they stay on disk)." />
+                            <SelectableTextBlock Classes="Mono" FontSize="12" MaxHeight="110" TextWrapping="Wrap" Text="{Binding TrackedIgnoredText}" />
+                            <WrapPanel Classes="Toolbar">
+                                <Button Classes="Small" Command="{Binding UntrackCommand}">Stop tracking them</Button>
+                                <Button Classes="Small" Command="{Binding CopyUntrackCommandCommand}">Copy the git command</Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBox Classes="Mono" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap" Text="{Binding Text}"
+                             IsEnabled="{Binding HasSelection}" PlaceholderText="No .gitignore yet: use the template or a block, then Save." />
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                        <TextBlock Classes="Section" Text="VISUAL STUDIO / .NET TEMPLATE" />
+                        <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding TemplateHint}" />
+                        <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding UseDotnetTemplateCommand}"
+                                IsEnabled="{Binding HasSelection}" IsVisible="{Binding CanUseTemplate}">dotnet new gitignore</Button>
+                        <TextBlock Classes="Section" Text="BLOCKS" Margin="0,6,0,0" />
+                        <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="Add puts only the lines the file doesn't have yet at the end." />
+                    </StackPanel>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Blocks}" Margin="0,0,10,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GitIgnoreBlockViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10" ToolTip.Tip="{Binding Preview}">
+                                        <StackPanel Spacing="2" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <Border Classes="Pill" Classes.good="{Binding IsComplete}" HorizontalAlignment="Left" Margin="0,2"><TextBlock Text="{Binding StateText}" /></Border>
+                                            <TextBlock Classes="Hint" FontSize="12" Text="{Binding Description}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top" IsEnabled="{Binding !IsComplete}"
+                                                Command="{Binding $parent[ItemsControl].((vm:GitIgnoreViewModel)DataContext).AddBlockCommand}"
+                                                CommandParameter="{Binding}">Add</Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
