@@ -2,7 +2,7 @@
 
 [← DevToolsHub](../README.md) · [Using the app](using-the-app.md)
 
-Small converters: Base64, tokens, timestamps, certificates, number bases, compression and string literals.
+Small converters: Base64, tokens, timestamps, certificates, number bases, colours, compression and string literals.
 
 - [File ↔ Base64](#file--base64)
 - [Text encoder](#text-encoder)
@@ -11,6 +11,7 @@ Small converters: Base64, tokens, timestamps, certificates, number bases, compre
 - [String escaper](#string-escaper)
 - [Certificates](#certificates)
 - [Number bases](#number-bases)
+- [Colour converter](#colour-converter)
 - [GZip and Brotli](#gzip-and-brotli)
 
 ## File ↔ Base64
@@ -44,6 +45,12 @@ Open or drop a `.cer`, `.crt`, `.pem`, `.pfx` or `.p12` (or paste PEM) to see su
 ## Number bases
 
 Decimal, hex, binary and octal of numbers of any size (`0xFF`, `0b1010`, `FFh`), and the same bits read as `int` and `long`.
+
+## Colour converter
+
+Type or paste a colour as HEX (`#3b82f6`, `#f80`, `#3b82f680`), `rgb()`/`rgba()`, `hsl()`, `hsv()`, XAML or .NET (`#FF3B82F6`, `0xFF3B82F6`, `Color.FromArgb(...)`) or a CSS name, and copy it in all of those forms. Sliders change the hue, saturation, lightness and opacity; a strip of lighter and darker steps picks a shade. The preview shows the colour as text on white and on black with the WCAG contrast ratio (AA, AAA).
+
+![A colour as HEX, RGB, HSL, HSV, XAML and C#, with its contrast](images/colors.png)
 
 ## GZip and Brotli
 

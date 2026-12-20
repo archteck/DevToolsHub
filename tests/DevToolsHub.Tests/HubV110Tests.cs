@@ -16,6 +16,8 @@ internal sealed class FakeDotnet : IDotnetCli
 
     public string Template { get; set; } = "## dotnet template\n[Bb]in/\n[Oo]bj/\n.vs/\n";
 
+    public string EditorConfigTemplate { get; set; } = "root = true\n\n[*.cs]\nindent_size = 4\ncsharp_prefer_braces = true:silent\n";
+
     public Task<DotnetResult?> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         Calls.Add(string.Join(' ', arguments));
@@ -30,7 +32,15 @@ internal sealed class FakeDotnet : IDotnetCli
         }
 
         var output = arguments[arguments.ToList().IndexOf("--output") + 1];
-        File.WriteAllText(Path.Combine(output, ".gitignore"), Template);
+        if (arguments[1] == "editorconfig")
+        {
+            File.WriteAllText(Path.Combine(output, ".editorconfig"), EditorConfigTemplate);
+        }
+        else
+        {
+            File.WriteAllText(Path.Combine(output, ".gitignore"), Template);
+        }
+
         return Task.FromResult<DotnetResult?>(new DotnetResult(0, "The template \"dotnet gitignore file\" was created successfully.", string.Empty));
     }
 }

@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool()];
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -133,4 +133,22 @@ public sealed class GitIgnoreTool : IToolModule
         ["gitignore", "ignore", "git", "dotnet new gitignore", "visual studio", "bin", "obj", "untrack", "rm --cached"];
 
     public object CreateViewModel(IToolHost host) => new GitIgnoreViewModel(host, new GitRunner(), new DotnetCli());
+}
+
+public sealed class EditorConfigTool : IToolModule
+{
+    public string Id => "editorconfig";
+
+    public string Title => ".editorconfig";
+
+    public string Description => "Formatting, code style, naming and analyzer severities of .NET, with the values each rule takes and an example";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "EC";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["editorconfig", "code style", "formatting", "indent", "naming", "analyzers", "severity", "dotnet_diagnostic", "ide0055", "csharp_style", "dotnet format", "rules"];
+
+    public object CreateViewModel(IToolHost host) => new EditorConfigViewModel(host, new DotnetCli());
 }
