@@ -19,5 +19,7 @@ public static class EditorConfigConverters
 {
     public static FuncValueConverter<DevToolsHub.Repos.Core.EditorConfigChangeKind, bool> IsAdded { get; } = new(k => k == DevToolsHub.Repos.Core.EditorConfigChangeKind.Added);
 
+    public static FuncValueConverter<DevToolsHub.Repos.Core.EditorConfigChangeKind, bool> IsRemoved { get; } = new(k => k == DevToolsHub.Repos.Core.EditorConfigChangeKind.Removed);
+
     public static FuncValueConverter<DevToolsHub.Repos.Core.EditorConfigChangeKind, bool> IsChanged { get; } = new(k => k == DevToolsHub.Repos.Core.EditorConfigChangeKind.Changed);
 }

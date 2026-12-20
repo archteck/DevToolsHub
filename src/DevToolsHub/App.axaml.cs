@@ -25,7 +25,7 @@ public partial class App : Application
             var shortcuts = new GlobalShortcuts();
             shortcuts.StartCommandServer();
             desktop.Exit += (_, _) => shortcuts.Dispose();
-            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace);
+            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel, () => viewModel.Workspace.Folder), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace);
             viewModel.OpenInitialTool();
             desktop.MainWindow = window;
             _ = viewModel.CheckForAppUpdateQuietlyAsync();

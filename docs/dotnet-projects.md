@@ -56,9 +56,15 @@ Every classic `.sln` under the workspace, with its projects, solution folders an
 
 ## Central package versions
 
-Moves a repository to central package management: every `Version` of its `PackageReference` items goes to one `Directory.Packages.props` (`ManagePackageVersionsCentrally`), and the properties every project repeats with the same value (`TargetFramework`, `Nullable`, `ImplicitUsings`, `LangVersion`...) go to `Directory.Build.props`; untick the ones to leave. When projects asked for different versions, the highest wins, or each keeps its own as `VersionOverride`. Existing `Directory.*.props` files get only what they lack. Each file can be read before **Write the files**; the projects keep their layout, comments and line endings.
+Moves a repository to central package management: every `Version` of its `PackageReference` items goes to one `Directory.Packages.props` (`ManagePackageVersionsCentrally`). When projects asked for different versions, the highest wins, or each keeps its own as `VersionOverride`. Existing `Directory.*.props` files get only what they lack. Each file can be read before **Write the files**; the projects keep their layout, comments and line endings.
+
+**Properties** lists what `Directory.Build.props` already sets and what every project repeats (`TargetFramework`, `Nullable`, `ImplicitUsings`, `LangVersion`...), with the values found and where. Tick a property to move it to `Directory.Build.props`; pick one of its values or type a new one to change it. That is also how a repository changes framework: projects on `net8.0` and `net10.0` (or one project alone, or a framework already in `Directory.Build.props`) go to `net11.0` in one step, moved or left in each project. The packages tied to the framework (`Microsoft.Extensions.*`, EF Core, ASP.NET Core) keep their versions: the plan says so, and **NuGet packages** updates them.
+
+**global.json** creates the file at the repository's root, or changes the one there: the SDK version (suggested from the framework picked: `11.0.100` for `net11.0`), `rollForward`, previews, and `test.runner` for Microsoft.Testing.Platform. Its other values stay.
 
 ![Moving package versions to Directory.Packages.props](images/central-packages.png)
+
+![Projects on net8.0 and net10.0 moved to net11.0, with global.json](images/central-packages-framework.png)
 
 ## Launch settings
 
@@ -83,7 +89,15 @@ Pick the section (`[*]`, `[*.cs]`, `[*.{cs,vb}]`...) the rules go in, or add one
 - **Hardened**: Modern C# plus every CA and IDE rule that the SDK's `AnalysisMode` Recommended makes a build warning, one line each with its title, so any of them can be changed.
 - **Strict**: Hardened with security analyzers as errors, every reliability, performance and usage rule and the nullable warnings as warnings, and lighter rules under `tests/`.
 
-On a file that already exists, a profile only adds what is missing and keeps your values, unless **Use the profile's values** is picked; sections it doesn't have are copied with their comments, and a rule it adds keeps the comment with its title. The list on the right shows every key that will be added, changed or kept before **Apply**, and **Apply** only changes the editor: nothing is written until **Save**. A note says which MSBuild properties (`EnforceCodeStyleInBuild`, `AnalysisLevel`) the build needs to report the rules.
+On a file that already exists, a profile only adds what is missing and keeps your values, unless **Use the profile's values** is picked. **Switch to this profile** makes the file the profile, also to go down (Strict or Hardened to Modern or the basics): the profile's values win and the keys it doesn't have are taken out with their comments, and the sections left empty go; the keys you added yourself (ones no profile writes) stay unless you untick it. sections it doesn't have are copied with their comments, and a rule it adds keeps the comment with its title. The list on the right shows every key that will be added, changed or kept before **Apply**, and **Apply** only changes the editor: nothing is written until **Save**. A note says which MSBuild properties (`EnforceCodeStyleInBuild`, `AnalysisLevel`) the build needs to report the rules.
+
+### Score
+
+The profiles page scores the file in the editor, and the profile picked, from 0 to 100 (grades A to E) on a few scales: **Editor basics** (root, indentation, charset, final new line, trailing spaces), **Code style** (style and formatting options set, naming rules, IDE rules the build reports), and **Security**, **Reliability**, **Performance**, **Usage**, **Design and maintainability** (the CA rules of those categories: one the build reports counts whole, one only the editor shows counts half). A rule counts with the severity the file gives it (by ID, by category or for every analyzer) or its default; only sections for every C# file count, not a folder's own (`tests/**.cs`). Hover a scale for what is still off and which profile takes it further. The profile list shows each profile's score too.
+
+![The score of the file and of the profile picked](images/editorconfig-score.png)
+
+![Switching from Hardened down to Modern C#: what goes](images/editorconfig-switch.png)
 
 ### Every rule
 

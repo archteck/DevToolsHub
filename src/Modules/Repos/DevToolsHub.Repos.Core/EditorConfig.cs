@@ -258,6 +258,87 @@ public sealed class EditorConfigDocument
         _lines.InsertRange(at, [.. comments ?? [], $"{key} = {value}"]);
     }
 
+    /// <summary>
+    /// Takes out a <c>key = value</c> line (1-based) and the comment that described it: the whole comment run right
+    /// above when nothing of the run's own follows (a blank line, a header or the end), only its last line when another
+    /// commented key follows, nothing when a key follows directly (the comment may be about that one too).
+    /// </summary>
+    public void RemoveLine(int lineNumber)
+    {
+        var at = lineNumber - 1;
+        if (at < 0 || at >= _lines.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(lineNumber), lineNumber, "There is no such line.");
+        }
+
+        _lines.RemoveAt(at);
+        var next = at < _lines.Count ? _lines[at] : null;
+        if (next is not null && PropertyOf(next) is not null)
+        {
+            return;
+        }
+
+        var first = at;
+        while (first > 0 && IsComment(_lines[first - 1]))
+        {
+            first--;
+        }
+
+        if (first == at)
+        {
+            return;
+        }
+
+        if (next is not null && IsComment(next))
+        {
+            _lines.RemoveAt(at - 1);
+        }
+        else
+        {
+            _lines.RemoveRange(first, at - first);
+        }
+    }
+
+    /// <summary>Takes out a whole section: the comments above its header, the header and its body.</summary>
+    public void RemoveSection(int section)
+    {
+        if (section <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(section), section, "The top of the file isn't a section.");
+        }
+
+        var (start, end) = Range(section);
+        var first = start - 1;
+        while (first > 0 && IsComment(_lines[first - 1]))
+        {
+            first--;
+        }
+
+        var last = end;
+        if (end < _lines.Count)
+        {
+            while (last > start && IsComment(_lines[last - 1]))
+            {
+                last--;
+            }
+        }
+
+        _lines.RemoveRange(first, last - first);
+    }
+
+    /// <summary>No blank lines at the top, never two in a row, none at the end.</summary>
+    public void TidyBlankLines()
+    {
+        for (var i = _lines.Count - 1; i >= 0; i--)
+        {
+            var blank = _lines[i].Trim().Length == 0;
+            if (blank && (i == 0 || i == _lines.Count - 1 || _lines[i - 1].Trim().Length == 0))
+            {
+                _lines.RemoveAt(i);
+            }
+        }
+    }
+
     /// <summary>The comment lines right above a line (1-based), with no blank line between.</summary>
     public IReadOnlyList<string> CommentsAbove(int lineNumber)
     {

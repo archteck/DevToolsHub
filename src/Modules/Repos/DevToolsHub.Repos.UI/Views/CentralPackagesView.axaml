@@ -23,7 +23,7 @@
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
                 <TextBlock Classes="Title" Text="Central package management" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one, and every package version of its projects moves to one Directory.Packages.props; the properties every project repeats (TargetFramework, Nullable...) move to Directory.Build.props. Read each file before anything is written." />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one, and every package version of its projects moves to one Directory.Packages.props; the properties every project repeats (TargetFramework, Nullable...) move to Directory.Build.props, with the value you pick (net8.0 to net11.0, say), and global.json pins the SDK. Read each file before anything is written." />
             </StackPanel>
         </Border>
         <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding HasRepositories}">
@@ -73,9 +73,9 @@
                     </Border>
                     <Grid Grid.Row="2" ColumnDefinitions="*,12,*">
                         <Border Classes="Card" Padding="12">
-                            <Grid RowDefinitions="Auto,*,Auto,Auto">
+                            <Grid RowDefinitions="Auto,*,Auto">
                                 <TextBlock Classes="Section" Text="PACKAGES" Margin="4,0,0,6" />
-                                <ListBox Grid.Row="1" Classes="Plain" ItemsSource="{Binding Packages}">
+                                <ListBox Grid.Row="1" Classes="Plain" MinHeight="96" ItemsSource="{Binding Packages}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:CentralPackageRowViewModel">
                                             <StackPanel Margin="2,1">
@@ -90,17 +90,48 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <TextBlock Grid.Row="2" Classes="Section" Text="TO DIRECTORY.BUILD.PROPS" Margin="4,10,0,6" IsVisible="{Binding HasProperties}"
-                                           ToolTip.Tip="Properties every project sets to the same value" />
-                                <ItemsControl Grid.Row="3" ItemsSource="{Binding Properties}" IsVisible="{Binding HasProperties}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:CommonPropertyViewModel">
-                                            <CheckBox IsChecked="{Binding IsChecked}" Margin="2,0">
-                                                <TextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-                                            </CheckBox>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <ScrollViewer Grid.Row="2" MaxHeight="330">
+                                <StackPanel Margin="0,0,0,0">
+                                <TextBlock Classes="Section" Text="PROPERTIES · DIRECTORY.BUILD.PROPS" Margin="4,10,0,6" IsVisible="{Binding HasProperties}"
+                                           ToolTip.Tip="Tick to move a property to Directory.Build.props; pick or type a value to change it (net8.0 to net11.0)" />
+                                    <ItemsControl ItemsSource="{Binding Properties}" IsVisible="{Binding HasProperties}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CommonPropertyViewModel">
+                                                <Grid ColumnDefinitions="Auto,*,170" RowDefinitions="Auto,Auto" Margin="2,0,8,6">
+                                                    <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanMove}" VerticalAlignment="Center"
+                                                              ToolTip.Tip="Move to Directory.Build.props: one line for every project" />
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Classes="Hint" FontSize="11" Text="{Binding FoundText}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <ComboBox Grid.Column="2" IsEditable="True" HorizontalAlignment="Stretch" VerticalAlignment="Center" FontSize="12"
+                                                              ItemsSource="{Binding Options}" Text="{Binding Value}"
+                                                              ToolTip.Tip="Pick one of the values, or type a new one" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="Hint" FontSize="11" Margin="0,2,0,0"
+                                                               Foreground="{DynamicResource AccentTextBrush}" Text="{Binding EffectText}" IsVisible="{Binding HasChoice}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                <StackPanel Spacing="6" Margin="0,10,0,0">
+                                    <CheckBox IsChecked="{Binding WriteGlobalJson}" ToolTip.Tip="{Binding GlobalJsonHint}">
+                                        <TextBlock Text="{Binding GlobalJsonTitle}" FontWeight="SemiBold" />
+                                    </CheckBox>
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto,6,Auto" IsVisible="{Binding WriteGlobalJson}" Margin="26,0,8,0">
+                                        <TextBlock Classes="Label" Text="SDK" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <ComboBox Grid.Column="1" IsEditable="True" HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding SdkSuggestions}"
+                                                  Text="{Binding SdkVersion}" ToolTip.Tip="The SDK version: 11.0.100 builds net11.0 (and older frameworks)" />
+                                        <TextBlock Grid.Row="2" Classes="Label" Text="Roll forward" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding RollForwardValues}"
+                                                  SelectedItem="{Binding RollForward}" ToolTip.Tip="Which installed SDK may stand in when that exact version isn't there" />
+                                        <WrapPanel Grid.Row="4" Grid.ColumnSpan="2">
+                                            <CheckBox Margin="0,0,16,0" IsChecked="{Binding AllowPrerelease}" ToolTip.Tip="Previews and release candidates may be picked">Allow previews</CheckBox>
+                                            <CheckBox IsChecked="{Binding UseTestingPlatform}" ToolTip.Tip="dotnet test runs with Microsoft.Testing.Platform (test.runner)">Microsoft.Testing.Platform</CheckBox>
+                                        </WrapPanel>
+                                    </Grid>
+                                </StackPanel>
+                                </StackPanel>
+                                </ScrollViewer>
                             </Grid>
                         </Border>
                         <Border Grid.Column="2" Classes="Card" Padding="12">

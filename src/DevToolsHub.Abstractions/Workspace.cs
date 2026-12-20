@@ -95,3 +95,52 @@ public static class WorkspaceExtensions
         return ownFolder;
     }
 }
+
+/// <summary>
+/// The workspace as one tool sees it: the same folder, but the handlers the tool adds to
+/// <see cref="FolderChanged"/> are all let go on <see cref="Dispose"/>, so a closed tool stops scanning
+/// and can be collected.
+/// </summary>
+public sealed class ScopedWorkspace : IWorkspace, IDisposable
+{
+    private readonly IWorkspace _inner;
+    private EventHandler? _handlers;
+    private bool _disposed;
+
+    public ScopedWorkspace(IWorkspace inner)
+    {
+        _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        _inner.FolderChanged += OnInnerChanged;
+    }
+
+    public string? Folder => _inner.Folder;
+
+    public event EventHandler? FolderChanged
+    {
+        add
+        {
+            if (!_disposed)
+            {
+                _handlers += value;
+            }
+        }
+
+        remove => _handlers -= value;
+    }
+
+    public void SetFolder(string? folder) => _inner.SetFolder(folder);
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _inner.FolderChanged -= OnInnerChanged;
+        _handlers = null;
+    }
+
+    private void OnInnerChanged(object? sender, EventArgs e) => _handlers?.Invoke(this, e);
+}

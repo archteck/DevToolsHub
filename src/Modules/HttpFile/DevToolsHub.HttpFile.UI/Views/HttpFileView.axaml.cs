@@ -274,6 +274,7 @@ public partial class HttpFileView : UserControl
             Title = "Open a .http file",
             AllowMultiple = false,
             FileTypeFilter = [s_httpFiles, FilePickerFileTypes.All],
+            SuggestedStartLocation = Directory.Exists(vm.RootFolder) ? await Top.StorageProvider.TryGetFolderFromPathAsync(vm.RootFolder) : null,
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
         {

@@ -138,6 +138,7 @@ public partial class EfMigrationsView : UserControl
             SuggestedFileName = $"{vm.OpenContext?.Context.Name ?? "migrations"}.sql",
             DefaultExtension = "sql",
             FileTypeChoices = [new FilePickerFileType("SQL script") { Patterns = ["*.sql"] }, FilePickerFileTypes.All],
+            SuggestedStartLocation = Directory.Exists(vm.ProjectRoot) ? await top.StorageProvider.TryGetFolderFromPathAsync(vm.ProjectRoot) : null,
         });
         if (file?.TryGetLocalPath() is { } path)
         {

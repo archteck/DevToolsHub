@@ -273,7 +273,7 @@
                         </SelectableTextBlock.Styles>
                     </SelectableTextBlock>
                 </Grid>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
                     <Border Classes="Tile Large" Tag="{Binding CurrentGroupKey}">
                         <TextBlock Text="{Binding CurrentBadge}" />
                     </Border>
@@ -283,6 +283,9 @@
                     </StackPanel>
                     <Button Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding LoadExampleCommand}"
                             IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">Try an example</Button>
+                    <Button Name="CloseToolButton" Grid.Column="3" Classes="Subtle" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,6"
+                            Command="{Binding CloseToolCommand}"
+                            ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and the home page shows">&#x2715;</Button>
                 </Grid>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,-6,0,14" IsVisible="{Binding HasSuggestions}">
                     <TextBlock Classes="Hint" Text="{Binding SuggestionTitle}" VerticalAlignment="Center" Margin="0,0,10,0" />

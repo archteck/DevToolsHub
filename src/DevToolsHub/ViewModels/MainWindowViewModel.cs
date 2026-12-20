@@ -22,6 +22,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     private readonly List<ToolItemViewModel> _everyTool;
     private List<ToolItemViewModel> _allTools;
     private readonly Dictionary<string, object> _openTools = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IDisposable> _toolScopes = new(StringComparer.Ordinal);
     private readonly bool _starting;
     private DispatcherTimer? _statusTimer;
     private bool _routing;
@@ -75,8 +76,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         : "Choose a folder...";
 
     public string WorkspaceTip => Workspace.Folder is { } folder
-        ? $"{folder}\nThe EF Core, user secrets, NuGet, .http and git tools all scan this folder. Click to change it."
-        : "The folder that holds your repositories. The EF Core, user secrets, NuGet, .http and git tools all scan it.";
+        ? $"{folder}\nThe EF Core, user secrets, NuGet, .http and repository tools all scan this folder, and file pickers open in it. Click to change it."
+        : "The folder that holds your repositories. The EF Core, user secrets, NuGet, .http and repository tools all scan it, and file pickers open in it.";
 
     [RelayCommand]
     private async Task ChooseWorkspaceAsync()
@@ -171,10 +172,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         if (!enabled)
         {
             _settings.DisabledTools.Add(id);
-            if (_openTools.Remove(id, out var viewModel) && viewModel is IDisposable disposable)
-            {
-                disposable.Dispose();
-            }
+            Release(id);
 
             if (SelectedTool?.Id == id)
             {
@@ -395,7 +393,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
         if (!_openTools.TryGetValue(value.Id, out var viewModel))
         {
-            viewModel = value.Module.CreateViewModel(Host ?? throw new InvalidOperationException("The tool host isn't ready."));
+            var host = Host ?? throw new InvalidOperationException("The tool host isn't ready.");
+            if (host is ToolHost shared)
+            {
+                // Each tool sees the workspace through its own scope: closing the tool lets go of its handlers.
+                var scope = new ScopedWorkspace(shared.Workspace);
+                _toolScopes[value.Id] = scope;
+                host = shared.WithWorkspace(scope);
+            }
+
+            viewModel = value.Module.CreateViewModel(host);
             _openTools[value.Id] = viewModel;
         }
 
@@ -729,12 +736,47 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     /// <summary>Called when the window closes: tools that hold processes or files let go of them.</summary>
     public void CloseTools()
     {
-        foreach (var tool in _openTools.Values.OfType<IDisposable>())
+        foreach (var id in _openTools.Keys.ToList())
         {
-            tool.Dispose();
+            Release(id);
+        }
+    }
+
+    /// <summary>Lets go of an open tool: its view model is disposed and stops following the workspace.</summary>
+    private void Release(string id)
+    {
+        if (_openTools.Remove(id, out var viewModel) && viewModel is IDisposable disposable)
+        {
+            disposable.Dispose();
         }
 
-        _openTools.Clear();
+        if (_toolScopes.Remove(id, out var scope))
+        {
+            scope.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Closes the open tool (the ✕ next to its title, or Ctrl+W): it asks first when it has unsaved work, lets go of
+    /// its memory, files and processes, and the home page shows. Opening it again starts it fresh.
+    /// </summary>
+    [RelayCommand]
+    private async Task CloseToolAsync()
+    {
+        if (SelectedTool is not { } tool || !HasCurrentTool)
+        {
+            return;
+        }
+
+        if (_openTools.TryGetValue(tool.Id, out var viewModel) && viewModel is IClosingGuard guard && !await guard.CanCloseAsync())
+        {
+            return;
+        }
+
+        GoHome();
+        Release(tool.Id);
+        RefreshMemory();
+        ShowInfo($"Closed {tool.Title}.");
     }
 
     /// <summary>Enter in the search box opens the first result.</summary>

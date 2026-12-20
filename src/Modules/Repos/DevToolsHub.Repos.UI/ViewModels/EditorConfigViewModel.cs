@@ -32,6 +32,48 @@ public sealed record EditorConfigSectionOption(EditorConfigSection Section, stri
 /// <summary>What the middle list shows: the keys of a category, every key set in the section, or the naming rules.</summary>
 public sealed record EditorConfigCategoryOption(string Title, EditorConfigCategory? Category, bool IsNaming = false, bool IsSet = false, bool IsProfiles = false);
 
+/// <summary>One scale of the score: the file's value, the picked profile's, and what is still off.</summary>
+public sealed class EditorConfigScoreRowViewModel(EditorConfigScore mine, EditorConfigScore? profile, string? better)
+{
+    public string Scale => mine.Scale;
+
+    public int Percent => mine.Percent;
+
+    public string Value => $"{mine.Grade} {mine.Percent}";
+
+    public string GradeClass => mine.Percent switch { >= 75 => "good", >= 35 => "warn", _ => "bad" };
+
+    public string ProfileValue => profile is null ? string.Empty : $"{profile.Grade} {profile.Percent}";
+
+    public bool ProfileIsHigher => profile is not null && profile.Percent > mine.Percent;
+
+    public bool ProfileIsLower => profile is not null && profile.Percent < mine.Percent;
+
+    public string Detail => mine.Detail;
+
+    /// <summary>What would raise it: a profile that goes further, and the first things still off.</summary>
+    public string Advice
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (better is not null)
+            {
+                parts.Add(better);
+            }
+
+            if (mine.Missing.Count > 0)
+            {
+                parts.Add("Still off: " + string.Join("; ", mine.Missing.Take(4)) + (mine.Missing.Count > 4 ? $"; and {mine.Missing.Count - 4} more." : "."));
+            }
+
+            return parts.Count == 0 ? "Nothing left to turn on." : string.Join(" ", parts);
+        }
+    }
+
+    public string Tip => Detail + Environment.NewLine + Advice;
+}
+
 /// <summary>A profile in the list: one of the app's, or the SDK's own template (read when first picked).</summary>
 public sealed partial class EditorConfigProfileViewModel(string id, string title, string description, string? text) : ObservableObject
 {
@@ -45,6 +87,13 @@ public sealed partial class EditorConfigProfileViewModel(string id, string title
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SizeText))]
     private string? _text = text;
 
+    private IReadOnlyList<EditorConfigScore>? _scores;
+
+    /// <summary>The profile's own score on each scale.</summary>
+    public IReadOnlyList<EditorConfigScore> Scores => _scores ??= Text is null ? [] : EditorConfigScoring.Score(Text);
+
+    partial void OnTextChanged(string? value) => _scores = null;
+
     public string SizeText
     {
         get
@@ -57,7 +106,8 @@ public sealed partial class EditorConfigProfileViewModel(string id, string title
             var doc = EditorConfigDocument.Parse(Text);
             var keys = doc.Sections.Sum(s => doc.Properties(s.Index).Count);
             var sections = doc.Sections.Count(s => !s.IsPreamble);
-            return $"{keys} settings in {sections} sections";
+            var overall = EditorConfigScoring.Overall(Scores);
+            return $"{keys} settings in {sections} sections · score {EditorConfigScore.GradeOf(overall)} ({overall})";
         }
     }
 }
@@ -454,15 +504,61 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasProfile))]
     private EditorConfigProfileViewModel? _selectedProfile;
 
-    /// <summary>False: only add what the file lacks (its own values stay). True: the profile's values win.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(KeepMine))]
-    private bool _useProfileValues;
+    /// <summary>How a profile goes into a file with text: 0 add what it lacks, 1 the profile's values win, 2 switch to the profile.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(KeepMine), nameof(UseProfileValues), nameof(SwitchToProfile), nameof(ApplyNote))]
+    private int _profileMode;
+
+    public string ApplyNote => (SwitchToProfile
+        ? "Keys the profile doesn't have go, with their comments; the rest of the file stays in its order."
+        : "Comments, other keys and their order stay.") + " Apply only changes the editor: Reload drops it, Save writes it.";
 
     public bool KeepMine
     {
-        get => !UseProfileValues;
-        set => UseProfileValues = !value;
+        get => ProfileMode == 0;
+        set
+        {
+            if (value)
+            {
+                ProfileMode = 0;
+            }
+        }
     }
+
+    /// <summary>Keys the file already has take the profile's value.</summary>
+    public bool UseProfileValues
+    {
+        get => ProfileMode == 1;
+        set
+        {
+            if (value)
+            {
+                ProfileMode = 1;
+            }
+        }
+    }
+
+    /// <summary>The file becomes the profile: what it doesn't have goes (Strict to Modern, Hardened to the basics).</summary>
+    public bool SwitchToProfile
+    {
+        get => ProfileMode == 2;
+        set
+        {
+            if (value)
+            {
+                ProfileMode = 2;
+            }
+        }
+    }
+
+    /// <summary>When switching: keys none of the profiles write (the file's own) stay.</summary>
+    [ObservableProperty]
+    private bool _keepOwnKeys = true;
+
+    /// <summary>The file's score on each scale, next to the picked profile's.</summary>
+    public ObservableCollection<EditorConfigScoreRowViewModel> Scores { get; } = [];
+
+    [ObservableProperty]
+    private string _scoreSummary = string.Empty;
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasChanges))]
     private IReadOnlyList<EditorConfigChange> _profileChanges = [];
@@ -1160,15 +1256,38 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     partial void OnSelectedProfileChanged(EditorConfigProfileViewModel? value) => _ = PreviewProfileAsync();
 
-    partial void OnUseProfileValuesChanged(bool value) => _ = PreviewProfileAsync();
+    partial void OnProfileModeChanged(int value) => _ = PreviewProfileAsync();
 
-    /// <summary>What the picked profile would add and change in the editor's text.</summary>
+    partial void OnKeepOwnKeysChanged(bool value) => _ = PreviewProfileAsync();
+
+    /// <summary>Scores the file in the editor and the picked profile, scale by scale, with what would raise each one.</summary>
+    private void RefreshScores()
+    {
+        var mine = EditorConfigScoring.Score(_doc);
+        var profile = SelectedProfile is { Text: not null } picked ? picked.Scores : null;
+        var others = Profiles.Where(p => p.Text is not null).ToList();
+        Scores.Clear();
+        for (var i = 0; i < mine.Count; i++)
+        {
+            var scale = mine[i];
+            var better = others.FirstOrDefault(p => p.Scores[i].Percent >= scale.Percent + 10);
+            var hint = better is null ? null : $"{better.Title} takes it to {better.Scores[i].Grade} {better.Scores[i].Percent}.";
+            Scores.Add(new EditorConfigScoreRowViewModel(scale, profile?[i], hint));
+        }
+
+        var overall = EditorConfigScoring.Overall(mine);
+        ScoreSummary = $"This file: {EditorConfigScore.GradeOf(overall)} ({overall} of 100)"
+                       + (profile is null ? "." : $" · {SelectedProfile!.Title}: {EditorConfigScore.GradeOf(EditorConfigScoring.Overall(profile))} ({EditorConfigScoring.Overall(profile)}).");
+    }
+
+    /// <summary>What the picked profile would add, change and take out in the editor's text.</summary>
     private async Task PreviewProfileAsync()
     {
         if (SelectedProfile is not { } profile)
         {
             ProfileChanges = [];
             ProfileSummary = string.Empty;
+            RefreshScores();
             return;
         }
 
@@ -1176,9 +1295,11 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         {
             ProfileChanges = [];
             ProfileSummary = "dotnet new editorconfig didn't work here.";
+            RefreshScores();
             return;
         }
 
+        RefreshScores();
         if (IsEmpty)
         {
             ProfileChanges = EditorConfigProfiles.Preview(EditorConfigDocument.Parse(string.Empty), profile.Text!, overwrite: true);
@@ -1186,13 +1307,22 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
             return;
         }
 
-        ProfileChanges = EditorConfigProfiles.Preview(_doc, profile.Text!, UseProfileValues);
+        ProfileChanges = SwitchToProfile
+            ? EditorConfigProfiles.PreviewSwitch(_doc, profile.Text!, KeepOwnKeys)
+            : EditorConfigProfiles.Preview(_doc, profile.Text!, UseProfileValues);
         var added = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Added);
         var changed = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Changed);
         var kept = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Kept);
-        ProfileSummary = added + changed == 0 && kept == 0
-            ? "The file already has everything this profile sets."
-            : $"{added} to add, {changed} to change" + (kept > 0 ? $", {kept} of your values kept" : string.Empty) + ".";
+        var removed = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Removed);
+        ProfileSummary = added + changed + removed == 0 && kept == 0
+            ? (SwitchToProfile ? "The file already is this profile." : "The file already has everything this profile sets.")
+            : $"{added} to add, {changed} to change" + (removed > 0 ? $", {removed} to take out" : string.Empty)
+              + (kept > 0 ? $", {kept} of your values kept" : string.Empty) + ".";
+        if (!SwitchToProfile && added + changed == 0 && profile.Scores.Count > 0
+            && EditorConfigScoring.Overall(profile.Scores) < EditorConfigScoring.Overall(EditorConfigScoring.Score(_doc)))
+        {
+            ProfileSummary += " This profile is lighter than the file: pick \"Switch to this profile\" to take out what it doesn't have.";
+        }
     }
 
     private async Task<bool> LoadSdkTemplateAsync(EditorConfigProfileViewModel profile)
@@ -1240,7 +1370,9 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         else
         {
             IReadOnlyList<EditorConfigChange> changes = [];
-            Apply(d => changes = EditorConfigProfiles.Merge(d, profile.Text!, UseProfileValues));
+            Apply(d => changes = SwitchToProfile
+                ? EditorConfigProfiles.SwitchTo(d, profile.Text!, KeepOwnKeys)
+                : EditorConfigProfiles.Merge(d, profile.Text!, UseProfileValues));
             var done = changes.Count(c => c.Kind != EditorConfigChangeKind.Kept);
             Host.Notifier.ShowInfo(done == 0 ? "Nothing to change." : $"{done} settings from {profile.Title} are in the editor: check them and Save.");
         }
