@@ -19,7 +19,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     private readonly HubSettingsStore _settingsStore;
     private readonly IUpdateService _updates;
     private readonly ShellSettings _settings;
-    private readonly List<ToolItemViewModel> _allTools;
+    private readonly List<ToolItemViewModel> _everyTool;
+    private List<ToolItemViewModel> _allTools;
     private readonly Dictionary<string, object> _openTools = new(StringComparer.Ordinal);
     private readonly bool _starting;
     private DispatcherTimer? _statusTimer;
@@ -47,15 +48,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
             OnPropertyChanged(nameof(WorkspaceTip));
             OnPropertyChanged(nameof(HasWorkspace));
         };
-        _allTools = [.. modules
+        _everyTool = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)
             .ThenBy(x => x.Index)
             .Select(x => new ToolItemViewModel(x.Module) { IsFavorite = _settings.Favorites.Contains(x.Module.Id) })];
+        _allTools = [.. _everyTool.Where(t => !_settings.DisabledTools.Contains(t.Id))];
         _starting = true;
         SelectedTheme = Themes.Contains(_settings.Theme) ? _settings.Theme : "System";
         _starting = false;
-        HomeGroups = [.. _allTools.GroupBy(t => t.GroupTitle).Select(g => new HomeGroupViewModel(g.Key, g.First().GroupKey, [.. g]))];
+        SettingsGroups = [.. _everyTool.GroupBy(t => t.GroupTitle).Select(g => new SettingsGroupViewModel(
+            g.Key, g.First().GroupKey, [.. g.Select(t => new ToolToggleViewModel(t, !_settings.DisabledTools.Contains(t.Id), SetToolEnabled))]))];
+        RefreshHome();
         RefreshList();
         RefreshRecent();
     }
@@ -91,15 +95,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     // ---------------------------------------------------------------- home page
 
-    /// <summary>Every tool, by group: the home page's cards.</summary>
-    public IReadOnlyList<HomeGroupViewModel> HomeGroups { get; }
+    /// <summary>Every tool that is turned on, by group: the home page's cards.</summary>
+    public ObservableCollection<HomeGroupViewModel> HomeGroups { get; } = [];
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
     private bool _isHome;
 
+    private void RefreshHome()
+    {
+        HomeGroups.Clear();
+        foreach (var group in _allTools.GroupBy(t => t.GroupTitle))
+        {
+            HomeGroups.Add(new HomeGroupViewModel(group.Key, group.First().GroupKey, [.. group]));
+        }
+    }
+
     [RelayCommand]
     private void GoHome()
     {
+        IsSettings = false;
         IsHome = true;
         CurrentTool = null;
         SelectedEntry = null;
@@ -110,6 +124,76 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _settings.LastToolId = null;
         _settingsStore.SaveShell(_settings);
         RefreshRecent();
+    }
+
+    // ---------------------------------------------------------------- settings: tools turned on and off
+
+    /// <summary>Every tool, by group, with a switch: the settings page.</summary>
+    public IReadOnlyList<SettingsGroupViewModel> SettingsGroups { get; }
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
+    private bool _isSettings;
+
+    public string EnabledSummary => $"{_allTools.Count} of {_everyTool.Count} tools turned on.";
+
+    [RelayCommand]
+    private void GoSettings()
+    {
+        IsHome = false;
+        IsSettings = true;
+        CurrentTool = null;
+        SelectedEntry = null;
+        SelectedTool = null;
+        CurrentTitle = "Settings";
+        ClearSuggestions();
+        OnPropertyChanged(nameof(HasExample));
+        OnPropertyChanged(nameof(EnabledSummary));
+    }
+
+    [RelayCommand]
+    private static void EnableGroup(SettingsGroupViewModel? group) => group?.SetAll(true);
+
+    [RelayCommand]
+    private static void DisableGroup(SettingsGroupViewModel? group) => group?.SetAll(false);
+
+    /// <summary>
+    /// A tool turned off leaves the side bar, the home page, search, Recent and paste anything; if it
+    /// was open, its view model is let go (and disposed), so it holds no memory, files or keys.
+    /// </summary>
+    public void SetToolEnabled(string id, bool enabled)
+    {
+        var changed = enabled ? _settings.DisabledTools.Remove(id) : !_settings.DisabledTools.Contains(id);
+        if (!changed)
+        {
+            return;
+        }
+
+        if (!enabled)
+        {
+            _settings.DisabledTools.Add(id);
+            if (_openTools.Remove(id, out var viewModel) && viewModel is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+
+            if (SelectedTool?.Id == id)
+            {
+                SelectedTool = null;
+                CurrentTool = null;
+            }
+
+            if (_settings.LastToolId == id)
+            {
+                _settings.LastToolId = null;
+            }
+        }
+
+        _settingsStore.SaveShell(_settings);
+        _allTools = [.. _everyTool.Where(t => !_settings.DisabledTools.Contains(t.Id))];
+        RefreshHome();
+        RefreshList();
+        RefreshRecent();
+        OnPropertyChanged(nameof(EnabledSummary));
     }
 
     // ---------------------------------------------------------------- examples
@@ -242,7 +326,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     [ObservableProperty]
     private bool _isStatusError;
 
-    public bool HasCurrentTool => CurrentTool is not null && !IsHome;
+    public bool HasCurrentTool => CurrentTool is not null && !IsHome && !IsSettings;
 
     public bool HasNoResults => Tools.Count == 0;
 
@@ -299,6 +383,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         }
 
         IsHome = false;
+        IsSettings = false;
         if (_settings.CollapsedGroups.Contains(value.GroupTitle) && !value.IsFavorite)
         {
             // Opening a tool of a folded group (from Recent, search, paste anything) opens the group.

@@ -28,6 +28,9 @@ public sealed class ShellSettings
     /// <summary>Side bar groups folded away, by title.</summary>
     public List<string> CollapsedGroups { get; set; } = [];
 
+    /// <summary>Tools turned off in Settings, by id: not listed, not searched, never created.</summary>
+    public List<string> DisabledTools { get; set; } = [];
+
 }
 
 public sealed class WindowPlacement

@@ -74,13 +74,15 @@
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
                                 <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Classes="Section" Text="ENVIRONMENT FILE (OPTIONAL)" VerticalAlignment="Center" />
+                                    <TextBlock Classes="Section" Text="ENVIRONMENT FILE (OPTIONAL)"
+                                               ToolTip.Tip="appsettings.Production.json and the like: its values win over the base file" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Classes="Hint" Margin="8,0,0,0" Text="{Binding OverrideFile}"
                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 </Grid>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                     <Button Classes="Small" Command="{Binding OpenOverrideCommand}">Open...</Button>
-                                    <Button Classes="Small" Command="{Binding ClearOverrideCommand}">Clear</Button>
+                                    <Button Classes="Small" Command="{Binding PasteOverrideCommand}">Paste</Button>
+                                    <Button Classes="Small" Command="{Binding ClearOverrideCommand}" IsVisible="{Binding HasOverride}">Clear</Button>
                                 </StackPanel>
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasEnvironmentFiles}">
@@ -89,8 +91,9 @@
                                           SelectedItem="{Binding SelectedEnvironmentFile}" PlaceholderText="Pick an environment file" />
                             </Grid>
                             <TextBox Classes="Mono" Height="120" Text="{Binding OverrideJson}" AcceptsReturn="True" AcceptsTab="True"
+                                     IsVisible="{Binding ShowEnvironmentEditor}"
                                      PlaceholderText="appsettings.Production.json: wins over the file above" />
-                            <CheckBox IsChecked="{Binding OnlyChanges}" IsEnabled="{Binding HasOverride}"
+                            <CheckBox IsChecked="{Binding OnlyChanges}" IsVisible="{Binding HasOverride}"
                                       ToolTip.Tip="Leaves out what the base file already has: only the values the environment's variable group needs">
                                 <TextBlock Text="Only the settings this file changes or adds" />
                             </CheckBox>
@@ -101,75 +104,81 @@
                 <Border Grid.Column="2" Classes="Card" Padding="16,12">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                    <TextBlock Classes="Section" Text="KEYS" VerticalAlignment="Center"
-                                               ToolTip.Tip="How nested settings are joined into one name" />
-                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsColon}"
-                                                 ToolTip.Tip="Section:Key, as .NET and the Azure portal on Windows use"><TextBlock Text="A:B:C" /></RadioButton>
-                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsDoubleUnderscore}"
-                                                 ToolTip.Tip="Section__Key, for environment variables, Linux App Service and containers"><TextBlock Text="A__B__C" /></RadioButton>
-                                    <RadioButton GroupName="KeyStyle" IsChecked="{Binding IsDot}"
-                                                 ToolTip.Tip="Section.Key, for Azure DevOps variable groups and the File Transform / JSON variable substitution of Azure Pipelines"><TextBlock Text="A.B.C" /></RadioButton>
-                                </StackPanel>
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,8,Auto,8,Auto">
+                                <TextBlock Classes="Hint" Text="Key style" VerticalAlignment="Center" Margin="0,0,14,0"
+                                           ToolTip.Tip="How nested settings are joined into one name" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
-                                    <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowText}">Text</RadioButton>
-                                    <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowGrid}">Grid</RadioButton>
+                                    <RadioButton Classes="Seg" GroupName="KeyStyle" IsChecked="{Binding IsColon}"
+                                                 ToolTip.Tip="Section:Key, as .NET and the Azure portal on Windows use"><TextBlock Classes="Mono" Text="A:B:C" /></RadioButton>
+                                    <RadioButton Classes="Seg" GroupName="KeyStyle" IsChecked="{Binding IsDoubleUnderscore}"
+                                                 ToolTip.Tip="Section__Key, for environment variables, Linux App Service and containers"><TextBlock Classes="Mono" Text="A__B__C" /></RadioButton>
+                                    <RadioButton Classes="Seg" GroupName="KeyStyle" IsChecked="{Binding IsDot}"
+                                                 ToolTip.Tip="Section.Key, for Azure DevOps variable groups and the File Transform / JSON variable substitution of Azure Pipelines"><TextBlock Classes="Mono" Text="A.B.C" /></RadioButton>
                                 </StackPanel>
+                                <TextBlock Grid.Row="2" Classes="Hint" Text="Output" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowText}"
+                                                     ToolTip.Tip="All the settings as text, to paste in one go">Text</RadioButton>
+                                        <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowGrid}"
+                                                     ToolTip.Tip="One row per setting: click a key or a value to copy it">Grid</RadioButton>
+                                    </StackPanel>
+                                    <ComboBox Grid.Column="1" Margin="10,0,0,0" HorizontalAlignment="Stretch" IsVisible="{Binding ShowText}"
+                                              ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}"
+                                              ToolTip.Tip="The format to paste into: environment variables, the Azure portal's Advanced edit, a .env file...">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SettingsFormatOption">
+                                                <TextBlock Text="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <CheckBox Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding SlotSetting}"
+                                              ToolTip.Tip="Sets slotSetting: true, so the values stay with the deployment slot">
+                                        <CheckBox.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="IsAzure" />
+                                                <Binding Path="ShowText" />
+                                            </MultiBinding>
+                                        </CheckBox.IsVisible>
+                                        Slot setting
+                                    </CheckBox>
+                                </Grid>
+                                <TextBlock Grid.Row="4" Classes="Hint" Text="Filter" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Filter}" PlaceholderText="Only keys containing... (e.g. ConnectionStrings)" />
                             </Grid>
-                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowText}">
-                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}"
-                                          ToolTip.Tip="The format to paste into: environment variables, the Azure portal's Advanced edit, a .env file...">
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:SettingsFormatOption">
-                                            <TextBlock Text="{Binding Name}" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-                                </ComboBox>
-                                <CheckBox Grid.Column="1" Margin="12,0,0,0" IsVisible="{Binding IsAzure}" IsChecked="{Binding SlotSetting}"
-                                          ToolTip.Tip="Sets slotSetting: true, so the values stay with the deployment slot">Slot setting</CheckBox>
-                            </Grid>
-                            <TextBox Text="{Binding Filter}" PlaceholderText="Only keys containing... (e.g. ConnectionStrings)" />
                             <Border Classes="Banner Warning" IsVisible="{Binding HasDotWarning}">
                                 <TextBlock Text="{Binding DotWarning}" TextWrapping="Wrap" />
                             </Border>
-                            <Border Classes="Banner" IsVisible="{Binding ShowGrid}" Padding="12,10">
+                            <Border Classes="Banner" IsVisible="{Binding CopyMode}" Padding="12,10">
                                 <StackPanel Spacing="8">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <ToggleSwitch IsChecked="{Binding CopyMode}" OnContent="Copy one by one" OffContent="Copy one by one"
-                                                      ToolTip.Tip="Key, value, next key... each with one key press, to fill a grid such as an Azure DevOps library" />
-                                        <ComboBox Grid.Column="1" ItemsSource="{Binding KeysOptions}"
-                                                  SelectedItem="{Binding SelectedKeys}" ToolTip.Tip="The keys: next / back">
-                                            <ComboBox.IsVisible>
-                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                    <Binding Path="CopyMode" />
-                                                    <Binding Path="GlobalKeysAvailable" />
-                                                </MultiBinding>
-                                            </ComboBox.IsVisible>
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding CycleStatus}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="Hint" Text="{Binding LastCopied}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Margin="8,0,0,0" ItemsSource="{Binding KeysOptions}" VerticalAlignment="Center"
+                                                  SelectedItem="{Binding SelectedKeys}" ToolTip.Tip="The keys: next / back"
+                                                  IsVisible="{Binding GlobalKeysAvailable}">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:CopyKeysOption">
                                                     <TextBlock Text="{Binding Name}" />
                                                 </DataTemplate>
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
+                                        <Button Grid.Column="2" Classes="Small" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                Command="{Binding StopCopyOneByOneCommand}" ToolTip.Tip="Stop and let go of the keys">Done</Button>
                                     </Grid>
-                                    <StackPanel Spacing="8" IsVisible="{Binding CopyMode}">
-                                        <StackPanel Spacing="2">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding CycleStatus}" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Classes="Hint" Text="{Binding LastCopied}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Button Classes="Small" Command="{Binding CopyBackCommand}" ToolTip.Tip="Copy the previous key or value">&#x25C0; Back</Button>
-                                            <Button Classes="Small accent" Command="{Binding CopyNextCommand}" ToolTip.Tip="Copy the next key or value">Next &#x25B6;</Button>
-                                            <Button Classes="Small" Command="{Binding RestartCycleCommand}">Restart</Button>
-                                            <Button Classes="Small" Click="OnPopOut" ToolTip.Tip="A small window that stays on top of the browser">Pop out</Button>
-                                        </StackPanel>
-                                        <TextBlock Classes="Hint" Text="{Binding ShortcutHelp}" TextWrapping="Wrap" />
-                                        <StackPanel Spacing="4" IsVisible="{Binding HasShortcutProblem}">
-                                            <TextBlock Classes="Hint" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" />
-                                            <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding NextCommandLine}" TextWrapping="Wrap" />
-                                            <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding BackCommandLine}" TextWrapping="Wrap" />
-                                        </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Classes="Small" Command="{Binding CopyBackCommand}" ToolTip.Tip="Copy the previous key or value">&#x25C0; Back</Button>
+                                        <Button Classes="Small accent" Command="{Binding CopyNextCommand}" ToolTip.Tip="Copy the next key or value">Next &#x25B6;</Button>
+                                        <Button Classes="Small" Command="{Binding RestartCycleCommand}">Restart</Button>
+                                        <Button Classes="Small" Click="OnPopOut" ToolTip.Tip="A small window that stays on top of the browser">Pop out</Button>
+                                    </StackPanel>
+                                    <TextBlock Classes="Hint" Text="{Binding ShortcutHelp}" TextWrapping="Wrap" />
+                                    <StackPanel Spacing="4" IsVisible="{Binding HasShortcutProblem}">
+                                        <TextBlock Classes="Hint" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" />
+                                        <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding NextCommandLine}" TextWrapping="Wrap" />
+                                        <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding BackCommandLine}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -177,6 +186,8 @@
                         <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
                             <TextBlock Classes="Hint" Text="{Binding Summary}" VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="accent" Command="{Binding CopyOutputCommand}" IsVisible="{Binding ShowText}">Copy</Button>
+                            <Button Grid.Column="1" Command="{Binding StartCopyOneByOneCommand}" IsVisible="{Binding CanStartCopyOneByOne}"
+                                    ToolTip.Tip="Key, value, next key... each with one key press, to fill a grid such as an Azure DevOps library">Copy one by one...</Button>
                         </Grid>
                         <Panel>
                             <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" IsVisible="{Binding ShowText}" />

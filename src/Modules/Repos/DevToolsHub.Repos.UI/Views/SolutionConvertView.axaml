@@ -1,0 +1,89 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.SolutionConvertView"
+             x:DataType="vm:SolutionConvertViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Look for .sln files (F5)">Scan</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Classes="accent" Command="{Binding ConvertAllCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Write a .slnx next to every .sln that has none">Convert all</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasSolutions}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="From .sln to .slnx" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: every classic .sln is listed, and each one becomes a short XML .slnx with the .NET SDK's own 'dotnet sln migrate' (SDK 9.0.200 or later; Visual Studio 17.13 or later opens it). The .sln stays until you remove it." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="*,12,420" IsVisible="{Binding HasSolutions}">
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,150,130" Margin="12,6,12,6">
+                        <TextBlock Classes="Section" Text="SOLUTION" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="CONTENTS" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="STATE" />
+                    </Grid>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Solutions}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SolutionRowViewModel">
+                                <Grid ColumnDefinitions="*,150,130" Margin="4,3">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding CountsText}" VerticalAlignment="Center" />
+                                    <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,14">
+                <Panel>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                               Text="Pick a solution to see what it holds and convert it." />
+                    <DockPanel IsVisible="{Binding HasSelection}">
+                        <StackPanel DockPanel.Dock="Top" Spacing="10">
+                            <TextBlock Classes="Title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Hint" Text="{Binding Selected.RelativePath}" TextWrapping="Wrap" />
+                            <WrapPanel Classes="Toolbar">
+                                <Button Classes="Small accent" Command="{Binding ConvertCommand}" CommandParameter="{Binding Selected}"
+                                        IsEnabled="{Binding IsIdle}">Convert to .slnx</Button>
+                                <Button Classes="Small" Command="{Binding DeleteSlnCommand}" CommandParameter="{Binding Selected}"
+                                        IsVisible="{Binding Selected.HasSlnx}" ToolTip.Tip="Once the .slnx opens fine">Delete the .sln</Button>
+                                <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Summary.Path}">Open</Button>
+                            </WrapPanel>
+                            <TextBlock Classes="Section" Text="CONFIGURATIONS" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Selected.ConfigurationsText}" />
+                            <TextBlock Classes="Section" Text="SOLUTION FOLDERS" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Selected.FoldersText}" />
+                            <TextBlock Classes="Section" Text="PROJECTS" />
+                            <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" MaxHeight="140" Text="{Binding Selected.ProjectsText}" />
+                            <TextBlock Classes="Section" Text=".SLNX" IsVisible="{Binding HasSlnxText}" />
+                        </StackPanel>
+                        <TextBox Classes="Mono" Margin="0,6,0,0" IsReadOnly="True" AcceptsReturn="True" Text="{Binding SlnxText}"
+                                 IsVisible="{Binding HasSlnxText}" />
+                    </DockPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

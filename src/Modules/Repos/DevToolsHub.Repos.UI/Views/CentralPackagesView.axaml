@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.CentralPackagesView"
+             x:DataType="vm:CentralPackagesViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Read the projects (F5)">Scan</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
+                <TextBlock Classes="Title" Text="Central package management" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one, and every package version of its projects moves to one Directory.Packages.props; the properties every project repeats (TargetFramework, Nullable...) move to Directory.Build.props. Read each file before anything is written." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding HasRepositories}">
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="12,6,12,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CentralRepoRowViewModel">
+                                <StackPanel Margin="4,3" Spacing="2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Analysis.Root}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Border Classes="Pill" VerticalAlignment="Center"
+                                                Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                            <TextBlock Text="{Binding StateText}" />
+                                        </Border>
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountsText}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Panel Grid.Column="2">
+                <Border Classes="Card" Padding="16,14" IsVisible="{Binding !HasSelection}">
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Pick a repository to see the plan." />
+                </Border>
+                <Grid RowDefinitions="Auto,12,*" IsVisible="{Binding HasSelection}">
+                    <Border Classes="Card" Padding="16,12">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="Hint" Text="{Binding PlanSummary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Margin="12,0,0,0" Classes="accent" Command="{Binding ApplyCommand}" IsEnabled="{Binding IsIdle}"
+                                        ToolTip.Tip="Writes the files listed below">Write the files</Button>
+                            </Grid>
+                            <CheckBox IsChecked="{Binding KeepOwnVersions}" IsVisible="{Binding HasConflicts}"
+                                      ToolTip.Tip="Without it, every project gets the highest version">
+                                <TextBlock Text="Projects that asked for another version keep it (VersionOverride)" />
+                            </CheckBox>
+                            <Border Classes="Banner Warning" IsVisible="{Binding HasWarnings}">
+                                <TextBlock Text="{Binding WarningsText}" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,12,*">
+                        <Border Classes="Card" Padding="12">
+                            <Grid RowDefinitions="Auto,*,Auto,Auto">
+                                <TextBlock Classes="Section" Text="PACKAGES" Margin="4,0,0,6" />
+                                <ListBox Grid.Row="1" Classes="Plain" ItemsSource="{Binding Packages}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CentralPackageRowViewModel">
+                                            <StackPanel Margin="2,1">
+                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                    <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
+                                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Version}" Margin="8,0" />
+                                                    <TextBlock Grid.Column="2" Classes="Hint" FontSize="11.5" Text="{Binding UsesText}" />
+                                                </Grid>
+                                                <TextBlock Classes="Hint" FontSize="11.5" Foreground="{DynamicResource WarningForegroundBrush}"
+                                                           Text="{Binding ConflictText}" IsVisible="{Binding HasConflict}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Grid.Row="2" Classes="Section" Text="TO DIRECTORY.BUILD.PROPS" Margin="4,10,0,6" IsVisible="{Binding HasProperties}"
+                                           ToolTip.Tip="Properties every project sets to the same value" />
+                                <ItemsControl Grid.Row="3" ItemsSource="{Binding Properties}" IsVisible="{Binding HasProperties}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CommonPropertyViewModel">
+                                            <CheckBox IsChecked="{Binding IsChecked}" Margin="2,0">
+                                                <TextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Column="2" Classes="Card" Padding="12">
+                            <Grid RowDefinitions="Auto,Auto,Auto,*">
+                                <TextBlock Classes="Section" Text="FILES" Margin="4,0,0,6" />
+                                <ListBox Grid.Row="1" Classes="Plain" MaxHeight="170" ItemsSource="{Binding Changes}" SelectedItem="{Binding SelectedChange}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FileChangeRowViewModel">
+                                            <Grid ColumnDefinitions="*,Auto" Margin="2,0">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Change.Path}" />
+                                                <Border Grid.Column="1" Classes="Pill"
+                                                        Classes.good="{Binding KindClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                        Classes.info="{Binding KindClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                                    <TextBlock Text="{Binding KindText}" />
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="4,10,0,6">
+                                    <TextBlock Classes="Section" Text="{Binding PreviewTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyPreviewCommand}">Copy</Button>
+                                </Grid>
+                                <TextBox Grid.Row="3" Classes="Mono" IsReadOnly="True" AcceptsReturn="True" Text="{Binding PreviewText}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </Panel>
+        </Grid>
+    </DockPanel>
+</UserControl>
