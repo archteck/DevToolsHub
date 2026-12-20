@@ -40,4 +40,6 @@ DevToolsHub stands on these open-source projects. Thank you to their authors.
 
 The idea of one app with many small developer tools comes from [DevToys](https://github.com/DevToys-app/DevToys) (MIT). DevToolsHub shares no code, design or assets with it: its tools are written from the formats' own documentation.
 
+The `.editorconfig` tool's list of analyzer rules and options comes from the [.NET SDK analyzers' rule list](https://github.com/dotnet/sdk) (MIT), the [.NET documentation](https://github.com/dotnet/docs) (CC BY 4.0, © Microsoft: rule titles, descriptions and options, some shortened) and the [StyleCop.Analyzers documentation](https://github.com/DotNetAnalyzers/StyleCopAnalyzers) (MIT, © Tunnel Vision Laboratories). The app doesn't ship or run StyleCop.Analyzers.
+
 The web.config transform tool follows the documented XDT syntax of Visual Studio and Web Deploy, and the connection string tool the documented keywords of Microsoft.Data.SqlClient (which its connection test then uses as a package).

@@ -311,23 +311,51 @@ public static class EditorConfigProfiles
     private static List<EditorConfigProfile> Build()
     {
         var modern = Combine(Essentials, ModernStyle);
+        var hardened = Combine(modern, Recommended());
         return
         [
             new("essentials", "Basics for every editor",
                 "root = true, spaces, UTF-8, a final new line and no trailing spaces for every file; 2 spaces for project, XML, JSON and YAML files; " +
                 "line endings for scripts; generated code marked as such. No .NET rules.", Essentials),
-            new("dotnet-defaults", ".NET defaults, written out",
-                "The basics, plus every .NET and C# option this app knows at the value .NET uses when nothing is set (what Visual Studio does with no file). " +
-                "Nothing changes in how code is checked, but every rule is in the file, ready to change.", Combine(Essentials, Defaults())),
-            new("modern", "Modern C# (recommended)",
+            new("dotnet-defaults", "Every rule, written out",
+                "The basics, plus every .NET and C# option at the value .NET uses when nothing is set, and every CA analyzer rule at its default severity, " +
+                "grouped by category with its title. Nothing changes in how code is checked, but every rule is in the file, ready to change.",
+                Combine(Essentials, Defaults())),
+            new("modern", "Modern C# (a good start)",
                 "The basics, plus the style of current .NET code: file-scoped namespaces, var where the type is obvious, braces always, collection expressions, " +
                 "primary constructors, pattern matching, naming rules (I for interfaces, _camelCase private fields...). Shown as suggestions in the editor; the build doesn't change.",
                 modern),
+            new("hardened", "Hardened (Microsoft's recommended rules)",
+                "Modern C#, plus every CA and IDE rule that the .NET SDK's AnalysisMode Recommended turns into a warning, written out one by one with its title, " +
+                "so each can be changed. The build reports them as warnings.",
+                hardened),
             new("strict", "Strict (warnings and errors in the build)",
-                "Modern C#, plus severities that make the build report style and naming as warnings, security analyzers as errors, reliability, performance and usage as warnings, " +
-                "and the nullable warnings that point at real bugs. Relaxed for a tests/ folder. " + BuildNote,
-                Combine(modern, StrictLayer)),
+                "Hardened, plus security analyzers as errors, every reliability, performance and usage rule as a warning, more code-style warnings, " +
+                "and the nullable warnings that point at real bugs. Relaxed for a tests/ folder.",
+                Combine(hardened, StrictLayer)),
         ];
+    }
+
+    private static string RuleLine(EditorConfigRule rule, string severity) =>
+        $"# {rule.Title}\n{rule.Key} = {severity}";
+
+    private static IEnumerable<EditorConfigRule> CatalogRules(Func<EditorConfigRule, bool> where) =>
+        EditorConfigRules.All.Where(r => r.Category == EditorConfigCategory.Analyzers && r.DiagnosticId is { } id
+            && (id.StartsWith("CA", StringComparison.Ordinal) || id.StartsWith("IDE", StringComparison.Ordinal)) && where(r));
+
+    /// <summary>The rules the SDK's AnalysisMode Recommended (and Minimum) makes warnings, one line each.</summary>
+    private static string Recommended()
+    {
+        var rules = CatalogRules(r => r.Mode is "Minimum" or "Recommended").ToList();
+        var lines = new List<string> { "[*.{cs,vb}]" };
+        foreach (var group in rules.GroupBy(r => r.Group).OrderBy(g => EditorConfigRules.AnalyzerGroups.ToList().IndexOf(g.Key ?? string.Empty)))
+        {
+            lines.Add(string.Empty);
+            lines.Add($"# ---- {group.Key}: warnings of AnalysisMode Recommended");
+            lines.AddRange(group.Select(r => RuleLine(r, "warning")));
+        }
+
+        return string.Join("\n", lines);
     }
 
     /// <summary>Every .NET and C# key of the catalog at its default, in [*.{cs,vb}] and [*.cs] sections.</summary>
@@ -351,7 +379,25 @@ public static class EditorConfigProfiles
             "# Visual Basic options, at their defaults",
             "[*.vb]",
             .. Lines(vb),
+            string.Empty,
+            "# Analyzer rules (CA) at their default severities, by category",
+            "[*.{cs,vb}]",
+            .. Analyzers(),
         ]);
+
+        static IEnumerable<string> Analyzers()
+        {
+            var rules = CatalogRules(r => r.Default is not null && r.DiagnosticId!.StartsWith("CA", StringComparison.Ordinal));
+            foreach (var group in rules.GroupBy(r => r.Group).OrderBy(g => EditorConfigRules.AnalyzerGroups.ToList().IndexOf(g.Key ?? string.Empty)))
+            {
+                yield return string.Empty;
+                yield return $"# ---- {group.Key}";
+                foreach (var rule in group)
+                {
+                    yield return RuleLine(rule, rule.Default!);
+                }
+            }
+        }
     }
 
     private static string Combine(string baseText, string layer)
@@ -405,7 +451,7 @@ public static class EditorConfigProfiles
                 var old = doc.Get(target.Index, property.Key);
                 if (old is null)
                 {
-                    doc.Set(target.Index, property.Written, property.Value);
+                    doc.Set(target.Index, property.Written, property.Value, profile.CommentsAbove(property.LineNumber));
                     changes.Add(new EditorConfigChange(target.Glob, property.Written, null, property.Value, EditorConfigChangeKind.Added));
                     continue;
                 }

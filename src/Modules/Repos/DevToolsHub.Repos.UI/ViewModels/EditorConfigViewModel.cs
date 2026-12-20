@@ -62,6 +62,9 @@ public sealed partial class EditorConfigProfileViewModel(string id, string title
     }
 }
 
+/// <summary>A key that goes with the selected one, as a button that opens it.</summary>
+public sealed record EditorConfigRelated(string Text, string Key);
+
 /// <summary>A value and the code that shows it, for the details panel.</summary>
 public sealed record EditorConfigExample(string Value, string Code, bool IsCurrent);
 
@@ -109,6 +112,81 @@ public sealed partial class EditorConfigRowViewModel : ObservableObject
     public bool IsFreeText => Rule is null || Rule.FreeText;
 
     public string DefaultText => Rule?.Default is { } d ? $"Default: {d}" : string.Empty;
+
+    /// <summary>The rule's group, and when the SDK makes it a warning: "Performance · warning in Recommended".</summary>
+    public string MetaText
+    {
+        get
+        {
+            if (Rule is null)
+            {
+                return IsAnalyzer ? "Not in this app's catalog" : string.Empty;
+            }
+
+            var parts = new List<string>();
+            if (Rule.Group is { } group)
+            {
+                parts.Add(group);
+            }
+
+            if (Rule.Category == EditorConfigCategory.Analyzers && Rule.DiagnosticId is not null)
+            {
+                parts.Add(Rule.Default switch
+                {
+                    "none" => "off by default",
+                    null => "default set by the rule",
+                    { } d => $"{d} by default",
+                });
+                if (Rule.Mode is { } mode)
+                {
+                    parts.Add($"a warning from AnalysisMode {mode}");
+                }
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasMeta => MetaText.Length > 0;
+
+    /// <summary>For a row in the middle list: "Design · Recommended".</summary>
+    public string ListMeta => Rule is { Group: { } group } ? (Rule.Mode is { } mode && Rule.Category == EditorConfigCategory.Analyzers ? $"{group} · {mode}" : group) : string.Empty;
+
+    /// <summary>The keys that go with this one: an IDE rule's options, the rules an option configures, the options of a CA rule.</summary>
+    public IReadOnlyList<EditorConfigRelated> Related
+    {
+        get
+        {
+            if (Rule is null)
+            {
+                return [];
+            }
+
+            var list = new List<EditorConfigRelated>();
+            foreach (var related in Rule.Related)
+            {
+                list.Add(related.StartsWith("CA", StringComparison.Ordinal) && related.All(char.IsLetterOrDigit)
+                    ? new EditorConfigRelated(related, EditorConfigRules.DiagnosticKey(related))
+                    : new EditorConfigRelated(related, related));
+            }
+
+            if (Rule.Category == EditorConfigCategory.Analyzers && Rule.DiagnosticId is { } id)
+            {
+                list.AddRange(EditorConfigRules.All
+                    .Where(r => r.Category == EditorConfigCategory.AnalyzerOptions && r.Related.Contains(id, StringComparer.Ordinal))
+                    .Select(r => new EditorConfigRelated(r.Key["dotnet_code_quality.".Length..], r.Key)));
+                list.AddRange(EditorConfigRules.All
+                    .Where(r => r.Category != EditorConfigCategory.Analyzers && r.DiagnosticId == id && list.All(x => x.Key != r.Key))
+                    .Select(r => new EditorConfigRelated(r.Key, r.Key)));
+            }
+
+            return list;
+        }
+    }
+
+    public bool HasRelated => Related.Count > 0;
+
+    public string RelatedTitle => Rule?.Category == EditorConfigCategory.AnalyzerOptions ? "Rules that read it" : "Options of this rule";
 
     public string ValuesText => Rule is null ? string.Empty : (IsFreeText ? "For example: " : "Values: ") + string.Join(" · ", Rule.Values);
 
@@ -422,6 +500,22 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
     [ObservableProperty]
     private string _search = string.Empty;
 
+    public const string AllGroups = "All groups";
+
+    /// <summary>The groups the analyzer list can be narrowed to.</summary>
+    public IReadOnlyList<string> AnalyzerGroups { get; } = [AllGroups, .. EditorConfigRules.AnalyzerGroups];
+
+    [ObservableProperty]
+    private string _selectedGroup = AllGroups;
+
+    /// <summary>Only the keys this section sets.</summary>
+    [ObservableProperty]
+    private bool _onlySet;
+
+    /// <summary>"42 of 670 rules".</summary>
+    [ObservableProperty]
+    private string _rowCountText = string.Empty;
+
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasRow), nameof(SectionHint), nameof(HasSectionHint))]
     private EditorConfigRowViewModel? _selectedRow;
 
@@ -688,6 +782,26 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     partial void OnSearchChanged(string value) => RebuildRows();
 
+    partial void OnSelectedGroupChanged(string value) => RebuildRows();
+
+    partial void OnOnlySetChanged(bool value) => RebuildRows();
+
+    /// <summary>Opens a key in its category (an option of a rule, the rule of an option).</summary>
+    [RelayCommand]
+    private void GoToKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || EditorConfigRules.Find(key) is not { } rule)
+        {
+            return;
+        }
+
+        Search = string.Empty;
+        OnlySet = false;
+        SelectedGroup = AllGroups;
+        SelectedCategory = Categories.First(c => c.Category == rule.Category);
+        SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.Key, rule.Key, StringComparison.OrdinalIgnoreCase));
+    }
+
     private int SectionIndex => SelectedSection?.Section.Index ?? 0;
 
     private EditorConfigRowViewModel RowFor(string key, EditorConfigRule? rule)
@@ -754,15 +868,28 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         }
 
         var search = Search.Trim();
+        var group = category.Category == EditorConfigCategory.Analyzers && SelectedGroup != AllGroups ? SelectedGroup : null;
+        var total = 0;
         foreach (var row in rows)
         {
+            total++;
+            if (group is not null && row.Rule?.Group != group)
+            {
+                continue;
+            }
+
             if (search.Length == 0 || row.Key.Contains(search, StringComparison.OrdinalIgnoreCase) || row.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || row.Description.Contains(search, StringComparison.OrdinalIgnoreCase))
             {
                 LoadRow(row);
-                Rows.Add(row);
+                if (!OnlySet || row.IsSet || category.IsSet)
+                {
+                    Rows.Add(row);
+                }
             }
         }
+
+        RowCountText = Rows.Count == total ? $"{total} keys" : $"{Rows.Count} of {total} keys";
 
         SelectedRow = previous is not null && Rows.Contains(previous) ? previous : Rows.FirstOrDefault();
     }

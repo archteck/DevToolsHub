@@ -122,14 +122,19 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <TextBox DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Search keys and descriptions" Margin="0,0,0,8">
-                        <TextBox.IsVisible>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" RowDefinitions="Auto,6,Auto" Margin="0,0,0,8">
+                        <Grid.IsVisible>
                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                 <Binding Path="!ShowText" />
                                 <Binding Path="IsRuleList" />
                             </MultiBinding>
-                        </TextBox.IsVisible>
-                    </TextBox>
+                        </Grid.IsVisible>
+                        <TextBox Text="{Binding Search}" PlaceholderText="Search keys, rule IDs and descriptions" />
+                        <ComboBox Grid.Column="1" Width="150" Margin="6,0,0,0" ItemsSource="{Binding AnalyzerGroups}" SelectedItem="{Binding SelectedGroup}"
+                                  IsVisible="{Binding IsAnalyzers}" ToolTip.Tip="Only the rules of one category" />
+                        <CheckBox Grid.Row="2" IsChecked="{Binding OnlySet}" ToolTip.Tip="Only the keys this section sets">Only what this section sets</CheckBox>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="Hint" FontSize="12" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding RowCountText}" />
+                    </Grid>
 
                     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
                         <Grid.IsVisible>
@@ -155,7 +160,6 @@
                                     <StackPanel Margin="4,6" Spacing="3">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                         <TextBlock Classes="Hint" Text="{Binding SizeText}" />
-                                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Text="{Binding Description}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -179,7 +183,10 @@
                                                 <Border DockPanel.Dock="Right" Classes="Pill good" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSet}"><TextBlock Text="set" /></Border>
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
                                             </DockPanel>
-                                            <TextBlock Classes="Mono Hint" FontSize="11" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Classes="Hint" FontSize="11" Margin="8,0,0,0" Text="{Binding ListMeta}" />
+                                                <TextBlock Classes="Mono Hint" FontSize="11" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                            </DockPanel>
                                         </StackPanel>
                                         <ComboBox Grid.Column="1" Width="170" VerticalAlignment="Center" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" />
                                     </Grid>
@@ -253,6 +260,10 @@
                     <DockPanel IsVisible="{Binding IsProfiles}">
                         <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
                             <TextBlock Classes="Section" Text="APPLY A PROFILE" />
+                            <StackPanel Spacing="4" IsVisible="{Binding HasProfile}">
+                                <TextBlock Classes="Title" TextWrapping="Wrap" Text="{Binding SelectedProfile.Title}" />
+                                <TextBlock TextWrapping="Wrap" FontSize="12.5" Text="{Binding SelectedProfile.Description}" />
+                            </StackPanel>
                             <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasProfile}" Text="Pick a profile to see what it would add and change." />
                             <StackPanel Spacing="4" IsVisible="{Binding !IsEmpty}">
                                 <RadioButton GroupName="ProfileMode" IsChecked="{Binding KeepMine}"
@@ -317,7 +328,27 @@
                                 <Button Classes="Small" HorizontalAlignment="Left" IsVisible="{Binding SelectedRow.HasDocs, FallbackValue=False}"
                                         Command="{Binding OpenDocsCommand}" CommandParameter="{Binding SelectedRow.DocsUrl}"
                                         ToolTip.Tip="{Binding SelectedRow.DocsUrl}">Microsoft docs</Button>
+                                <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedRow.MetaText}" IsVisible="{Binding SelectedRow.HasMeta, FallbackValue=False}" />
                                 <TextBlock TextWrapping="Wrap" Text="{Binding SelectedRow.Description}" />
+                                <StackPanel Spacing="4" IsVisible="{Binding SelectedRow.HasRelated, FallbackValue=False}">
+                                    <TextBlock Classes="Hint" FontSize="12" Text="{Binding SelectedRow.RelatedTitle}" />
+                                    <ItemsControl ItemsSource="{Binding SelectedRow.Related}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:EditorConfigRelated">
+                                                <Button Classes="Small" Margin="0,0,6,6" ToolTip.Tip="{Binding Key}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:EditorConfigViewModel)DataContext).GoToKeyCommand}"
+                                                        CommandParameter="{Binding Key}">
+                                                    <TextBlock Classes="Mono" FontSize="11.5" Text="{Binding Text}" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                                 <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedRow.ValuesText}" />
                                 <TextBlock Classes="Hint" FontSize="12" Text="{Binding SelectedRow.DefaultText}" />
                                 <Border Classes="Banner" IsVisible="{Binding SelectedRow.HasElsewhere, FallbackValue=False}">

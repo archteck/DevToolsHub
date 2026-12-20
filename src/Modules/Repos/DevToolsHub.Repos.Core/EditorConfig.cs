@@ -191,9 +191,9 @@ public sealed class EditorConfigDocument
 
     /// <summary>
     /// Sets a key in a section: its line keeps its place and its spacing around <c>=</c>; a new key goes after the
-    /// section's last key. A null or empty value takes the key's lines out.
+    /// section's last key, under the given comments. A null or empty value takes the key's lines out.
     /// </summary>
-    public void Set(int section, string key, string? value)
+    public void Set(int section, string key, string? value, IReadOnlyList<string>? comments = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         key = key.Trim();
@@ -255,7 +255,20 @@ public sealed class EditorConfigDocument
             }
         }
 
-        _lines.Insert(at, $"{key} = {value}");
+        _lines.InsertRange(at, [.. comments ?? [], $"{key} = {value}"]);
+    }
+
+    /// <summary>The comment lines right above a line (1-based), with no blank line between.</summary>
+    public IReadOnlyList<string> CommentsAbove(int lineNumber)
+    {
+        var at = lineNumber - 1;
+        var first = at;
+        while (first > 0 && IsComment(_lines[first - 1]))
+        {
+            first--;
+        }
+
+        return _lines.GetRange(first, at - first);
     }
 
     /// <summary>Adds a <c>[glob]</c> section at the end and returns its index; an existing one is returned as is.</summary>
