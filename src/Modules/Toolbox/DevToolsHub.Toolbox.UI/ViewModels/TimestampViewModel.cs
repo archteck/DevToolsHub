@@ -52,5 +52,7 @@ public sealed partial class TimestampViewModel : SmallToolViewModel
     [RelayCommand]
     private void Now() => Input = _clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    protected override string? Example => ToolExamples.Timestamp;
+
     protected override void OnPaste(string text) => Input = text.Trim();
 }

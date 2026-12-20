@@ -35,6 +35,9 @@
         <Style Selector="Border.Tile[Tag=DotnetProject]">
             <Setter Property="Background" Value="{DynamicResource GroupDotnetProjectBrush}" />
         </Style>
+        <Style Selector="Border.Tile[Tag=Repositories]">
+            <Setter Property="Background" Value="{DynamicResource GroupRepositoriesBrush}" />
+        </Style>
         <Style Selector="Border.Tile[Tag=HttpAndApis]">
             <Setter Property="Background" Value="{DynamicResource GroupHttpAndApisBrush}" />
         </Style>
@@ -50,9 +53,24 @@
         <Style Selector="Border.Tile[Tag=Text]">
             <Setter Property="Background" Value="{DynamicResource GroupTextBrush}" />
         </Style>
-        <!-- Headers in the side bar can't be selected -->
+        <!-- Headers in the side bar aren't a place to stop with the keys: a click folds the group -->
         <Style Selector="ListBox.Nav > ListBoxItem" x:DataType="vm:NavEntry">
-            <Setter Property="IsEnabled" Value="{Binding IsSelectable}" />
+            <Setter Property="Focusable" Value="{Binding IsSelectable}" />
+        </Style>
+        <Style Selector="Border.HomeCard">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16,14" />
+        </Style>
+        <Style Selector="Button.HomeTool">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         </Style>
         <!-- Recent tools: small tiles that open the tool -->
         <Style Selector="Button.Recent">
@@ -96,10 +114,13 @@
                 BorderThickness="0,0,1,0">
             <DockPanel Margin="12,16,12,12">
                 <StackPanel DockPanel.Dock="Top" Spacing="14">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,0">
-                        <Image Source="/Assets/devtoolshub.png" Width="26" Height="26" />
-                        <TextBlock Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <Button Classes="Subtle" Padding="6,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Command="{Binding GoHomeCommand}" ToolTip.Tip="Home: every tool, and how to get the most out of the hub">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Image Source="/Assets/devtoolshub.png" Width="26" Height="26" />
+                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
                     <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
                         <TextBox.InnerRightContent>
                             <Border Background="{DynamicResource BadgeMutedBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
@@ -120,6 +141,17 @@
                             </Border>
                         </Grid>
                     </Button>
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="Section" Text="WORKSPACE" Margin="4,0,0,0" />
+                        <Button Name="WorkspaceButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8"
+                                Padding="10,6" Command="{Binding ChooseWorkspaceCommand}" ToolTip.Tip="{Binding WorkspaceTip}">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Grid.Column="1" Text="{Binding WorkspaceName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Classes="Hint" FontSize="12" Text="Change" VerticalAlignment="Center"
+                                           IsVisible="{Binding HasWorkspace}" Margin="8,0,0,0" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
                     <StackPanel Spacing="6" Margin="4,0,0,0" IsVisible="{Binding HasRecent}">
                         <TextBlock Classes="Section" Text="RECENT" />
                         <ItemsControl ItemsSource="{Binding RecentTools}">
@@ -151,15 +183,41 @@
                     <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
                               MinWidth="96" FontSize="12" ToolTip.Tip="Theme" />
                 </Grid>
-                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="10,10,0,0"
-                           Text="{Binding Source={x:Static vm:MainWindowViewModel.AppVersion}, StringFormat='Version {0}'}" />
+                <Button DockPanel.Dock="Bottom" Classes="Subtle Small" Margin="4,10,0,0" HorizontalAlignment="Left"
+                        Command="{Binding RefreshMemoryCommand}" ToolTip.Tip="About: memory in use and the log files">
+                    <TextBlock Classes="Hint" Text="{Binding Source={x:Static vm:MainWindowViewModel.AppVersion}, StringFormat='Version {0}  ·  About'}" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft">
+                            <StackPanel Spacing="10" MaxWidth="380" Margin="4">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Source={x:Static vm:MainWindowViewModel.WindowTitle}}" />
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding MemoryText}" />
+                                <TextBlock Classes="Hint" TextWrapping="Wrap"
+                                           Text="The hub gives memory back by itself a few seconds after it goes to the background." />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button Classes="Small" Command="{Binding FreeMemoryCommand}">Free memory now</Button>
+                                    <Button Classes="Small" Command="{Binding OpenLogsFolderCommand}">Open the logs folder</Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
 
                 <Panel Margin="0,12,0,0">
                     <TextBlock Classes="Hint" Text="No tool matches the search." Margin="10,6" IsVisible="{Binding HasNoResults}" />
                     <ListBox Name="ToolList" Classes="Nav" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
+                        <!-- About 45 rows: no virtualisation, so scrolling the open tool into view always lands -->
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
                         <ListBox.DataTemplates>
                             <DataTemplate DataType="vm:GroupHeaderViewModel">
-                                <TextBlock Classes="Section" Text="{Binding Title}" Margin="2,12,0,0" />
+                                <Grid ColumnDefinitions="*,Auto" Margin="2,12,0,0" Background="Transparent"
+                                      ToolTip.Tip="Click to fold or unfold the group" ToolTip.ShowDelay="900">
+                                    <TextBlock Classes="Section" Text="{Binding Title}" />
+                                    <TextBlock Grid.Column="1" Classes="Hint" FontSize="11" Text="{Binding Glyph}" Margin="0,0,6,0" />
+                                </Grid>
                             </DataTemplate>
                             <DataTemplate DataType="vm:ToolItemViewModel">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Description}"
@@ -191,14 +249,38 @@
                                 IsEnabled="{Binding CanDownloadAppUpdate}">Update and relaunch</Button>
                     </Grid>
                 </Border>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
+                <!-- Status line: under the tool, never on top of its buttons -->
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Height="26" Margin="2,8,0,0">
+                    <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasStatus}"
+                             Fill="{DynamicResource GroupHttpAndApisBrush}" Classes.Error="{Binding IsStatusError}">
+                        <Ellipse.Styles>
+                            <Style Selector="Ellipse.Error">
+                                <Setter Property="Fill" Value="{DynamicResource BadBrush}" />
+                            </Style>
+                        </Ellipse.Styles>
+                    </Ellipse>
+                    <SelectableTextBlock Grid.Column="1" Text="{Binding StatusMessage}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                         Classes.Error="{Binding IsStatusError}" ToolTip.Tip="{Binding StatusMessage}">
+                        <SelectableTextBlock.Styles>
+                            <Style Selector="SelectableTextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+                            </Style>
+                            <Style Selector="SelectableTextBlock.Error">
+                                <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+                            </Style>
+                        </SelectableTextBlock.Styles>
+                    </SelectableTextBlock>
+                </Grid>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
                     <Border Classes="Tile Large" Tag="{Binding CurrentGroupKey}">
                         <TextBlock Text="{Binding CurrentBadge}" />
                     </Border>
                     <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" />
-                        <TextBlock Classes="Hint" FontSize="13" Text="{Binding CurrentDescription}" />
+                        <TextBlock Classes="Hint" FontSize="13" Text="{Binding CurrentDescription}" TextWrapping="Wrap" />
                     </StackPanel>
+                    <Button Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding LoadExampleCommand}"
+                            IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">Try an example</Button>
                 </Grid>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,-6,0,14" IsVisible="{Binding HasSuggestions}">
                     <TextBlock Classes="Hint" Text="{Binding SuggestionTitle}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -220,7 +302,79 @@
                     </ItemsControl>
                     <Button Grid.Column="2" Classes="Subtle Small" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide">&#x2715;</Button>
                 </Grid>
-                <ContentControl Content="{Binding CurrentTool}" />
+                <Panel>
+                    <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding !IsHome}" />
+                    <ScrollViewer IsVisible="{Binding IsHome}">
+                        <StackPanel Spacing="18" Margin="0,0,8,0">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Welcome to DevToolsHub" FontSize="24" FontWeight="SemiBold" />
+                                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap"
+                                           Text="Tools for .NET work in one window. Pick one below or on the left; these shortcuts save most of the clicks:" />
+                            </StackPanel>
+                            <UniformGrid Columns="4">
+                                <Border Classes="HomeCard" Margin="0,0,10,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontWeight="SemiBold" Text="Ctrl K: find a tool" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Type a word (jwt, base64, migration, cron) and Enter." />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="HomeCard" Margin="0,0,10,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontWeight="SemiBold" Text="Ctrl Shift V: paste anything" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Copy a JWT, JSON, an EF Core log or a connection string: the right tool opens with it." />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="HomeCard" Margin="0,0,10,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontWeight="SemiBold" Text="Drop a file" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="appsettings, web.config, a .dll, a certificate, a log... anywhere on the window. Two files are compared." />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="HomeCard">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontWeight="SemiBold" Text="Workspace" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Pick the folder of your repositories once, on the left: every tool that scans repositories uses it." />
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+                            <ItemsControl ItemsSource="{Binding HomeGroups}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HomeGroupViewModel">
+                                        <Border Classes="HomeCard" Margin="0,0,10,10" VerticalAlignment="Stretch">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Classes="Section" Text="{Binding Title}" Margin="6,0,0,6" />
+                                                <ItemsControl ItemsSource="{Binding Tools}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:ToolItemViewModel">
+                                                            <Button Classes="HomeTool" ToolTip.Tip="{Binding Description}"
+                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}"
+                                                                    CommandParameter="{Binding}">
+                                                                <Grid ColumnDefinitions="Auto,*">
+                                                                    <Border Classes="Tile" Tag="{Binding GroupKey}">
+                                                                        <TextBlock Text="{Binding Badge}" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
             </DockPanel>
 
             <!-- Shown while files are dragged over the window -->
@@ -235,19 +389,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Status messages: a small toast at the bottom -->
-            <Border IsVisible="{Binding HasStatus}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Margin="0,0,0,18" Padding="14,8" CornerRadius="8" MaxWidth="720"
-                    Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                    BorderThickness="1" BoxShadow="0 4 16 0 #33000000">
-                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Classes.Error="{Binding IsStatusError}">
-                    <TextBlock.Styles>
-                        <Style Selector="TextBlock.Error">
-                            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
-                        </Style>
-                    </TextBlock.Styles>
-                </TextBlock>
-            </Border>
         </Grid>
     </Grid>
 </Window>

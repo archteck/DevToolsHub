@@ -46,6 +46,8 @@ public sealed partial class ConnectionStringViewModel(IToolHost host) : SmallToo
 
     partial void OnPartsChanged(IReadOnlyList<ConnectionPartRow> value) => OnPropertyChanged(nameof(IsEmpty));
 
+    protected override string? Example => ToolExamples.SqlConnectionString;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Update()

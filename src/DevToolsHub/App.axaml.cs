@@ -19,12 +19,13 @@ public partial class App : Application
             var settings = new HubSettingsStore();
             var viewModel = new MainWindowViewModel(ModuleCatalog.All, settings, new UpdateService());
             var window = new MainWindow { DataContext = viewModel };
-            _ = new MemoryTrimmer(window);
+            var trimmer = new MemoryTrimmer(window);
+            viewModel.TrimMemory = () => trimmer.Trim(now: true);
             TopLevel? TopLevel() => window;
             var shortcuts = new GlobalShortcuts();
             shortcuts.StartCommandServer();
             desktop.Exit += (_, _) => shortcuts.Dispose();
-            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel), new ClipboardService(TopLevel), viewModel, shortcuts);
+            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace);
             viewModel.OpenInitialTool();
             desktop.MainWindow = window;
             _ = viewModel.CheckForAppUpdateQuietlyAsync();

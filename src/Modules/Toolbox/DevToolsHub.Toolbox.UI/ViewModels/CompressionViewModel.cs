@@ -85,6 +85,8 @@ public sealed partial class CompressionViewModel(IToolHost host) : SmallToolView
         }
     }
 
+    protected override string? Example => ToolExamples.TextToCompress;
+
     protected override void OnPaste(string text) => Text = text;
 
     private void Describe()

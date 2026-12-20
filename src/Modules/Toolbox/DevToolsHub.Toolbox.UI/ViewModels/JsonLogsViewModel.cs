@@ -140,6 +140,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     [RelayCommand]
     private Task CopyShownAsync() => CopyCommand.ExecuteAsync(string.Join('\n', Entries.Select(e => e.Raw)));
 
+    protected override string? Example => ToolExamples.JsonLogs;
+
     protected override void OnPaste(string text) => Load(JsonLogs.Parse(text), "pasted text");
 
     private void Load(JsonLogResult result, string source)

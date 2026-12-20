@@ -17,6 +17,9 @@ Everything runs on your machine: no account, no telemetry, no keys. The app only
 | **.http files** | Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description: one file, one per tag (controller) or one per request, in a folder you pick. **Close file** and the **✕** next to the folder forget them. Was the HttpFileUI app. |
 | **Test coverage** | Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time). |
 | **API client generator** | A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json`, remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app. |
+| **Git repositories** | Every git repository under the workspace folder in one list: branch and upstream, staged, changed and new files, how far it is ahead or behind, and its last commit. Filter to the ones with changes, behind, ahead or not on `main`. **Fetch all** runs `git fetch --all --prune` everywhere; **Pull all** runs `git pull --ff-only` only in the repositories that are behind with no uncommitted changes and no local commits, and says on each row why the others were left alone. Uses the `git` on your PATH and never asks for a password. |
+| **Forgotten secrets** | Reads the configuration files of the workspace's repositories (`appsettings*.json`, `web.config` and other `.config` files, `launchSettings.json`, `.env` files, publish profiles) for passwords in connection strings, settings named like `Password`, `ApiKey`, `ClientSecret` or `Token`, and known key shapes (Azure storage keys, private keys, GitHub, AWS, Google, Slack and SendGrid tokens). Placeholders such as `__Token__`, `#{Var}#`, `$(Var)` or `${VAR}` are left alone. Values are shown masked, and each finding says whether git keeps the file (then the value is in the history: change it). Nothing leaves your computer. |
+| **Project inventory** | Every `.csproj`, `.fsproj` and `.vbproj` under the workspace: target frameworks (from the project or its `Directory.Build.props`) and how long Microsoft supports them, SDK or old-style project, the SDK of the nearest `global.json`, project references and packages (with versions from `Directory.Packages.props`). Click a framework to see its projects, tick **Needs upgrade** for the ones out of support or ending within six months, and export the list as CSV for Excel. |
 | **File ↔ Base64** | Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), and you see it before saving: images, text (JSON formatted) and the list of files of a ZIP (`.nupkg`, `.docx` too). Save it with the right extension, then **Open** it in its app or **Show in folder**; **Open** also works without saving (a copy in the temp folder). |
 | **Text encoder** | Text to and from Base64, Base64URL, URL encoding, HTML entities, hex (UTF-8) and Unicode escapes, as you type. **Swap** takes the result back as the input. |
 | **JWT decoder** | Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. The signature is not checked: that needs the issuer's key. |
@@ -48,6 +51,14 @@ Everything runs on your machine: no account, no telemetry, no keys. The app only
 | **GZip and Brotli** | Text to compressed Base64 and back with GZip, Deflate, zlib or Brotli; the format of pasted data is recognised. |
 
 A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
+
+![The home page, with every group of tools](docs/images/home.png)
+
+![Every git repository of the workspace, with branch, changes and Pull all](docs/images/git-repos.png)
+
+![Passwords and keys found in the appsettings and web.config files of the workspace](docs/images/secret-scan.png)
+
+![The target frameworks, SDK and packages of every project](docs/images/project-inventory.png)
 
 ![appsettings to Azure App Service settings](docs/images/appsettings-azure.png)
 
@@ -93,10 +104,15 @@ A module that came from an app reads that app's settings the first time (and lea
 
 - **Paste anything** (**Ctrl+Shift+V**, anywhere in the app): copy a JWT, JSON, an EF Core log, SQL, a connection string, a cron expression, a GUID, a timestamp, PEM, Base64, XML or a `web.config` transform, and the tool for it opens with it pasted in. The other tools that fit are offered under the title. A copied file path opens the file.
 - **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them.
+- **Home** (click the logo): every tool by group, with the shortcuts below. The app opens on it the first time.
+- **Try an example** (above most small tools) fills the tool with a made-up sample, so you can see what it does before you paste your own.
+- **Workspace**: the folder that holds your repositories, picked once in the side bar. EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all.
+- **Groups** in the side bar fold away with a click on their title.
 - **Recent**: the last tools you used, as tiles under the search box.
 - The window opens where you left it, with the same size.
-- The **✕** next to a folder (EF Core migrations, User secrets, NuGet packages, .NET SDKs, .http files) or **Close solution** (Test coverage) forgets it, so it isn't scanned again at the next start.
-- **Memory**: the app keeps only a small amount of spare memory, and gives memory back to the system a few seconds after it goes to the background.
+- **Close** next to a folder (EF Core migrations, User secrets, NuGet packages, .NET SDKs, .http files) or **Close solution** (Test coverage) forgets it in that tool, so it isn't scanned again at the next start.
+- **Memory**: the app keeps only a small amount of spare memory, and gives memory back to the system a few seconds after it goes to the background. **About** (under the side bar) shows the memory in use, frees it on demand and opens the logs folder.
+- Messages show in a status line under the tool, never on top of its buttons.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the first match.
 - The **star** next to a tool puts it in *Favourites* at the top of the list.
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.
@@ -147,7 +163,7 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 
 1. **Foundation** (0.1.0): shell, contract, settings, updater, CI, and the first two small tools.
 2. **EfMigrationsUI and HttpFileUI as modules** (0.2.0), and the hub's own look.
-3. **SecretsUI, PackagesUI and DotnetEnvUI as modules** (0.3.0). Each tool still keeps its own folder; one folder shared by the project tools can come later.
+3. **SecretsUI, PackagesUI and DotnetEnvUI as modules** (0.3.0).
 4. **CollectorUI and KiotaUiClient as modules** (1.0.0). The coverage history moves to the hub's own SQLite database (copied from CollectorUI the first time), Kiota's recent clients move to the settings file, and both log to the hub's log folder instead of Serilog.
 5. **More small tools** (1.1.0): text encoder, JWT, timestamps, GUIDs, hashes, JSON. The old apps point to DevToolsHub and are archived.
 6. **.NET and text tools** (1.2.0): appsettings ↔ flat keys for Azure, JSON to C#, regex tester, text diff, cron, certificates.
@@ -156,7 +172,8 @@ The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a mo
 9. **Less clicking** (1.5.0): paste anything and drop anything open the right tool, recent tools, appsettings compare and environment files, changed words in Compare texts, window placement remembered.
 10. **Lighter** (1.6.0): a view that stayed in memory after each visit to EF Core migrations, smaller GC budget, memory given back in the background, ReadyToRun builds; Base64 previews and Open; close folders and solutions; OpenAPI to one `.http` file per tag or per request.
 11. **More for every day** (1.7.0): JSON ⇄ YAML, JSONPath in the JSON formatter, string escaper, URL parser, test data and lorem ipsum, SQL table to C#, JSON log viewer. All written here: no new packages.
-12. Next ideas: Markdown preview, colour converter, QR codes.
+12. **Easier to find your way** (1.8.0): home page, *Try an example*, one workspace folder for every tool that scans repositories, folding groups, a status line instead of the toast, clearer buttons; three views that stayed in memory after a visit (`.http` files, API client generator, .NET SDKs); and a new *Repositories* group: git repositories, forgotten secrets, project inventory. No new packages.
+13. Next ideas: an `.editorconfig` editor with the .NET rules and their values, `.gitignore` editing, `.sln` to `.slnx`, moving project settings and versions into `Directory.Build.props` and `Directory.Packages.props`, Markdown preview, colour converter, QR codes.
 
 ## Building
 

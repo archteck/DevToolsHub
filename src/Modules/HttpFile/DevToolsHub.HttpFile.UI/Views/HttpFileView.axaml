@@ -100,11 +100,14 @@
             <Grid RowDefinitions="Auto,Auto,*,Auto,1.6*">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="Section" Text="FOLDER" Margin="4,2,0,0" />
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                        <TextBox Text="{Binding RootFolder}" PlaceholderText="Repository or folder of repositories" />
-                        <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
-                        <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}"
-                                ToolTip.Tip="Close the folder: forget it, its files and the open file">&#x2715;</Button>
+                    <TextBox Text="{Binding RootFolder}" PlaceholderText="Repository or folder of repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Grid ColumnDefinitions="*,*">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="BrowseRoot_OnClick"
+                                ToolTip.Tip="Pick the folder">Browse...</Button>
+                        <Button Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{Binding CloseFolderCommand}"
+                                ToolTip.Tip="Forget the folder, its files and the open file">Close</Button>
                     </Grid>
                     <Grid ColumnDefinitions="*,*">
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"

@@ -70,6 +70,8 @@ public sealed partial class StringEscaperViewModel : SmallToolViewModel
     [RelayCommand]
     private void Clear() => Input = string.Empty;
 
+    protected override string? Example => ToolExamples.TextToEscape;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Convert()

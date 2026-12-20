@@ -670,6 +670,15 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     public void Dispose() => ReleaseShortcuts();
 
     /// <summary>JSON is the base file; key=value lines, a .env or the Azure list go to Back to JSON.</summary>
+    protected override bool HasCustomExample => true;
+
+    public override void LoadExample()
+    {
+        OnPaste(ToolExamples.AppSettings);
+        OverrideFile = null;
+        OverrideJson = ToolExamples.AppSettingsProduction;
+    }
+
     protected override void OnPaste(string text)
     {
         var trimmed = text.TrimStart();

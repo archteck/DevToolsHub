@@ -110,6 +110,8 @@ public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(h
         await HashFileAsync().ConfigureAwait(true);
     }
 
+    protected override string? Example => ToolExamples.Hash;
+
     protected override void OnPaste(string text)
     {
         IsFileMode = false;

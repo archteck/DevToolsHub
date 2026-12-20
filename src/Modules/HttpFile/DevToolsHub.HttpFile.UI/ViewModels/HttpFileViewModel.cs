@@ -121,7 +121,8 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         _initialized = true;
         _restoring = true;
         _settings = _settingsStore.Load();
-        RootFolder = _settings.RootFolder;
+        RootFolder = _host.Workspace.Adopt(_settings.RootFolder);
+        _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
         FollowRedirects = _settings.FollowRedirects;
         TrustLocalhostCertificates = _settings.TrustLocalhostCertificates;
         TimeoutSeconds = Math.Clamp(_settings.TimeoutSeconds, 1, 3600);
@@ -175,7 +176,24 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         _settings.RootFolder = root;
         SaveSettings();
         ScanFiles();
+        _host.Workspace.SetFolder(root);
     }
+
+    // ---------------------------------------------------------------- workspace
+
+    /// <summary>The workspace changed (in the side bar or another tool): scan the new folder.</summary>
+    private void OnWorkspaceFolderChanged(object? sender, EventArgs e)
+    {
+        var folder = _host.Workspace.Folder;
+        if (folder is null || Workspace.SamePath(folder, RootFolder) || IsBusy)
+        {
+            return;
+        }
+
+        RootFolder = folder;
+        Scan();
+    }
+
 
     private void ScanFiles()
     {

@@ -31,16 +31,15 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
                     <TextBlock Classes="Section" Text="REPOSITORIES" Margin="4,2,0,0" />
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                        <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder that holds your repositories" />
-                        <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
-                        <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Close the folder: forget it and its results">&#x2715;</Button>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Text="{Binding ContextFilter}" PlaceholderText="Filter" />
-                        <Button Grid.Column="1" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}"
+                    <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                        <Button Click="BrowseRoot_OnClick" ToolTip.Tip="Pick the folder">Browse...</Button>
+                        <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
+                        <Button Grid.Column="3" Classes="accent" Command="{Binding ScanCommand}"
                                 ToolTip.Tip="Find the projects that use EF Core (F5)">Scan</Button>
                     </Grid>
+                    <TextBox Text="{Binding ContextFilter}" PlaceholderText="Filter the DbContexts" />
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsScanning}" Height="2" MinHeight="2" />
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" TextWrapping="Wrap" Margin="4,8,4,0" Text="{Binding ScanSummary}" />

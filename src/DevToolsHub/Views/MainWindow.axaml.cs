@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using DevToolsHub.Services;
 using DevToolsHub.ViewModels;
 
@@ -21,6 +22,27 @@ public partial class MainWindow : Window
 
         // Tools with drop zones of their own handle the drop first; only what they leave comes here.
         AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+
+        // The open tool is always in view in the side bar: at start, and when opened from Recent or paste anything.
+        ToolList.SelectionChanged += (_, _) => ScrollToSelected();
+    }
+
+    private void ScrollToSelected()
+    {
+        if (ToolList.SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        // Once now, and once more after the side bar has settled (Recent and the workspace change its height).
+        Dispatcher.UIThread.Post(() => ToolList.ScrollIntoView(item), DispatcherPriority.Loaded);
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (ReferenceEquals(ToolList.SelectedItem, item) && ToolList.ContainerFromItem(item) is { } row)
+            {
+                row.BringIntoView();
+            }
+        }, TimeSpan.FromMilliseconds(250));
     }
 
     /// <summary>Ctrl+Shift+V works even with the focus in a text box (which would paste plain text).</summary>
@@ -121,6 +143,7 @@ public partial class MainWindow : Window
             }
         }
 
+        ScrollToSelected();
         PositionChanged += (_, _) => Remember();
         SizeChanged += (_, _) => Remember();
     }

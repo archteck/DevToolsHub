@@ -36,6 +36,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _settingsStore = settingsStore;
         _updates = updates;
         _settings = settingsStore.LoadShell();
+        Workspace = new Workspace(_settings.WorkspaceFolder, folder =>
+        {
+            _settings.WorkspaceFolder = folder;
+            _settingsStore.SaveShell(_settings);
+        });
+        Workspace.FolderChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(WorkspaceName));
+            OnPropertyChanged(nameof(WorkspaceTip));
+            OnPropertyChanged(nameof(HasWorkspace));
+        };
         _allTools = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)
@@ -44,8 +55,129 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _starting = true;
         SelectedTheme = Themes.Contains(_settings.Theme) ? _settings.Theme : "System";
         _starting = false;
+        HomeGroups = [.. _allTools.GroupBy(t => t.GroupTitle).Select(g => new HomeGroupViewModel(g.Key, g.First().GroupKey, [.. g]))];
         RefreshList();
         RefreshRecent();
+    }
+
+    /// <summary>The folder of repositories the scanning tools share; given to modules through the host.</summary>
+    public Workspace Workspace { get; }
+
+    public bool HasWorkspace => Workspace.Folder is not null;
+
+    /// <summary>The folder's own name, for the side bar.</summary>
+    public string WorkspaceName => Workspace.Folder is { } folder
+        ? Path.GetFileName(folder) is { Length: > 0 } name ? name : folder
+        : "Choose a folder...";
+
+    public string WorkspaceTip => Workspace.Folder is { } folder
+        ? $"{folder}\nThe EF Core, user secrets, NuGet, .http and git tools all scan this folder. Click to change it."
+        : "The folder that holds your repositories. The EF Core, user secrets, NuGet, .http and git tools all scan it.";
+
+    [RelayCommand]
+    private async Task ChooseWorkspaceAsync()
+    {
+        if (Host is null)
+        {
+            return;
+        }
+
+        if (await Host.Dialogs.PickFolderAsync("The folder that holds your repositories", Workspace.Folder) is { } folder)
+        {
+            Workspace.SetFolder(folder);
+            ShowInfo($"Workspace: {folder}. The tools that scan repositories now use it.");
+        }
+    }
+
+    // ---------------------------------------------------------------- home page
+
+    /// <summary>Every tool, by group: the home page's cards.</summary>
+    public IReadOnlyList<HomeGroupViewModel> HomeGroups { get; }
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
+    private bool _isHome;
+
+    [RelayCommand]
+    private void GoHome()
+    {
+        IsHome = true;
+        CurrentTool = null;
+        SelectedEntry = null;
+        SelectedTool = null;
+        CurrentTitle = "DevToolsHub";
+        ClearSuggestions();
+        OnPropertyChanged(nameof(HasExample));
+        _settings.LastToolId = null;
+        _settingsStore.SaveShell(_settings);
+        RefreshRecent();
+    }
+
+    // ---------------------------------------------------------------- examples
+
+    /// <summary>The open tool can fill itself with a sample: "Try an example" shows above it.</summary>
+    public bool HasExample => CurrentTool is IHasExample { HasExample: true };
+
+    [RelayCommand]
+    private void LoadExample()
+    {
+        if (CurrentTool is IHasExample { HasExample: true } tool)
+        {
+            tool.LoadExample();
+        }
+    }
+
+    // ---------------------------------------------------------------- side bar groups
+
+    /// <summary>A click on a group's title folds it away, or opens it again.</summary>
+    [RelayCommand]
+    private void ToggleGroup(GroupHeaderViewModel? header)
+    {
+        if (header is null || header.Title == FavoritesHeader || SearchText.Length > 0)
+        {
+            return;
+        }
+
+        if (!_settings.CollapsedGroups.Remove(header.Title))
+        {
+            _settings.CollapsedGroups.Add(header.Title);
+        }
+
+        _settingsStore.SaveShell(_settings);
+        RefreshList();
+    }
+
+    // ---------------------------------------------------------------- about and memory
+
+    /// <summary>Gives memory back now (the About menu); set by the app.</summary>
+    public Action? TrimMemory { get; set; }
+
+    [ObservableProperty]
+    private string _memoryText = string.Empty;
+
+    [RelayCommand]
+    private void RefreshMemory()
+    {
+        var info = GC.GetGCMemoryInfo();
+        MemoryText = $"Memory in use: {Environment.WorkingSet / 1048576:N0} MB (managed heap {GC.GetTotalMemory(false) / 1048576:N0} MB, "
+            + $"committed {info.TotalCommittedBytes / 1048576:N0} MB). {_openTools.Count} of {_allTools.Count} tools opened.";
+    }
+
+    [RelayCommand]
+    private void FreeMemory()
+    {
+        var before = Environment.WorkingSet;
+        TrimMemory?.Invoke();
+        RefreshMemory();
+        ShowInfo($"Memory: {before / 1048576:N0} MB -> {Environment.WorkingSet / 1048576:N0} MB.");
+    }
+
+    [RelayCommand]
+    private async Task OpenLogsFolderAsync()
+    {
+        if (Host is not null && !await Host.Dialogs.OpenInSystemAsync(HubLog.Folder))
+        {
+            ShowError($"Couldn't open {HubLog.Folder}.");
+        }
     }
 
     public static string AppVersion =>
@@ -110,7 +242,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     [ObservableProperty]
     private bool _isStatusError;
 
-    public bool HasCurrentTool => CurrentTool is not null;
+    public bool HasCurrentTool => CurrentTool is not null && !IsHome;
 
     public bool HasNoResults => Tools.Count == 0;
 
@@ -123,9 +255,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _settingsStore.SaveShell(_settings);
     }
 
-    /// <summary>Opens the tool used last time, or the first one.</summary>
-    public void OpenInitialTool() =>
-        SelectedTool = _allTools.FirstOrDefault(t => t.Id == _settings.LastToolId) ?? Tools.FirstOrDefault();
+    /// <summary>Opens the tool used last time, or the home page.</summary>
+    public void OpenInitialTool()
+    {
+        if (_allTools.FirstOrDefault(t => t.Id == _settings.LastToolId) is { } tool)
+        {
+            SelectedTool = tool;
+        }
+        else
+        {
+            GoHome();
+        }
+    }
 
     partial void OnSearchTextChanged(string value)
     {
@@ -139,6 +280,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         {
             SelectedTool = tool;
         }
+        else if (value is GroupHeaderViewModel header)
+        {
+            // A header isn't a place to stay: fold or unfold it and keep the open tool selected.
+            Dispatcher.UIThread.Post(() =>
+            {
+                ToggleGroup(header);
+                SelectedEntry = SelectedTool is { } open && Entries.Contains(open) ? open : null;
+            });
+        }
     }
 
     partial void OnSelectedToolChanged(ToolItemViewModel? value)
@@ -146,6 +296,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         if (value is null)
         {
             return;
+        }
+
+        IsHome = false;
+        if (_settings.CollapsedGroups.Contains(value.GroupTitle) && !value.IsFavorite)
+        {
+            // Opening a tool of a folded group (from Recent, search, paste anything) opens the group.
+            _settings.CollapsedGroups.Remove(value.GroupTitle);
+            RefreshList();
         }
 
         SelectedEntry = value;
@@ -161,6 +319,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         CurrentBadge = value.Badge;
         CurrentGroupKey = value.GroupKey;
         CurrentDescription = value.Description;
+        OnPropertyChanged(nameof(HasExample));
         if (!_routing)
         {
             ClearSuggestions();
@@ -417,20 +576,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         Tools.Clear();
         Entries.Clear();
         string? lastHeader = null;
+        var searching = SearchText.Length > 0;
         foreach (var tool in ordered)
         {
             tool.Header = tool.IsFavorite ? FavoritesHeader : tool.GroupTitle;
+            var collapsed = !searching && tool.Header != FavoritesHeader && _settings.CollapsedGroups.Contains(tool.Header);
             if (tool.Header != lastHeader)
             {
-                Entries.Add(new GroupHeaderViewModel(tool.Header));
+                var count = ordered.Count(t => (t.IsFavorite ? FavoritesHeader : t.GroupTitle) == tool.Header);
+                Entries.Add(new GroupHeaderViewModel(tool.Header, collapsed, count, canFold: !searching && tool.Header != FavoritesHeader));
                 lastHeader = tool.Header;
             }
 
             Tools.Add(tool);
-            Entries.Add(tool);
+            if (!collapsed)
+            {
+                Entries.Add(tool);
+            }
         }
 
-        if (selected is not null && Tools.Contains(selected))
+        if (selected is not null && Entries.Contains(selected))
         {
             SelectedEntry = selected;
         }

@@ -131,6 +131,16 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
         }
     }
 
+    protected override bool HasCustomExample => true;
+
+    public override void LoadExample()
+    {
+        OldFile = null;
+        NewFile = null;
+        OldText = ToolExamples.DiffOld;
+        NewText = ToolExamples.DiffNew;
+    }
+
     protected override void OnPaste(string text)
     {
         OldFile = null;

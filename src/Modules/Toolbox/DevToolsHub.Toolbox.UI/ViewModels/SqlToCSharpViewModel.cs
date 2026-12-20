@@ -82,6 +82,8 @@ public sealed partial class SqlToCSharpViewModel(IToolHost host) : SmallToolView
         }
     }
 
+    protected override string? Example => ToolExamples.CreateTable;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Generate()

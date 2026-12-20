@@ -111,7 +111,7 @@
                                 <TextBlock Classes="Section" Text="WHICH SDK DOES A FOLDER USE?" />
                                 <Grid ColumnDefinitions="*,Auto,Auto">
                                     <TextBox Text="{Binding FolderPath}" PlaceholderText="Project or repository folder" />
-                                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseFolder_OnClick" ToolTip.Tip="Pick a folder">...</Button>
+                                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseFolder_OnClick" ToolTip.Tip="Pick a folder">Browse...</Button>
                                     <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding CheckFolderCommand}">Check</Button>
                                 </Grid>
                                 <StackPanel Spacing="8" IsVisible="{Binding HasFolderResult}">
@@ -135,9 +135,9 @@
                                 <TextBlock Classes="Section" Text="WHICH SDKS DO MY PROJECTS NEED?" />
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                                     <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder that holds your repositories" />
-                                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
-                                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}">Scan</Button>
-                                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Close the folder: forget it and its results">&#x2715;</Button>
+                                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick the folder">Browse...</Button>
+                                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
+                                    <Button Grid.Column="3" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}">Scan</Button>
                                 </Grid>
                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding ScanSummary}" />
                                 <ItemsControl ItemsSource="{Binding ScanResults}">

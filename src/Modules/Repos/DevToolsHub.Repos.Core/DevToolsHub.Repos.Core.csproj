@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The repository tools without any UI: git status of many repositories, forgotten secrets, project inventory. -->
+  <PropertyGroup>
+    <RootNamespace>DevToolsHub.Repos.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DevToolsHub.Tests" />
+  </ItemGroup>
+</Project>

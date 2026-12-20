@@ -40,6 +40,8 @@ public sealed partial class JsonToCSharpViewModel(IToolHost host) : SmallToolVie
 
     partial void OnAttributesChanged(bool value) => Generate();
 
+    protected override string? Example => ToolExamples.Json;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Generate()

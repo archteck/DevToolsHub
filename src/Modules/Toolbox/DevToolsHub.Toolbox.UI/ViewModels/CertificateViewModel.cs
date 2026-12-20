@@ -126,6 +126,8 @@ public sealed partial class CertificateViewModel(IToolHost host, TimeProvider? c
         }
     }
 
+    protected override string? Example => ToolExamples.CertificatePem();
+
     protected override void OnPaste(string text) => PemText = text;
 
     private void Show(CertificateReadResult result)

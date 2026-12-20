@@ -45,7 +45,6 @@ public partial class HttpFileView : UserControl
             }
         };
         Editor.TextArea.Caret.PositionChanged += (_, _) => ViewModel?.SetCaretLine(Editor.TextArea.Caret.Line - 1);
-        DataContextChanged += (_, _) => BindViewModel();
     }
 
     private HttpFileViewModel? ViewModel => DataContext as HttpFileViewModel;
@@ -122,9 +121,24 @@ public partial class HttpFileView : UserControl
             return;
         }
 
+        // The view model lives as long as the app; this view only while the tool is shown. Everything the
+        // view hands it is taken back in OnDetachedFromVisualTree, or each visit would keep a view alive.
+        BindViewModel();
         vm.PickNewFilePath = PickNewFilePathAsync;
         vm.AskOpenApiSource = AskOpenApiSourceAsync;
         await vm.InitializeAsync();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_boundViewModel is { } vm)
+        {
+            vm.PropertyChanged -= ViewModel_OnPropertyChanged;
+            vm.PickNewFilePath = null;
+            vm.AskOpenApiSource = null;
+            _boundViewModel = null;
+        }
     }
 
     private static int IndexOfLine(string? text, int line)

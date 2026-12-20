@@ -102,5 +102,7 @@ public sealed partial class GuidViewModel : SmallToolViewModel
     [RelayCommand]
     private Task CopyAllAsync() => CopyCommand.ExecuteAsync(string.Join(Environment.NewLine, Guids));
 
+    protected override string? Example => ToolExamples.GuidText;
+
     protected override void OnPaste(string text) => InspectText = text.Trim();
 }

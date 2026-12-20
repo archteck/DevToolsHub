@@ -135,7 +135,8 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         _settings = _settingsStore.Load();
         Build = _settings.Build;
         Idempotent = _settings.IdempotentScripts;
-        ProjectRoot = _settings.ProjectRoot;
+        ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoot);
+        _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
         if (!string.IsNullOrWhiteSpace(ProjectRoot))
         {
             await ScanAsync();
@@ -163,6 +164,25 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         await RescanAsync(keep);
         _settings.ProjectRoot = _scannedRoot;
         _settingsStore.Save(_settings);
+        if (_scannedRoot.Length > 0)
+        {
+            _host.Workspace.SetFolder(_scannedRoot);
+        }
+    }
+
+    // ---------------------------------------------------------------- workspace
+
+    /// <summary>The workspace changed (in the side bar or another tool): scan the new folder.</summary>
+    private async void OnWorkspaceFolderChanged(object? sender, EventArgs e)
+    {
+        var folder = _host.Workspace.Folder;
+        if (folder is null || Workspace.SamePath(folder, ProjectRoot) || IsRunning || IsScanning)
+        {
+            return;
+        }
+
+        ProjectRoot = folder;
+        await ScanAsync();
     }
 
     /// <summary>Forgets the folder: the contexts and migrations go, and it isn't scanned at the next start.</summary>
