@@ -28,6 +28,15 @@ public sealed record EditorConfigRule(
     /// <summary>True when the value can be anything (a number, a list, a template), not only one of <see cref="Values"/>.</summary>
     public bool FreeText { get; init; }
 
+    /// <summary>The analyzer category of a rule (Design, Performance, Style, StyleCop...), or null for other keys.</summary>
+    public string? Group { get; init; }
+
+    /// <summary>The AnalysisMode (Minimum, Recommended, All) in which the .NET SDK makes the rule a build warning, or null.</summary>
+    public string? Mode { get; init; }
+
+    /// <summary>The options that go with the rule (code-style keys of an IDE rule, the CA rules of an option).</summary>
+    public IReadOnlyList<string> Related { get; init; } = [];
+
     /// <summary>True for the keys Roslyn only reads in C# files.</summary>
     public bool CSharpOnly => Key.StartsWith("csharp_", StringComparison.Ordinal);
 
@@ -55,6 +64,27 @@ public static class EditorConfigRules
 
     /// <summary>The severities a <c>dotnet_diagnostic.ID.severity</c> key takes (declared before <see cref="All"/>, which uses it).</summary>
     public static IReadOnlyList<string> DiagnosticSeverities { get; } = ["none", "silent", "suggestion", "warning", "error", "default"];
+
+    /// <summary>A sample value for the options that take free text (declared before <see cref="All"/>, which uses it).</summary>
+    private static readonly Dictionary<string, string> OptionExamples = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["additional_string_formatting_methods"] = "M:Bookstore.Text.Format",
+        ["disallowed_symbol_names"] = "Sell|M:Bookstore.Shop.Close",
+        ["output_kind"] = "ConsoleApplication, DynamicallyLinkedLibrary",
+        ["required_modifiers"] = "static",
+        ["additional_required_suffixes"] = "T:Bookstore.IShelf->Shelf",
+        ["additional_required_generic_interfaces"] = "T:Bookstore.IShelf->T:System.Collections.Generic.IEnumerable`1",
+        ["analyzed_symbol_kinds"] = "Namespace, NamedType, Method",
+        ["additional_use_results_methods"] = "M:Bookstore.Shop.TryOpen",
+        ["allowed_suffixes"] = "Info|Ex",
+        ["additional_enum_none_names"] = "Unknown|Unset",
+        ["enumeration_methods"] = "M:Bookstore.Books.Enumerate",
+        ["linq_chain_methods"] = "M:Bookstore.Books.Sorted",
+        ["max_interprocedural_method_call_chain"] = "3",
+        ["max_interprocedural_lambda_or_local_function_call_chain"] = "3",
+        ["sufficient_IterationCount_for_weak_KDF_algorithm"] = "100000",
+        ["additional_inheritance_excluded_symbol_names"] = "N:Bookstore.Generated.*",
+    };
 
     public static string CategoryTitle(EditorConfigCategory category) => category switch
     {
@@ -331,6 +361,11 @@ public static class EditorConfigRules
             Choice("dotnet_style_prefer_foreach_explicit_cast_in_source", DS, "Explicit cast in foreach", "Whether a foreach that casts each item writes the cast.",
                 ["when_strongly_typed", "always"], "when_strongly_typed", "IDE0220",
                 ("when_strongly_typed", "foreach (Novel novel in books.Cast<Novel>())"), ("always", "foreach (Novel novel in books)")),
+            Flag("dotnet_prefer_system_hash_code", DS, "System.HashCode in GetHashCode", "Generated GetHashCode uses HashCode.Combine(...) instead of hand-written arithmetic.", true, "IDE0070",
+                "public override int GetHashCode() => HashCode.Combine(Title, Isbn);",
+                "public override int GetHashCode() => Title.GetHashCode() * -1521134295 + Isbn.GetHashCode();"),
+            Flag("dotnet_style_prefer_non_hidden_explicit_cast_in_source", DS, "Visible casts in foreach", "Shows the explicit cast a foreach does on each item, instead of leaving it hidden.", true, "IDE0220",
+                "foreach (var item in list)\n{\n    var book = (Book)item;\n}", "foreach (Book book in list) // hidden cast"),
             Flag("dotnet_style_namespace_match_folder", DS, "Namespace matches the folder", "The namespace follows the folder the file is in.", true, "IDE0130",
                 "// Bookstore/Data/BookRepository.cs\nnamespace Bookstore.Data;", "// Bookstore/Data/BookRepository.cs\nnamespace Bookstore;"),
             Choice("dotnet_code_quality_unused_parameters", DS, "Unused parameters", "Which methods are checked for parameters they don't use.", ["all", "non_public"], "all", "IDE0060",
@@ -412,6 +447,15 @@ public static class EditorConfigRules
                 "var lines = books.Select(Format);", "var lines = books.Select(b => Format(b));"),
             Flag("csharp_style_prefer_top_level_statements", CS, "Top-level statements", "Program.cs without class Program and Main.", true, "IDE0210",
                 "var app = WebApplication.Create(args);\napp.Run();", "internal class Program\n{\n    private static void Main(string[] args)\n    {\n        var app = WebApplication.Create(args);\n        app.Run();\n    }\n}"),
+            Flag("csharp_style_prefer_implicitly_typed_lambda_expression", CS, "Implicitly typed lambdas", "(x, y) => ... instead of (int x, int y) => ... where the types are known.", true, "IDE0350",
+                "Func<int, int, int> add = (x, y) => x + y;", "Func<int, int, int> add = (int x, int y) => x + y;"),
+            Flag("csharp_style_prefer_labeled_jump_statements", CS, "Labeled break and continue", "break outer; and continue outer; to leave nested loops instead of a goto or a flag (C# 15).", true, "IDE0410",
+                "outer: foreach (var shelf in shelves)\n    foreach (var book in shelf)\n        if (book.IsSold) continue outer;",
+                "foreach (var shelf in shelves)\n    foreach (var book in shelf)\n        if (book.IsSold) goto next;"),
+            Flag("csharp_style_prefer_simple_property_accessors", CS, "Simple property accessors", "get => field; or get; instead of an accessor body that only returns or sets the backing field.", true, "IDE0360",
+                "public string Title { get; set => field = value.Trim(); }", "public string Title { get { return field; } set => field = value.Trim(); }"),
+            Flag("csharp_style_prefer_unbound_generic_type_in_nameof", CS, "Unbound generic types in nameof", "nameof(List<>) instead of nameof(List<int>) (C# 14).", true, "IDE0340",
+                "var name = nameof(List<>);", "var name = nameof(List<int>);"),
             Flag("csharp_style_prefer_primary_constructors", CS, "Primary constructors", "class BookService(IBookRepository repository) instead of a constructor that only stores its parameters (C# 12).", true, "IDE0290",
                 "public class BookService(IBookRepository repository)\n{\n    public Book? Find(int id) => repository.Find(id);\n}",
                 "public class BookService\n{\n    private readonly IBookRepository _repository;\n\n    public BookService(IBookRepository repository) => _repository = repository;\n}"),
@@ -491,6 +535,10 @@ public static class EditorConfigRules
             Flag("dotnet_public_api_analyzer.require_api_files", EditorConfigCategory.AnalyzerOptions, "Require PublicAPI files", "The public API analyzer (RS0016...) only runs where PublicAPI.Shipped.txt and .Unshipped.txt exist.", false, null,
                 "// projects without PublicAPI.*.txt are reported", "// projects without PublicAPI.*.txt are skipped"),
 
+            Flag("dotnet_code_quality.skip_async_void_methods", EditorConfigCategory.AnalyzerOptions, "Skip async void methods (old name)",
+                "The older name of exclude_async_void_methods: CA2007 doesn't ask for ConfigureAwait in async methods that return nothing.", false, null,
+                "// async void handlers are skipped", "// async void handlers are checked too"),
+
             // ---------------------------------------------------------------- analyzers: whole categories
             new("dotnet_analyzer_diagnostic.severity", EditorConfigCategory.Analyzers, "All analyzer rules", "One severity for every analyzer rule that is on; a rule's own dotnet_diagnostic line wins over it.",
                 DiagnosticSeverities, null, null, Ex()),
@@ -499,7 +547,20 @@ public static class EditorConfigRules
         foreach (var category in new[] { "Design", "Documentation", "Globalization", "Interoperability", "Maintainability", "Naming", "Performance", "Reliability", "Security", "Style", "Usage" })
         {
             rules.Add(new($"dotnet_analyzer_diagnostic.category-{category}.severity", EditorConfigCategory.Analyzers, $"All {category} rules",
-                $"One severity for every rule of the {category} category (CA and IDE); a rule's own dotnet_diagnostic line wins over it.", DiagnosticSeverities, null, null, Ex()));
+                $"One severity for every rule of the {category} category (CA and IDE); a rule's own dotnet_diagnostic line wins over it.", DiagnosticSeverities, null, null, Ex())
+            {
+                Group = category,
+            });
+        }
+
+        foreach (var category in new[] { "Documentation", "Layout", "Maintainability", "Naming", "Ordering", "Readability", "Spacing", "Special" })
+        {
+            rules.Add(new($"dotnet_analyzer_diagnostic.category-StyleCop.CSharp.{category}Rules.severity", EditorConfigCategory.Analyzers, $"All StyleCop {category.ToLowerInvariant()} rules",
+                $"One severity for every StyleCop.CSharp.{category}Rules rule (only with the StyleCop.Analyzers package); a rule's own dotnet_diagnostic line wins over it.",
+                DiagnosticSeverities, null, null, Ex())
+            {
+                Group = "StyleCop",
+            });
         }
 
         rules.AddRange(
@@ -609,10 +670,94 @@ public static class EditorConfigRules
             Analyzer("IL3000", "Assembly.Location in a single file", "Assembly.Location is empty in a single-file app; use AppContext.BaseDirectory."),
             Analyzer("IL3001", "Assembly.CodeBase in a single file", "CodeBase and EscapedCodeBase throw in a single-file app."),
             Analyzer("IL3002", "RequiresAssemblyFiles", "A member that needs the assembly files on disk, called from a single-file app."),
+            Analyzer("IL3005", "RequiresAssemblyFiles on the entry point", "[RequiresAssemblyFiles] can't be put on Main: nothing calls it but the runtime."),
+            Analyzer("IDE0050", "Convert anonymous type to tuple", "new { Title, Price } that could be (Title, Price). Only offered as a refactoring in current Visual Studio."),
+            Analyzer("RS0016", "Add public API to the declared API", "Microsoft.CodeAnalysis.PublicApiAnalyzers: a public member missing from PublicAPI.Unshipped.txt."),
+            Analyzer("RS0005", "Don't use the generic CodeAction.Create", "Microsoft.CodeAnalysis.Analyzers, for people writing analyzers: give a code action an equivalence key."),
+            Analyzer("XUNIT2013", "Don't check collection size with Assert.Equal", "xunit.analyzers: Assert.Equal(0, list.Count) instead of Assert.Empty(list)."),
             Analyzer("IL3003", "RequiresAssemblyFiles mismatch", "An override or implementation whose RequiresAssemblyFiles differs from the base."),
         ]);
 
+        AddCatalog(rules);
         return rules;
+    }
+
+    /// <summary>The groups of the analyzer rules, in the order the app shows them.</summary>
+    public static IReadOnlyList<string> AnalyzerGroups { get; } =
+        ["Design", "Documentation", "Globalization", "Interoperability", "Maintainability", "Naming", "Performance", "Reliability", "Security", "Usage", "Style", "Compiler", "Single-file", "StyleCop", "Other packages"];
+
+    private static string GroupOf(string id) => id switch
+    {
+        _ when id.StartsWith("CS", StringComparison.Ordinal) => "Compiler",
+        _ when id.StartsWith("IL", StringComparison.Ordinal) => "Single-file",
+        _ when id.StartsWith("IDE", StringComparison.Ordinal) => "Style",
+        _ when id.StartsWith("CA", StringComparison.Ordinal) => "Other packages",
+        _ => "Other packages",
+    };
+
+    /// <summary>
+    /// Every CA, IDE and StyleCop rule and every CA option of the generated catalog: the official title, category,
+    /// default and AnalysisMode; a hand-written description and example above win over the official text.
+    /// </summary>
+    private static void AddCatalog(List<EditorConfigRule> rules)
+    {
+        var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < rules.Count; i++)
+        {
+            index.TryAdd(rules[i].Key, i);
+        }
+
+        foreach (var e in EditorConfigAnalyzerCatalog.Entries)
+        {
+            var key = DiagnosticKey(e.Id);
+            var description = e.Description.Length > 0 ? e.Description
+                : e.Options.Length > 0 ? $"The code-style rule behind {string.Join(", ", e.Options)}."
+                : "A code-style rule.";
+            if (index.TryGetValue(key, out var at))
+            {
+                var hand = rules[at];
+                rules[at] = hand with { Title = $"{e.Id} {e.Title}", Default = e.Default ?? hand.Default, Group = e.Group, Mode = e.Mode, Related = e.Options };
+                continue;
+            }
+
+            index[key] = rules.Count;
+            rules.Add(new EditorConfigRule(key, EditorConfigCategory.Analyzers, $"{e.Id} {e.Title}", description, DiagnosticSeverities, e.Default, e.Id, Ex())
+            {
+                Group = e.Group,
+                Mode = e.Mode,
+                Related = e.Options,
+            });
+        }
+
+        for (var i = 0; i < rules.Count; i++)
+        {
+            if (rules[i] is { Category: EditorConfigCategory.Analyzers, Group: null, DiagnosticId: { } id })
+            {
+                rules[i] = rules[i] with { Group = GroupOf(id) };
+            }
+        }
+
+        foreach (var o in EditorConfigAnalyzerCatalog.Options)
+        {
+            var key = $"dotnet_code_quality.{o.Name}";
+            if (index.TryGetValue(key, out var at))
+            {
+                rules[at] = rules[at] with { Related = o.Rules };
+                continue;
+            }
+
+            var title = char.ToUpperInvariant(o.Name[0]) + o.Name[1..].Replace('_', ' ');
+            IReadOnlyList<string> values = o.Values.Length > 0 ? o.Values
+                : OptionExamples.TryGetValue(o.Name, out var sample) ? [sample]
+                : o.Example is { } example ? [example]
+                : [o.Default ?? "..."];
+            index[key] = rules.Count;
+            rules.Add(new EditorConfigRule(key, EditorConfigCategory.AnalyzerOptions, title, o.Description.TrimEnd('.') + ".", values, o.Default, null, Ex())
+            {
+                FreeText = o.Values.Length == 0,
+                Related = o.Rules,
+            });
+        }
     }
 }
 

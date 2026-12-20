@@ -15,7 +15,7 @@ public sealed class HubV112Tests : IDisposable
     [Fact]
     public void Every_profile_is_a_valid_file_with_known_keys()
     {
-        Assert.Equal(["essentials", "dotnet-defaults", "modern", "strict"], EditorConfigProfiles.All.Select(p => p.Id));
+        Assert.Equal(["essentials", "dotnet-defaults", "modern", "hardened", "strict"], EditorConfigProfiles.All.Select(p => p.Id));
         foreach (var profile in EditorConfigProfiles.All)
         {
             var doc = EditorConfigDocument.Parse(profile.Text);
@@ -42,6 +42,59 @@ public sealed class HubV112Tests : IDisposable
         var csharp = defaults.Sections.First(s => s.Glob == "*.cs").Index;
         Assert.Equal("block_scoped", defaults.Get(csharp, "csharp_style_namespace_declarations"));
         Assert.True(defaults.Properties(csharp).Count > 80);
+        var dotnet = defaults.Sections.Last(s => s.Glob == "*.{cs,vb}").Index;
+        Assert.True(defaults.Properties(dotnet).Count(p => p.Key.StartsWith("dotnet_diagnostic.ca", StringComparison.Ordinal)) > 300);
+        Assert.Equal("silent", defaults.Get(dotnet, "dotnet_diagnostic.CA1000.severity"));
+        Assert.Contains("# CA1000 Do not declare static members on generic types\ndotnet_diagnostic.CA1000.severity = silent", EditorConfigProfiles.All.First(p => p.Id == "dotnet-defaults").Text, StringComparison.Ordinal);
+
+        // Hardened: the SDK's Recommended warnings one by one, with their titles kept when merged into Modern's sections.
+        var hardenedText = EditorConfigProfiles.All.First(p => p.Id == "hardened").Text;
+        var hardened = EditorConfigDocument.Parse(hardenedText);
+        var hcs = hardened.Sections.Last(s => s.Glob == "*.{cs,vb}").Index;
+        Assert.Equal("warning", hardened.Get(hcs, "dotnet_diagnostic.CA2016.severity"));
+        Assert.Null(hardened.Get(hcs, "dotnet_diagnostic.CA2100.severity"));
+        Assert.Equal("warning", hardened.Get(hcs, "dotnet_diagnostic.IDE0055.severity"));
+        Assert.True(hardened.Properties(hcs).Count(p => p.Key.StartsWith("dotnet_diagnostic.", StringComparison.Ordinal)) > 150);
+        Assert.Contains("# CA2016 Forward the 'CancellationToken' parameter to methods\ndotnet_diagnostic.CA2016.severity = warning", hardenedText, StringComparison.Ordinal);
+        Assert.Equal("error", strict.Get(cs, "dotnet_diagnostic.CA2100.severity"));
+        Assert.Equal("none", strict.Get(cs, "dotnet_diagnostic.CA2007.severity"));
+    }
+
+    [Fact]
+    public void Every_rule_and_option_of_common_dotnet_files_is_in_the_catalog()
+    {
+        // Rule IDs and keys used by well-known public .editorconfig files for .NET.
+        string[] ids =
+        [
+            "CA1000", "CA1014", "CA1016", "CA1017", "CA1053", "CA1200", "CA1509", "CA1714", "CA1717", "CA1801", "CA1873", "CA1878", "CA2023", "CA2028",
+            "CA2109", "CA2119", "CA2153", "CA2229", "CA2266", "CA2267", "CA5405", "IDE0050", "IDE0161", "IDE0370", "IDE0380", "IDE0390", "IDE0391",
+            "IDE0410", "IDE1005", "IDE2006", "IDE3000", "IL3005", "RS0005", "RS0016", "SA1000", "SA1101", "SA1309", "SA1636", "XUNIT2013",
+        ];
+        foreach (var id in ids)
+        {
+            var rule = EditorConfigRules.Find(EditorConfigRules.DiagnosticKey(id));
+            Assert.True(rule is { Group: not null, Description.Length: > 10 }, id);
+            Assert.StartsWith(id, rule!.Title, StringComparison.Ordinal);
+        }
+
+        Assert.True(EditorConfigRules.All.Count(r => r.DiagnosticId?.StartsWith("CA", StringComparison.Ordinal) == true) > 330);
+        Assert.True(EditorConfigRules.All.Count(r => r.DiagnosticId?.StartsWith("IDE", StringComparison.Ordinal) == true && r.Category == EditorConfigCategory.Analyzers) > 120);
+
+        string[] keys =
+        [
+            "dotnet_code_quality.exclude_async_void_methods", "dotnet_code_quality.skip_async_void_methods", "dotnet_code_quality.use_naming_heuristic",
+            "dotnet_code_quality.unsafe_DllImportSearchPath_bits", "dotnet_code_quality.try_determine_additional_string_formatting_methods_automatically",
+            "dotnet_code_quality.required_modifiers", "dotnet_code_quality.CA1802.required_modifiers", "dotnet_code_quality.interprocedural_analysis_kind",
+            "dotnet_prefer_system_hash_code", "csharp_style_prefer_unbound_generic_type_in_nameof", "csharp_style_prefer_simple_property_accessors",
+            "dotnet_style_prefer_non_hidden_explicit_cast_in_source", "csharp_style_prefer_implicitly_typed_lambda_expression",
+            "dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity",
+        ];
+        Assert.All(keys, k => Assert.NotNull(EditorConfigRules.Find(k)));
+
+        var ca2000 = EditorConfigRules.Find("dotnet_diagnostic.CA2000.severity")!;
+        Assert.Equal(("Reliability", "none"), (ca2000.Group, ca2000.Default));
+        Assert.Contains("csharp_prefer_braces", EditorConfigRules.Find("dotnet_diagnostic.IDE0011.severity")!.Related);
+        Assert.Contains("CA2000", EditorConfigRules.Find("dotnet_code_quality.dispose_analysis_kind")!.Related);
     }
 
     [Fact]
@@ -144,6 +197,31 @@ public sealed class HubV112Tests : IDisposable
         Assert.Equal("all", row.Value);
         Assert.False(row.HasSeverity);
         Assert.EndsWith("/ca1062", row.DocsUrl, StringComparison.Ordinal);
+
+        // An option opens the rules that read it, and a rule its options.
+        Assert.Contains(row.Related, r => r.Key == "dotnet_diagnostic.CA1000.severity");
+        vm.GoToKeyCommand.Execute("dotnet_diagnostic.CA2000.severity");
+        Assert.True(vm.IsAnalyzers);
+        Assert.Equal("dotnet_diagnostic.CA2000.severity", vm.SelectedRow?.Key);
+        Assert.Contains("Reliability", vm.SelectedRow!.MetaText, StringComparison.Ordinal);
+        Assert.Contains(vm.SelectedRow.Related, r => r.Key == "dotnet_code_quality.dispose_analysis_kind");
+        vm.GoToKeyCommand.Execute("dotnet_code_quality.dispose_analysis_kind");
+        Assert.Equal(EditorConfigCategory.AnalyzerOptions, vm.SelectedCategory?.Category);
+        Assert.Equal("dotnet_code_quality.dispose_analysis_kind", vm.SelectedRow?.Key);
+
+        // The analyzer list narrows by category and to what the section sets.
+        vm.SelectedCategory = vm.Categories.First(c => c.Category == EditorConfigCategory.Analyzers);
+        var all = vm.Rows.Count;
+        Assert.True(all > 600);
+        vm.SelectedGroup = "Security";
+        Assert.InRange(vm.Rows.Count, 50, all - 1);
+        Assert.All(vm.Rows, r => Assert.Equal("Security", r.Rule?.Group));
+        Assert.StartsWith($"{vm.Rows.Count} of {all}", vm.RowCountText, StringComparison.Ordinal);
+        vm.SelectedGroup = EditorConfigViewModel.AllGroups;
+        vm.OnlySet = true;
+        vm.SelectedSection = vm.Sections.Last(x => x.Section.Glob == "*.{cs,vb}");
+        Assert.All(vm.Rows, r => Assert.True(r.IsSet));
+        Assert.Contains(vm.Rows, r => r.Key == "dotnet_diagnostic.CS8602.severity");
 
         vm.SaveCommand.Execute(null);
         Assert.Contains("dotnet_diagnostic.CS8602.severity = error", File.ReadAllText(Path.Combine(repo, ".editorconfig")), StringComparison.Ordinal);
