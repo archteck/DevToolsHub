@@ -84,3 +84,32 @@ public sealed class SuggestionViewModel(ToolItemViewModel tool, string what)
 
     public string Title => Tool.Title;
 }
+
+/// <summary>A group of tools on the settings page, each with its switch.</summary>
+public sealed class SettingsGroupViewModel(string title, string groupKey, IReadOnlyList<ToolToggleViewModel> tools)
+{
+    public string Title { get; } = title;
+
+    public string GroupKey { get; } = groupKey;
+
+    public IReadOnlyList<ToolToggleViewModel> Tools { get; } = tools;
+
+    public void SetAll(bool enabled)
+    {
+        foreach (var tool in Tools)
+        {
+            tool.IsEnabled = enabled;
+        }
+    }
+}
+
+/// <summary>A tool on the settings page: turned off, it is hidden and never created.</summary>
+public sealed partial class ToolToggleViewModel(ToolItemViewModel tool, bool isEnabled, Action<string, bool> changed) : ObservableObject
+{
+    public ToolItemViewModel Tool { get; } = tool;
+
+    [ObservableProperty]
+    private bool _isEnabled = isEnabled;
+
+    partial void OnIsEnabledChanged(bool value) => changed(Tool.Id, value);
+}

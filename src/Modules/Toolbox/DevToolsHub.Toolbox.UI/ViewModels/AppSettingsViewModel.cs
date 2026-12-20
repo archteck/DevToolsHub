@@ -97,6 +97,7 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     public const string BackCommandName = "appsettings.back";
     private const string SettingsId = "appsettings";
     private bool _loading;
+    private bool _keepEnvironmentEditor;
     private string? _basePath;
     private IReadOnlyList<SettingEntry> _all = [];
     private CopyCycle _cycle = new([]);
@@ -195,7 +196,7 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     private SettingsFormatOption _selectedFormat = null!;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowText))]
+    [NotifyPropertyChangedFor(nameof(ShowText), nameof(CanStartCopyOneByOne))]
     private bool _showGrid;
 
     [ObservableProperty]
@@ -238,6 +239,7 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     private string? _unflattenError;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanStartCopyOneByOne))]
     private bool _copyMode;
 
     [ObservableProperty]
@@ -310,6 +312,12 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
 
     public bool HasOverride => !string.IsNullOrWhiteSpace(OverrideJson);
 
+    /// <summary>The environment file's text box: hidden until a file is opened or pasted, so the base file gets the room.</summary>
+    public bool ShowEnvironmentEditor => HasOverride || _keepEnvironmentEditor;
+
+    /// <summary>"Copy one by one..." is offered under the grid; the panel with its keys only shows once asked for.</summary>
+    public bool CanStartCopyOneByOne => ShowGrid && !CopyMode;
+
     public bool HasCompareError => CompareError is not null;
 
     public string LeftTitle => LeftFile is null ? "LEFT" : "LEFT · " + LeftFile;
@@ -330,7 +338,10 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
 
     partial void OnOverrideJsonChanged(string value)
     {
+        // Once shown, the editor stays while the text is wiped to type another: only Clear hides it.
+        _keepEnvironmentEditor |= HasOverride;
         OnPropertyChanged(nameof(HasOverride));
+        OnPropertyChanged(nameof(ShowEnvironmentEditor));
         Flatten();
     }
 
@@ -388,7 +399,14 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         Show();
     }
 
-    partial void OnShowGridChanged(bool value) => Save();
+    partial void OnShowGridChanged(bool value)
+    {
+        Save();
+        if (!value)
+        {
+            CopyMode = false;
+        }
+    }
 
     partial void OnSelectedKeysChanged(CopyKeysOption value)
     {
@@ -606,8 +624,32 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
     }
 
     [RelayCommand]
+    private void StartCopyOneByOne() => CopyMode = true;
+
+    [RelayCommand]
+    private void StopCopyOneByOne() => CopyMode = false;
+
+    [RelayCommand]
+    private async Task PasteOverrideAsync()
+    {
+        var text = await Host.Clipboard.GetTextAsync().ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            Host.Notifier.ShowError("The clipboard has no text: copy appsettings.Production.json or the like first.");
+            return;
+        }
+
+        OverrideFile = null;
+        _loading = true;
+        SelectedEnvironmentFile = null;
+        _loading = false;
+        OverrideJson = text;
+    }
+
+    [RelayCommand]
     private void ClearOverride()
     {
+        _keepEnvironmentEditor = false;
         OverrideFile = null;
         OverrideJson = string.Empty;
         _loading = true;

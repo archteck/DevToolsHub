@@ -177,8 +177,10 @@
 
                 <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="6,10,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Name="SettingsButton" Classes="Subtle Small" Command="{Binding GoSettingsCommand}"
+                                ToolTip.Tip="Settings: turn off the tools you don't use">Settings</Button>
                         <Button Classes="Subtle Small" Command="{Binding CheckForAppUpdateCommand}"
-                                ToolTip.Tip="Check GitHub for a new version">Check for updates</Button>
+                                ToolTip.Tip="Check GitHub for a new version">Updates</Button>
                     </StackPanel>
                     <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
                               MinWidth="96" FontSize="12" ToolTip.Tip="Theme" />
@@ -303,7 +305,57 @@
                     <Button Grid.Column="2" Classes="Subtle Small" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide">&#x2715;</Button>
                 </Grid>
                 <Panel>
-                    <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding !IsHome}" />
+                    <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding HasCurrentTool}" />
+                    <ScrollViewer IsVisible="{Binding IsSettings}">
+                        <StackPanel Spacing="18" Margin="0,0,8,0">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" />
+                                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap"
+                                           Text="Turn off the tools you don't use: they leave the side bar, the home page, search and paste anything, and they are never loaded. Turn them back on here at any time." />
+                                <TextBlock Classes="Hint" FontSize="13" Text="{Binding EnabledSummary}" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding SettingsGroups}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SettingsGroupViewModel">
+                                        <Border Classes="HomeCard" Margin="0,0,10,10" VerticalAlignment="Stretch">
+                                            <StackPanel Spacing="2">
+                                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="6,0,0,6">
+                                                    <TextBlock Classes="Section" Text="{Binding Title}" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Classes="Subtle Small" Content="All"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).EnableGroupCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="Turn on every tool of the group" />
+                                                    <Button Grid.Column="2" Classes="Subtle Small" Content="None"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DisableGroupCommand}"
+                                                            CommandParameter="{Binding}" ToolTip.Tip="Turn off every tool of the group" />
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding Tools}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:ToolToggleViewModel">
+                                                            <CheckBox IsChecked="{Binding IsEnabled}" Margin="6,2" HorizontalAlignment="Stretch"
+                                                                      ToolTip.Tip="{Binding Tool.Description}">
+                                                                <Grid ColumnDefinitions="Auto,*" Margin="4,0,0,0">
+                                                                    <Border Classes="Tile" Tag="{Binding Tool.GroupKey}">
+                                                                        <TextBlock Text="{Binding Tool.Badge}" />
+                                                                    </Border>
+                                                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                                               Text="{Binding Tool.Title}" TextTrimming="CharacterEllipsis" />
+                                                                </Grid>
+                                                            </CheckBox>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
                     <ScrollViewer IsVisible="{Binding IsHome}">
                         <StackPanel Spacing="18" Margin="0,0,8,0">
                             <StackPanel Spacing="4">

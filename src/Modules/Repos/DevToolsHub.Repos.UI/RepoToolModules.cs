@@ -7,7 +7,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool()];
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -61,4 +61,39 @@ public sealed class ProjectInventoryTool : IToolModule
         ["tfm", "target framework", "net8", "upgrade", "end of support", "csproj", "inventory", "sdk", "references", "projects"];
 
     public object CreateViewModel(IToolHost host) => new ProjectInventoryViewModel(host, TimeProvider.System);
+}
+
+public sealed class SolutionConvertTool : IToolModule
+{
+    public string Id => "sln-to-slnx";
+
+    public string Title => ".sln to .slnx";
+
+    public string Description => "Every classic .sln in the workspace, converted to the XML .slnx with dotnet sln migrate";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "SLN";
+
+    public IReadOnlyList<string> Keywords { get; } = ["sln", "slnx", "solution", "migrate", "convert", "visual studio", "xml"];
+
+    public object CreateViewModel(IToolHost host) => new SolutionConvertViewModel(host, new DotnetSolutionMigrator());
+}
+
+public sealed class CentralPackagesTool : IToolModule
+{
+    public string Id => "central-packages";
+
+    public string Title => "Central package versions";
+
+    public string Description => "Move package versions to Directory.Packages.props and shared properties to Directory.Build.props";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "CPM";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["central package management", "cpm", "directory.packages.props", "directory.build.props", "packageversion", "versions", "csproj", "nuget", "props"];
+
+    public object CreateViewModel(IToolHost host) => new CentralPackagesViewModel(host);
 }
