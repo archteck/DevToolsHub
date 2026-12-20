@@ -6,7 +6,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObject, IDisposable, IAcceptsText, IAcceptsFiles
+public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObject, IDisposable, IAcceptsText, IAcceptsFiles, IHasExample
 {
     /// <summary>Bigger files make Base64 text that no text box can show or a clipboard hold comfortably.</summary>
     public const long MaxFileBytes = 64L * 1024 * 1024;
@@ -98,6 +98,10 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
     /// <summary>0 = File → Base64, 1 = Base64 → File.</summary>
     [ObservableProperty]
     private int _page;
+
+    public bool HasExample => true;
+
+    public void LoadExample() => ReceiveText(ToolExamples.Base64DataUri);
 
     public void ReceiveText(string text)
     {

@@ -21,6 +21,13 @@ public sealed class ShellSettings
 
     /// <summary>The window as it was closed: size and place when not maximised.</summary>
     public WindowPlacement? Window { get; set; }
+
+    /// <summary>The folder of repositories that the scanning tools share.</summary>
+    public string? WorkspaceFolder { get; set; }
+
+    /// <summary>Side bar groups folded away, by title.</summary>
+    public List<string> CollapsedGroups { get; set; } = [];
+
 }
 
 public sealed class WindowPlacement

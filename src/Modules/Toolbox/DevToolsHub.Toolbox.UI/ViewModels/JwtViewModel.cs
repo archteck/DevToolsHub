@@ -63,5 +63,7 @@ public sealed partial class JwtViewModel(IToolHost host, TimeProvider? clock = n
         }
     }
 
+    protected override string? Example => ToolExamples.Jwt(_clock.GetUtcNow());
+
     protected override void OnPaste(string text) => Token = text.Trim();
 }

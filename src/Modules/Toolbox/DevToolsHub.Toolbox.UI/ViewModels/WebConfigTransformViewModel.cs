@@ -131,6 +131,16 @@ public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallT
         }
     }
 
+    protected override bool HasCustomExample => true;
+
+    public override void LoadExample()
+    {
+        SourceFile = null;
+        TransformFile = null;
+        Source = ToolExamples.WebConfig;
+        Transform = ToolExamples.WebConfigTransform;
+    }
+
     protected override void OnPaste(string text)
     {
         if (text.Contains("XML-Document-Transform", StringComparison.Ordinal))

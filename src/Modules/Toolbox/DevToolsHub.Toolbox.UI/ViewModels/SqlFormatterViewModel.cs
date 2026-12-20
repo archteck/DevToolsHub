@@ -27,6 +27,8 @@ public sealed partial class SqlFormatterViewModel(IToolHost host) : SmallToolVie
 
     partial void OnInlineParametersChanged(bool value) => Run();
 
+    protected override string? Example => ToolExamples.EfCoreLog;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Run()

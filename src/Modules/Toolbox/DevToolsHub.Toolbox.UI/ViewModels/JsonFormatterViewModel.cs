@@ -89,6 +89,8 @@ public sealed partial class JsonFormatterViewModel(IToolHost host) : SmallToolVi
     [RelayCommand]
     private void Clear() => Input = string.Empty;
 
+    protected override string? Example => ToolExamples.Json;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Refresh()

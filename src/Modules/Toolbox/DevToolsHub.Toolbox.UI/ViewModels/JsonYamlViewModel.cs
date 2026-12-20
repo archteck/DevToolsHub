@@ -91,6 +91,8 @@ public sealed partial class JsonYamlViewModel(IToolHost host) : SmallToolViewMod
         }
     }
 
+    protected override string? Example => ToolExamples.AppSettings;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Convert()

@@ -9,11 +9,28 @@ public abstract class NavEntry : ObservableObject
     public abstract bool IsSelectable { get; }
 }
 
-public sealed class GroupHeaderViewModel(string title) : NavEntry
+public sealed class GroupHeaderViewModel(string title, bool isCollapsed = false, int count = 0, bool canFold = false) : NavEntry
 {
     public string Title { get; } = title;
 
+    public bool IsCollapsed { get; } = isCollapsed;
+
+    public bool CanFold { get; } = canFold;
+
+    /// <summary>▸ when folded (with the number of tools hidden), ▾ when open.</summary>
+    public string Glyph => !CanFold ? string.Empty : IsCollapsed ? $"▸ {count}" : "▾";
+
     public override bool IsSelectable => false;
+}
+
+/// <summary>A group of tools on the home page.</summary>
+public sealed class HomeGroupViewModel(string title, string groupKey, IReadOnlyList<ToolItemViewModel> tools)
+{
+    public string Title { get; } = title;
+
+    public string GroupKey { get; } = groupKey;
+
+    public IReadOnlyList<ToolItemViewModel> Tools { get; } = tools;
 }
 
 /// <summary>A tool in the side bar.</summary>

@@ -24,6 +24,8 @@
     <ProjectReference Include="../../src/Modules/Kiota/DevToolsHub.Kiota.Core/DevToolsHub.Kiota.Core.csproj" />
     <ProjectReference Include="../../src/Modules/Kiota/DevToolsHub.Kiota.UI/DevToolsHub.Kiota.UI.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Repos/DevToolsHub.Repos.Core/DevToolsHub.Repos.Core.csproj" />
+    <ProjectReference Include="../../src/Modules/Repos/DevToolsHub.Repos.UI/DevToolsHub.Repos.UI.csproj" />
     <ProjectReference Include="../../src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
     <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.Core/DevToolsHub.EfMigrations.Core.csproj" />
     <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.UI/DevToolsHub.EfMigrations.UI.csproj" />

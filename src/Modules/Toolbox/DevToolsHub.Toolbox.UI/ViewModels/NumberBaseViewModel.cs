@@ -30,6 +30,8 @@ public sealed partial class NumberBaseViewModel(IToolHost host) : SmallToolViewM
 
     partial void OnSelectedBaseChanged(BaseOption? value) => Run();
 
+    protected override string? Example => ToolExamples.NumberInput;
+
     protected override void OnPaste(string text) => Input = text.Trim();
 
     private void Run()

@@ -70,5 +70,7 @@ public sealed partial class CronViewModel : SmallToolViewModel
         }
     }
 
+    protected override string? Example => ToolExamples.Cron;
+
     protected override void OnPaste(string text) => Expression = text.Trim();
 }

@@ -44,6 +44,10 @@ public partial class KiotaView : UserControl
         if (ViewModel is { } vm)
         {
             vm.PropertyChanged -= OnViewModelPropertyChanged;
+            if (vm.Ui is HubUiService ui)
+            {
+                ui.Owner = null;
+            }
         }
     }
 

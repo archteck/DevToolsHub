@@ -7,6 +7,7 @@ using DevToolsHub.Packages.UI;
 using DevToolsHub.Collector.UI;
 using DevToolsHub.Kiota.UI;
 using DevToolsHub.Toolbox.UI;
+using DevToolsHub.Repos.UI;
 
 namespace DevToolsHub;
 
@@ -25,12 +26,14 @@ internal static class ModuleCatalog
         new PackagesModule(),
         new CollectorModule(),
         new KiotaModule(),
+        .. RepoToolModules.All,
         .. ToolboxModules.All,
     ];
 
     public static string GroupTitle(ToolGroup group) => group switch
     {
         ToolGroup.DotnetProject => ".NET projects",
+        ToolGroup.Repositories => "Repositories",
         ToolGroup.HttpAndApis => "HTTP and APIs",
         ToolGroup.WebServerAndSql => "IIS, web.config and SQL",
         ToolGroup.EncodeAndConvert => "Encode and convert",

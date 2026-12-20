@@ -44,6 +44,10 @@
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.Core/DevToolsHub.Toolbox.Core.csproj" />
     <Project Path="src/Modules/Toolbox/DevToolsHub.Toolbox.UI/DevToolsHub.Toolbox.UI.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Repos/">
+    <Project Path="src/Modules/Repos/DevToolsHub.Repos.Core/DevToolsHub.Repos.Core.csproj" />
+    <Project Path="src/Modules/Repos/DevToolsHub.Repos.UI/DevToolsHub.Repos.UI.csproj" />
+  </Folder>
   <Folder Name="/external/">
     <Project Path="external/AppKit/src/ArchTeck.AppKit/ArchTeck.AppKit.csproj" />
   </Folder>

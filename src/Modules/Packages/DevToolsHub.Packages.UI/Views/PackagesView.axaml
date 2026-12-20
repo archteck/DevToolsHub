@@ -30,12 +30,12 @@
             <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
                     <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder with your solution, or a folder of repositories" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}"
-                            ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
+                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
                     <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
                             ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
-                    <Button Grid.Column="4" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Close the folder: forget it and its results">&#x2715;</Button>
+                    <Button Grid.Column="4" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}"
+                            ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBlock Classes="Hint" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -67,7 +67,8 @@
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="14,12">
                         <TextBox Text="{Binding PackageFilterText}" PlaceholderText="Filter packages" />
                         <ComboBox Grid.Column="1" Margin="6,0,0,0" MinWidth="150" MaxWidth="220" ItemsSource="{Binding Projects}"
-                                  SelectedItem="{Binding SelectedProject}" ToolTip.Tip="Show the packages of one project">
+                                  SelectedItem="{Binding SelectedProject}" ToolTip.Tip="Show the packages of one project"
+                                  PlaceholderText="All projects" IsEnabled="{Binding HasScan}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ProjectItemViewModel">
                                     <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />

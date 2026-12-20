@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.ProjectInventoryView"
+             x:DataType="vm:ProjectInventoryViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Read the projects (F5)">Scan</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasProjects}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="Every project in the workspace" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: each .csproj, .fsproj and .vbproj shows its target frameworks and how long Microsoft supports them, its SDK, global.json, references and packages. Click a framework above the list to see only its projects, and copy the list as CSV for Excel." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasProjects}">
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding FrameworkChips}" Margin="8,6,8,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FrameworkChipViewModel">
+                                <ToggleButton Classes="Small" Margin="0,0,6,6" Padding="8,3" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                              Command="{Binding $parent[ItemsControl].((vm:ProjectInventoryViewModel)DataContext).ToggleFrameworkCommand}"
+                                              CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Border Classes="Pill" Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}" Padding="5,0">
+                                            <TextBlock Text="●" FontSize="9" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="8,2,8,8">
+                        <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by path, framework or package" />
+                        <CheckBox Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding OnlyNeedingWork}"
+                                  ToolTip.Tip="Projects on a framework that is out of support, or will be within six months">Needs upgrade</CheckBox>
+                        <CheckBox Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding HideTests}">Hide tests</CheckBox>
+                        <DropDownButton Grid.Column="3" Margin="10,0,0,0" Content="Export">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="Copy as CSV" Command="{Binding CopyCsvCommand}" />
+                                    <MenuItem Header="Save as CSV..." Command="{Binding SaveCsvCommand}" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </Grid>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,130,150,150" Margin="12,0,12,6">
+                        <TextBlock Classes="Section" Text="PROJECT" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="FRAMEWORK" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="SUPPORT" />
+                        <TextBlock Grid.Column="3" Classes="Section" Text="KIND" />
+                    </Grid>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProjectRowViewModel">
+                                <Grid ColumnDefinitions="*,130,150,150" Margin="4,3">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Repository}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding FrameworksText}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                    <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                            Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                            Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                        <TextBlock Text="{Binding SupportShort}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SupportText}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="3" Classes="Hint" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,14">
+                <Panel>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                               Text="Pick a project to see its references and packages." />
+                    <ScrollViewer IsVisible="{Binding HasSelection}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="Title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Hint" Text="{Binding Selected.RelativePath}" TextWrapping="Wrap" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Selected.SupportText}" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Project.Sdk}" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.GlobalJsonText}" />
+                            <WrapPanel Classes="Toolbar">
+                                <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Project.Path}">Open project</Button>
+                                <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Folder}">Open folder</Button>
+                            </WrapPanel>
+                            <TextBlock Classes="Section" Text="PROJECT REFERENCES" />
+                            <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.ReferencesText}" />
+                            <TextBlock Classes="Section" Text="PACKAGES" />
+                            <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.PackagesText}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

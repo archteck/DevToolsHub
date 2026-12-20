@@ -71,6 +71,8 @@ public sealed partial class TextEncoderViewModel : SmallToolViewModel
     [RelayCommand]
     private void Clear() => Input = string.Empty;
 
+    protected override string? Example => ToolExamples.TextToEncode;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Convert()

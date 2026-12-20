@@ -45,6 +45,7 @@
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FFEEF0F4" />
                     <!-- Group tiles -->
                     <SolidColorBrush x:Key="GroupDotnetProjectBrush" Color="#FF7C3AED" />
+                    <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF475569" />
                     <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF0891B2" />
                     <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF4F46E5" />
                     <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFD97706" />
@@ -77,6 +78,7 @@
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#26FFFFFF" />
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FF0F1115" />
                     <SolidColorBrush x:Key="GroupDotnetProjectBrush" Color="#FF8B5CF6" />
+                    <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF64748B" />
                     <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF06B6D4" />
                     <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF6366F1" />
                     <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFF59E0B" />

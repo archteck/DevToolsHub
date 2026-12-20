@@ -78,7 +78,8 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
         _initialized = true;
         _settings = _settingsStore.Load();
         FolderPath = _settings.LastFolder;
-        ProjectRoot = _settings.ProjectRoots.FirstOrDefault();
+        ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoots.FirstOrDefault());
+        _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
 
         await RefreshAsync();
         if (!string.IsNullOrWhiteSpace(ProjectRoot) && Directory.Exists(ProjectRoot))
@@ -90,6 +91,21 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
         {
             await CheckFolderAsync();
         }
+    }
+
+    // ---------------------------------------------------------------- workspace
+
+    /// <summary>The workspace changed (in the side bar or another tool): scan the new folder.</summary>
+    private async void OnWorkspaceFolderChanged(object? sender, EventArgs e)
+    {
+        var folder = _host.Workspace.Folder;
+        if (folder is null || Workspace.SamePath(folder, ProjectRoot) || IsBusy)
+        {
+            return;
+        }
+
+        ProjectRoot = folder;
+        await ScanAsync();
     }
 
     [RelayCommand]
@@ -323,6 +339,7 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
             StatusMessage = ScanSummary;
 
             _settings.ProjectRoots = [root];
+            _host.Workspace.SetFolder(root);
             _settingsStore.Save(_settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -75,6 +75,14 @@ public sealed partial class RegexViewModel(IToolHost host) : SmallToolViewModel(
 
     partial void OnIgnoreWhitespaceChanged(bool value) => Run();
 
+    protected override bool HasCustomExample => true;
+
+    public override void LoadExample()
+    {
+        Pattern = ToolExamples.RegexPattern;
+        Input = ToolExamples.RegexInput;
+    }
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Run()

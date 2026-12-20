@@ -27,6 +27,16 @@ public partial class DotnetEnvView : UserControl
         await vm.InitializeAsync();
     }
 
+    // The view model outlives this view: don't let it hold on to it.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (ViewModel is { } vm)
+        {
+            vm.ConfirmRemoval = null;
+        }
+    }
+
     private Task<bool> ShowRemovalDialogAsync(RemovalPlan plan) =>
         TopLevel.GetTopLevel(this) is Window owner ? new RemovalDialog(plan).ShowDialog<bool>(owner) : Task.FromResult(false);
 

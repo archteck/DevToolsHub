@@ -67,6 +67,8 @@ public sealed partial class XmlViewModel(IToolHost host) : SmallToolViewModel(ho
         }
     }
 
+    protected override string? Example => ToolExamples.Xml;
+
     protected override void OnPaste(string text) => Input = text;
 
     private void Run()

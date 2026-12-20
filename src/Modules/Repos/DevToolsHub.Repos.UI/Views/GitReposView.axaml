@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.GitReposView"
+             x:DataType="vm:GitReposViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Find the git repositories and read their status (F5)">Scan</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding FetchAllCommand}" IsEnabled="{Binding HasRepositories}"
+                            ToolTip.Tip="git fetch --all --prune in every repository: updates ahead/behind, changes no files">Fetch all</Button>
+                    <Button Grid.Column="4" Margin="6,0,0,0" Command="{Binding PullAllCommand}" IsEnabled="{Binding HasRepositories}"
+                            ToolTip.Tip="git pull --ff-only in the repositories that are behind, with no uncommitted changes and no local commits">Pull all</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="Every repository at a glance" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: each one shows its branch, what isn't committed, and how far it is ahead or behind. Fetch all brings the remote news; Pull all fast-forwards only the repositories that are behind and have nothing of their own in the way." />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="8" IsVisible="{Binding HasRepositories}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,6,8,8">
+                    <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by name, branch or path" />
+                    <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="170" ItemsSource="{Binding Source={x:Static vm:GitReposViewModel.Filters}}"
+                              SelectedItem="{Binding SelectedFilter}" />
+                </Grid>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,200,170,96,*,190" Margin="12,0,12,6">
+                    <TextBlock Classes="Section" Text="REPOSITORY" />
+                    <TextBlock Grid.Column="1" Classes="Section" Text="BRANCH" />
+                    <TextBlock Grid.Column="2" Classes="Section" Text="CHANGES" />
+                    <TextBlock Grid.Column="3" Classes="Section" Text="REMOTE" />
+                    <TextBlock Grid.Column="4" Classes="Section" Text="LAST COMMIT" />
+                </Grid>
+                <ListBox Classes="Plain" ItemsSource="{Binding Repositories}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RepoRowViewModel">
+                            <Grid ColumnDefinitions="*,200,170,96,*,190" Margin="4,3">
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource BadBrush}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Classes="Mono" FontSize="12.5" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding UpstreamText}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Border Grid.Column="2" Classes="Pill" Classes.warn="{Binding HasChanges}" Classes.good="{Binding !HasChanges}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding !HasError}">
+                                    <TextBlock Text="{Binding ChangesText}" />
+                                </Border>
+                                <Border Grid.Column="3" Classes="Pill" Classes.info="{Binding IsBehind}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        IsVisible="{Binding AheadBehindText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                        ToolTip.Tip="↓ commits to pull, ↑ commits to push (as of the last fetch)">
+                                    <TextBlock Text="{Binding AheadBehindText}" />
+                                </Border>
+                                <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding LastSubject}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LastSubject}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding LastCommitText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <Button Classes="Small" IsVisible="{Binding CanPull}" IsEnabled="{Binding !IsWorking}"
+                                            Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).PullCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="{Binding PullTip}">Pull</Button>
+                                    <Button Classes="Small" IsEnabled="{Binding !IsWorking}"
+                                            Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).RefreshRepositoryCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="Read its status again">Refresh</Button>
+                                    <Button Classes="Small" Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).OpenPathCommand}"
+                                            CommandParameter="{Binding Path}" ToolTip.Tip="Open the folder">Open</Button>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

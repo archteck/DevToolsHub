@@ -112,7 +112,8 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         ShowAllProjects = _settings.ShowAllProjects;
         ShowOtherStores = !_settings.HideOtherStores;
         _restoringSettings = false;
-        ProjectRoot = _settings.ProjectRoot;
+        ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoot);
+        _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
         await ScanAsync();
         if (_settings.LastSecretsId is { } last && Stores.FirstOrDefault(s =>
                 string.Equals(s.UserSecretsId, last, StringComparison.OrdinalIgnoreCase)) is { } item)
@@ -137,6 +138,21 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         _settingsStore.Save(_settings);
         await ScanAsync();
         StatusMessage = "Folder closed.";
+    }
+
+    // ---------------------------------------------------------------- workspace
+
+    /// <summary>The workspace changed (in the side bar or another tool): scan the new folder.</summary>
+    private async void OnWorkspaceFolderChanged(object? sender, EventArgs e)
+    {
+        var folder = _host.Workspace.Folder;
+        if (folder is null || Workspace.SamePath(folder, ProjectRoot) || IsBusy)
+        {
+            return;
+        }
+
+        ProjectRoot = folder;
+        await ScanAsync();
     }
 
     [RelayCommand]
@@ -180,6 +196,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
             {
                 _settings.ProjectRoot = root;
                 _settingsStore.Save(_settings);
+                _host.Workspace.SetFolder(root);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -686,7 +703,8 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
     /// <summary>Messages also show in the hub's status toast.</summary>
     partial void OnStatusMessageChanged(string value)
     {
-        if (value.Length > 0 && value != "Ready.")
+        // The scan summary already shows under the list: don't repeat it in the status line.
+        if (value.Length > 0 && value != "Ready." && value != ScanSummary)
         {
             _host.Notifier.ShowInfo(value);
         }

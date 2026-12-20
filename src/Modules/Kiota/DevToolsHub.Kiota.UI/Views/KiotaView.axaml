@@ -91,7 +91,7 @@
                             <StackPanel>
                                 <TextBlock Classes="Label" Text="Language" />
                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Languages}"
-                                          SelectedItem="{Binding Language}" PlaceholderText="Kiota default" />
+                                          SelectedItem="{Binding Language}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2" IsVisible="{Binding IsAccessModifierVisible}">
                                 <TextBlock Classes="Label" Text="Access" />

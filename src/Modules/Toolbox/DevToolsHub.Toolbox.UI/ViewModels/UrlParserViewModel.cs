@@ -97,6 +97,8 @@ public sealed partial class UrlParserViewModel(IToolHost host) : SmallToolViewMo
         }
     }
 
+    protected override string? Example => ToolExamples.Url;
+
     protected override void OnPaste(string text) => Input = text.Trim();
 
     internal void RemoveRow(QueryRow row)

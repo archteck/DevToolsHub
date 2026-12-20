@@ -66,6 +66,8 @@ public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolVie
         Filter();
     }
 
+    protected override string? Example => typeof(ToolExamples).Assembly.Location;
+
     protected override void OnPaste(string text)
     {
         var path = text.Trim().Trim('"');

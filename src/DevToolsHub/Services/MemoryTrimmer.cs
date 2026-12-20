@@ -30,9 +30,10 @@ internal sealed class MemoryTrimmer
         window.Activated += (_, _) => _timer.Stop();
     }
 
-    public void Trim()
+    /// <summary>Trims, at most once a minute unless <paramref name="now"/> (the About menu's button).</summary>
+    public void Trim(bool now = false)
     {
-        if (DateTime.UtcNow - _lastTrim < s_minimumGap)
+        if (!now && DateTime.UtcNow - _lastTrim < s_minimumGap)
         {
             return;
         }

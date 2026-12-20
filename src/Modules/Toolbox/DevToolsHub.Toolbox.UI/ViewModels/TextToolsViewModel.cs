@@ -68,6 +68,15 @@ public sealed partial class TextToolsViewModel(IToolHost host) : SmallToolViewMo
     [RelayCommand]
     private void Lines(string operation) => Text = TextUtilities.ApplyToLines(Text, Enum.Parse<LineOperation>(operation), IgnoreCase);
 
+    protected override bool HasCustomExample => true;
+
+    public override void LoadExample()
+    {
+        Text = ToolExamples.Text;
+        ListA = ToolExamples.Text;
+        ListB = "Refactoring\nClean Architecture\nDomain-Driven Design\nThe Mythical Man-Month";
+    }
+
     protected override void OnPaste(string text) => Text = text;
 
     private void Compare()

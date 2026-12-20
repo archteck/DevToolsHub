@@ -122,7 +122,8 @@ public sealed partial class PackagesViewModel : ViewModelBase
         IncludePrerelease = _settings.IncludePrerelease;
         BulkLevelIndex = Math.Clamp(_settings.BulkLevel, 0, 2);
         _restoringSettings = false;
-        ProjectRoot = _settings.ProjectRoot;
+        ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoot);
+        _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
         if (!string.IsNullOrWhiteSpace(ProjectRoot) && Directory.Exists(ProjectRoot))
         {
             await ScanAsync();
@@ -133,6 +134,22 @@ public sealed partial class PackagesViewModel : ViewModelBase
 
     [RelayCommand]
     private async Task ScanAsync() => await ScanCoreAsync(lookUp: true);
+
+    // ---------------------------------------------------------------- workspace
+
+    /// <summary>The workspace changed (in the side bar or another tool): scan the new folder.</summary>
+    private async void OnWorkspaceFolderChanged(object? sender, EventArgs e)
+    {
+        var folder = _host.Workspace.Folder;
+        if (folder is null || Workspace.SamePath(folder, ProjectRoot) || IsBusy)
+        {
+            return;
+        }
+
+        ProjectRoot = folder;
+        await ScanAsync();
+    }
+
 
     /// <summary>
     /// Signs in to the Azure Artifacts feeds that asked for it, through the Azure Artifacts Credential Provider
@@ -292,6 +309,7 @@ public sealed partial class PackagesViewModel : ViewModelBase
 
         _settings.ProjectRoot = root;
         _settingsStore.Save(_settings);
+        _host.Workspace.SetFolder(root);
 
         var problems = result.Problems.Count == 0 ? string.Empty : $" {result.Problems.Count} file(s) couldn't be read: {result.Problems[0]}";
         StatusMessage = result.Projects.Count == 0

@@ -62,7 +62,10 @@ public partial class KiotaViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAccessModifierVisible))]
-    private string _language = "";
+    private string _language = DefaultLanguage;
+
+    /// <summary>What kiota itself uses when no language is given; shown instead of an empty box.</summary>
+    public const string DefaultLanguage = "C#";
 
     [ObservableProperty]
     private string _accessModifier = "";
@@ -174,13 +177,14 @@ public partial class KiotaViewModel : ViewModelBase
             ? []
             : text.Replace("\r", string.Empty, StringComparison.Ordinal).Split('\n');
     public string UrlValidationError => ValidateUrl();
-    public bool HasUrlValidationError => !string.IsNullOrWhiteSpace(UrlValidationError);
+    /// <summary>"Required" isn't an error to show on an empty form: Generate stays off until it's filled in.</summary>
+    public bool HasUrlValidationError => !string.IsNullOrWhiteSpace(Url) && !string.IsNullOrWhiteSpace(UrlValidationError);
     public string DestinationValidationError => ValidateDestinationFolder();
-    public bool HasDestinationValidationError => !string.IsNullOrWhiteSpace(DestinationValidationError);
-    public bool IsDestinationValid => !HasDestinationValidationError;
-    public bool IsInputValid => !HasUrlValidationError && !HasDestinationValidationError;
+    public bool HasDestinationValidationError => !string.IsNullOrWhiteSpace(DestinationFolder) && !string.IsNullOrWhiteSpace(DestinationValidationError);
+    public bool IsDestinationValid => string.IsNullOrWhiteSpace(DestinationValidationError);
+    public bool IsInputValid => string.IsNullOrWhiteSpace(UrlValidationError) && IsDestinationValid;
 
-    public ObservableCollection<string> Languages { get; } = new(["", "C#", "Dart", "Go", "HTTP", "Java", "PHP", "Python", "Ruby", "TypeScript"]);
+    public ObservableCollection<string> Languages { get; } = new(["C#", "Dart", "Go", "HTTP", "Java", "PHP", "Python", "Ruby", "TypeScript"]);
     public ObservableCollection<string> AccessModifiers { get; } = new(["","Public", "Internal", "Protected"]);
     public bool IsAccessModifierVisible => Language == "C#";
     public bool IsGeneratorButtonEnabled =>
@@ -244,7 +248,7 @@ public partial class KiotaViewModel : ViewModelBase
             Url = profile.Url;
             Namespace = profile.Namespace;
             ClientName = profile.ClientName;
-            Language = Languages.Contains(profile.Language) ? profile.Language : string.Empty;
+            Language = Languages.Contains(profile.Language) ? profile.Language : DefaultLanguage;
             AccessModifier = AccessModifiers.Contains(profile.AccessModifier) ? profile.AccessModifier : string.Empty;
             IncludePathsText = string.Join(Environment.NewLine, profile.IncludePaths);
             ExcludePathsText = string.Join(Environment.NewLine, profile.ExcludePaths);
@@ -371,7 +375,8 @@ public partial class KiotaViewModel : ViewModelBase
             ClientName = lockFile.ClientClassName;
         }
 
-        if (string.IsNullOrWhiteSpace(Language) && Languages.Contains(languageLabel))
+        // The default language gives way to the one of the existing client.
+        if ((string.IsNullOrWhiteSpace(Language) || Language == DefaultLanguage) && Languages.Contains(languageLabel))
         {
             Language = languageLabel;
         }
@@ -451,7 +456,7 @@ public partial class KiotaViewModel : ViewModelBase
     [RelayCommand]
     private async Task ChooseEndpoints()
     {
-        if (HasUrlValidationError)
+        if (!string.IsNullOrWhiteSpace(UrlValidationError))
         {
             ErrorMessage = UrlValidationError;
             return;

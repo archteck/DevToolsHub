@@ -4,6 +4,7 @@ namespace DevToolsHub.Abstractions;
 public enum ToolGroup
 {
     DotnetProject,
+    Repositories,
     HttpAndApis,
     WebServerAndSql,
     EncodeAndConvert,
@@ -50,6 +51,9 @@ public interface IToolHost
 
     /// <summary>Global keys and command-line commands.</summary>
     IGlobalShortcuts Shortcuts { get; }
+
+    /// <summary>The folder of repositories that the scanning tools share.</summary>
+    IWorkspace Workspace { get; }
 }
 
 /// <summary>
@@ -75,4 +79,16 @@ public interface IAcceptsFiles
 {
     /// <summary>Opens the files (most tools use the first one; a diff takes two).</summary>
     Task OpenFilesAsync(IReadOnlyList<string> paths);
+}
+
+/// <summary>
+/// For a tool that can fill itself with a sample input, so a first-time user sees what it does:
+/// the shell shows "Try an example" above it.
+/// </summary>
+public interface IHasExample
+{
+    /// <summary>False hides the button (a tool that has nothing to show as an example).</summary>
+    bool HasExample { get; }
+
+    void LoadExample();
 }

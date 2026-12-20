@@ -10,7 +10,7 @@
                    Text="Pick an OpenAPI description (JSON or YAML, OpenAPI 2.0 to 3.2), or paste its URL, such as https://localhost:5001/openapi/v1.json. You get one request per operation, with sample values to fill in." />
         <Grid ColumnDefinitions="*,Auto">
             <TextBox x:Name="SourceBox" PlaceholderText="Path or URL of the description" />
-            <Button Grid.Column="1" Margin="6,0,0,0" Click="Browse_OnClick" ToolTip.Tip="Pick a file">...</Button>
+            <Button Grid.Column="1" Margin="6,0,0,0" Click="Browse_OnClick" ToolTip.Tip="Pick a file">Browse...</Button>
         </Grid>
         <StackPanel Spacing="6">
             <TextBlock Classes="Section" Text="FILES" />
