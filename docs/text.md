@@ -1,0 +1,47 @@
+# Text
+
+[← DevToolsHub](../README.md) · [Using the app](using-the-app.md)
+
+JSON, YAML, XML, regular expressions, diffs, cron expressions and lists.
+
+- [JSON formatter](#json-formatter)
+- [JSON ⇄ YAML](#json--yaml)
+- [Regex tester](#regex-tester)
+- [Compare texts](#compare-texts)
+- [Cron expressions](#cron-expressions)
+- [XML and XPath](#xml-and-xpath)
+- [Text and lists](#text-and-lists)
+
+## JSON formatter
+
+Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts comments and trailing commas, and says on which line an error is. **JSONPath** queries it as you type (`$..id`, `$.items[0]`, `$..book[?@.price < 10].title`, with `length()`, `count()`, `match()` and `search()`), showing where each match is; **Copy matches** gives them as one JSON array.
+
+## JSON ⇄ YAML
+
+JSON to YAML and YAML to JSON, the direction picked from what you paste: Azure DevOps pipelines, docker-compose, OpenAPI files. Reads comments, block and flow styles, `|` and `>` texts, anchors and `<<` merges and several documents; plain values follow YAML 1.2, so `yes` stays text. Says on which line YAML goes wrong. Its own reader: no YAML package.
+
+![An Azure DevOps pipeline turned into JSON](images/json-yaml.png)
+
+## Regex tester
+
+.NET regular expressions with the options (ignore case, multiline...), matches highlighted in the text, named and numbered groups, replace with `$1`/`${name}`, and the pattern copied as a C# string. Runs with a timeout.
+
+![Regex tester](images/regex.png)
+
+## Compare texts
+
+Line by line diff of two texts or files (open or drop them, two at once fills both sides), ignoring case or whitespace if you want, with only the changes and some context or everything. In a changed line the words that changed are highlighted, so one new value in a long connection string stands out.
+
+![Compare texts with the changed words highlighted](images/text-diff.png)
+
+## Cron expressions
+
+What a cron expression means in plain English and its next runs in local time. 5 fields or 6 with seconds (Quartz, Hangfire), names like `MON` and macros like `@daily`.
+
+## XML and XPath
+
+Formats or minifies XML (`.csproj`, `web.config`, `.resx`, SOAP) and runs XPath on it, with the document's namespaces ready to use (the default one as `x:`).
+
+## Text and lists
+
+Case for each line (camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE...), sort, remove duplicates or empty lines, trim, number; counts of characters, words, lines and bytes. **Compare lists** shows what is only in A, only in B and in both.

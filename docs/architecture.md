@@ -1,0 +1,38 @@
+# How it's built
+
+[← DevToolsHub](../README.md)
+
+- `src/DevToolsHub`: the shell. Side bar, search, favourites, theme, status bar, settings file, updates.
+- `src/DevToolsHub.Abstractions`: the contract with the modules (`IToolModule`, `IToolHost`, settings, dialogs, clipboard, status messages). No UI framework, no packages.
+- `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads OpenAPI descriptions with Microsoft.OpenApi, test coverage keeps its history with EF Core and SQLite, the connection test uses Microsoft.Data.SqlClient).
+- `src/Modules/<Name>/DevToolsHub.<Name>.UI`: its view models and Avalonia views.
+- `external/AppKit`: shared updater and helpers ([archteck/AppKit](https://github.com/archteck/AppKit)), as a git submodule.
+
+A module is a class that implements `IToolModule`:
+
+```csharp
+public sealed class PasswordGeneratorTool : IToolModule
+{
+    public string Id => "password-generator";
+    public string Title => "Password generator";
+    public string Description => "Random passwords of the length and characters you choose";
+    public ToolGroup Group => ToolGroup.Generate;
+    public string Badge => "**";
+    public IReadOnlyList<string> Keywords { get; } = ["password", "random", "secret"];
+    public object CreateViewModel(IToolHost host) => new PasswordGeneratorViewModel(host);
+}
+```
+
+The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a module's view model the first time it's opened, and shows it with the view of the same name (`XxxViewModel` → `XxxView`).
+
+## Building and testing
+
+```bash
+git clone --recurse-submodules https://github.com/archteck/DevToolsHub.git
+cd DevToolsHub
+dotnet build
+dotnet test
+dotnet run --project src/DevToolsHub
+```
+
+Needs the .NET 11 SDK. Releases are built by GitHub Actions for Windows, Linux and macOS when a `v*` tag is pushed.

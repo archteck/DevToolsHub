@@ -1,0 +1,50 @@
+# Encode and convert
+
+[← DevToolsHub](../README.md) · [Using the app](using-the-app.md)
+
+Small converters: Base64, tokens, timestamps, certificates, number bases, compression and string literals.
+
+- [File ↔ Base64](#file--base64)
+- [Text encoder](#text-encoder)
+- [JWT decoder](#jwt-decoder)
+- [Timestamps](#timestamps)
+- [String escaper](#string-escaper)
+- [Certificates](#certificates)
+- [Number bases](#number-bases)
+- [GZip and Brotli](#gzip-and-brotli)
+
+## File ↔ Base64
+
+Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a data URI to get the file back: the type is recognised from its first bytes (PNG, JPEG, PDF, ZIP, JSON...), and you see it before saving: images, text (JSON formatted) and the list of files of a ZIP (`.nupkg`, `.docx` too). Save it with the right extension, then **Open** it in its app or **Show in folder**; **Open** also works without saving (a copy in the temp folder).
+
+![Base64 to a file, with the files of a ZIP listed before saving](images/base64-preview.png)
+
+## Text encoder
+
+Text to and from Base64, Base64URL, URL encoding, HTML entities, hex (UTF-8) and Unicode escapes, as you type. **Swap** takes the result back as the input.
+
+## JWT decoder
+
+Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. The signature is not checked: that needs the issuer's key.
+
+![JWT decoder](images/jwt.png)
+
+## Timestamps
+
+Unix seconds, milliseconds or microseconds, .NET ticks or a date, shown as ISO 8601 (UTC and local), RFC 1123, ticks and "3 days ago".
+
+## String escaper
+
+Text to a string literal and back for C# (`"..."` and `@"..."`), JSON, SQL (`N'...'`), XML/HTML, regex and CSV, with or without the quotes. Unescaping takes the literal as it is in the code, quotes included.
+
+## Certificates
+
+Open or drop a `.cer`, `.crt`, `.pem`, `.pfx` or `.p12` (or paste PEM) to see subject, issuer, validity (with a warning before it expires), thumbprints, SANs, key and usages. Passwords for `.pfx` are only kept in memory.
+
+## Number bases
+
+Decimal, hex, binary and octal of numbers of any size (`0xFF`, `0b1010`, `FFh`), and the same bits read as `int` and `long`.
+
+## GZip and Brotli
+
+Text to compressed Base64 and back with GZip, Deflate, zlib or Brotli; the format of pasted data is recognised.
