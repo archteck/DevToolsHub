@@ -129,3 +129,15 @@ public sealed class HubV18Tests : IDisposable
         public bool StartUpdaterAndExit(string extractedDir) => false;
     }
 }
+
+public sealed class AssemblyInfoExampleTests
+{
+    [Fact]
+    public void ExampleAssemblyIsAFileOnDisk()
+    {
+        var path = AssemblyInfoViewModel.FindExampleAssembly();
+
+        Assert.NotNull(path);
+        Assert.True(File.Exists(path));
+    }
+}
