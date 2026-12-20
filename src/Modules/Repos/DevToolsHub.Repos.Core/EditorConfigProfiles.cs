@@ -5,6 +5,7 @@ public enum EditorConfigChangeKind
     Added,
     Changed,
     Kept,
+    Removed,
 }
 
 /// <summary>What a profile does to one key: adds it, changes its value, or leaves the file's own value.</summary>
@@ -14,6 +15,7 @@ public sealed record EditorConfigChange(string Section, string Key, string? Old,
     {
         EditorConfigChangeKind.Added => $"[{Section}] {Key} = {New}",
         EditorConfigChangeKind.Changed => $"[{Section}] {Key}: {Old} → {New}",
+        EditorConfigChangeKind.Removed => $"[{Section}] {Key} = {Old} (removed)",
         _ => $"[{Section}] {Key} = {Old} (the profile has {New})",
     };
 }
@@ -408,6 +410,81 @@ public static class EditorConfigProfiles
     }
 
     private static string NormalGlob(string glob) => glob.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+
+    /// <summary>Every key the app's profiles write, by section ("*.cs" + key): the keys a switch may take out.</summary>
+    private static readonly Lazy<HashSet<string>> s_profileKeys = new(() =>
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in All)
+        {
+            AddKeys(keys, EditorConfigDocument.Parse(profile.Text));
+        }
+
+        return keys;
+    });
+
+    private static void AddKeys(HashSet<string> keys, EditorConfigDocument doc)
+    {
+        foreach (var section in doc.Sections)
+        {
+            foreach (var property in doc.Properties(section.Index))
+            {
+                keys.Add(NormalGlob(section.Glob) + "\n" + property.Key);
+            }
+        }
+    }
+
+    /// <summary>What switching to <paramref name="profileText"/> would change, without changing <paramref name="doc"/>.</summary>
+    public static IReadOnlyList<EditorConfigChange> PreviewSwitch(EditorConfigDocument doc, string profileText, bool keepOwnKeys)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        return SwitchTo(EditorConfigDocument.Parse(doc.ToString()), profileText, keepOwnKeys);
+    }
+
+    /// <summary>
+    /// Makes the file the profile: its keys get the profile's values, and the keys the profile doesn't have go
+    /// (with the comments that described them, and the sections left empty). That is how a file goes down from
+    /// Strict or Hardened to Modern or the basics. With <paramref name="keepOwnKeys"/>, keys none of the app's
+    /// profiles write (the file's own) stay.
+    /// </summary>
+    public static IReadOnlyList<EditorConfigChange> SwitchTo(EditorConfigDocument doc, string profileText, bool keepOwnKeys)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        var changes = Merge(doc, profileText, overwrite: true).ToList();
+        var profile = EditorConfigDocument.Parse(profileText);
+        var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        AddKeys(wanted, profile);
+        var known = new HashSet<string>(s_profileKeys.Value, StringComparer.OrdinalIgnoreCase);
+        known.UnionWith(wanted);
+        var profileGlobs = profile.Sections.Where(s => !s.IsPreamble).Select(s => NormalGlob(s.Glob)).ToHashSet(StringComparer.Ordinal);
+
+        var removed = new List<EditorConfigChange>();
+        foreach (var section in doc.Sections.Where(s => !s.IsPreamble).Reverse())
+        {
+            var glob = NormalGlob(section.Glob);
+            foreach (var property in doc.Properties(section.Index).Reverse())
+            {
+                var id = glob + "\n" + property.Key;
+                if (wanted.Contains(id) || (keepOwnKeys && !known.Contains(id)))
+                {
+                    continue;
+                }
+
+                doc.RemoveLine(property.LineNumber);
+                removed.Add(new EditorConfigChange(section.Glob, property.Written, property.Value, string.Empty, EditorConfigChangeKind.Removed));
+            }
+
+            if (doc.Properties(section.Index).Count == 0 && !profileGlobs.Contains(glob))
+            {
+                doc.RemoveSection(section.Index);
+            }
+        }
+
+        doc.TidyBlankLines();
+        removed.Reverse();
+        changes.AddRange(removed);
+        return changes;
+    }
 
     /// <summary>
     /// What applying <paramref name="profileText"/> would change, without changing <paramref name="doc"/>.

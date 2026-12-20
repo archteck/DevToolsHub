@@ -7,8 +7,15 @@ using DevToolsHub.Views;
 namespace DevToolsHub.Services;
 
 /// <summary>File pickers of the main window.</summary>
-public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
+public sealed class DialogService(Func<TopLevel?> topLevel, Func<string?>? workspaceFolder = null) : IDialogService
 {
+    /// <summary>Pickers open in the workspace (the folder of the user's repositories) unless the tool names another folder.</summary>
+    private async Task<IStorageFolder?> StartAsync(TopLevel top, string? folder)
+    {
+        folder = !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) ? folder : workspaceFolder?.Invoke();
+        return folder is not null && Directory.Exists(folder) ? await top.StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+    }
+
     public async Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null)
     {
         if (topLevel() is not { } top)
@@ -21,6 +28,7 @@ public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
             Title = title,
             AllowMultiple = false,
             FileTypeFilter = ToFileTypes(filters),
+            SuggestedStartLocation = await StartAsync(top, null),
         });
         return files.Count > 0 ? files[0].TryGetLocalPath() : null;
     }
@@ -37,6 +45,7 @@ public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
             Title = title,
             SuggestedFileName = suggestedFileName,
             FileTypeChoices = ToFileTypes(filters),
+            SuggestedStartLocation = await StartAsync(top, null),
         });
         return file?.TryGetLocalPath();
     }
@@ -48,11 +57,7 @@ public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
             return null;
         }
 
-        var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
-        if (startFolder is not null && Directory.Exists(startFolder))
-        {
-            options.SuggestedStartLocation = await top.StorageProvider.TryGetFolderFromPathAsync(startFolder);
-        }
+        var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false, SuggestedStartLocation = await StartAsync(top, startFolder) };
 
         var folders = await top.StorageProvider.OpenFolderPickerAsync(options);
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
@@ -118,4 +123,7 @@ public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IC
     public IClipboardService Clipboard { get; } = clipboard;
 
     public INotifier Notifier { get; } = notifier;
+
+    /// <summary>The same host for one tool, with its own view of the workspace (let go when the tool closes).</summary>
+    public ToolHost WithWorkspace(IWorkspace toolWorkspace) => new(Settings, Dialogs, Clipboard, Notifier, Shortcuts, toolWorkspace);
 }

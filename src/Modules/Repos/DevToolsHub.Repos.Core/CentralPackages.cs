@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -17,8 +19,43 @@ public sealed record CentralPackage(string Id, string Version, IReadOnlyList<Pro
     public bool HasConflict => Conflicts.Count > 0;
 }
 
-/// <summary>A property every project sets to the same value: it can move to Directory.Build.props.</summary>
-public sealed record CommonProperty(string Name, string Value);
+/// <summary>The value one project gives a property.</summary>
+public sealed record ProjectValue(string Project, string Value);
+
+/// <summary>
+/// A property of the repository's build: one Directory.Build.props sets, or one every project sets (to the same
+/// value or not). It can move to Directory.Build.props, or take a new value (net8.0 to net11.0...).
+/// </summary>
+public sealed record RepoProperty(string Name, string? BuildPropsValue, IReadOnlyList<ProjectValue> ProjectValues, int ProjectCount)
+{
+    /// <summary>The values found: Directory.Build.props's first, then the projects' (each once).</summary>
+    public IReadOnlyList<string> Values { get; } =
+        [.. new[] { BuildPropsValue }.Concat(ProjectValues.Select(p => p.Value)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    public bool IsInBuildProps => BuildPropsValue is not null;
+
+    public bool SetByEveryProject => ProjectCount > 0 && ProjectValues.Count == ProjectCount;
+
+    /// <summary>True when the projects (or the projects and Directory.Build.props) don't agree.</summary>
+    public bool Differs => Values.Count > 1;
+
+    /// <summary>The value to start with: the newest framework, Directory.Build.props's value, or the one most projects use.</summary>
+    public string Value => CentralPackages.IsFrameworkProperty(Name)
+        ? Values.OrderBy(v => CentralPackages.FrameworkVersion(v) ?? new Version(0, 0)).Last()
+        : BuildPropsValue ?? ProjectValues.GroupBy(p => p.Value, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).First().Key;
+
+    /// <summary>Ticked at first: two or more projects repeat the same value, and it isn't in Directory.Build.props yet.</summary>
+    public bool MoveByDefault => !IsInBuildProps && SetByEveryProject && ProjectCount >= 2 && !Differs;
+}
+
+/// <summary>
+/// What to do with a property: <see cref="Move"/> writes <see cref="Value"/> to Directory.Build.props and takes the
+/// property out of the projects; otherwise the projects (and Directory.Build.props, when it has it) get the value.
+/// </summary>
+public sealed record PropertyChoice(string Name, string Value, bool Move);
+
+/// <summary>The global.json to write at the repository's root (or the values to change in the one there).</summary>
+public sealed record GlobalJsonChoice(string SdkVersion, string RollForward, bool AllowPrerelease, bool MicrosoftTestingPlatform);
 
 /// <summary>A file the migration writes: <see cref="Before"/> is null for a new file.</summary>
 public sealed record FileChange(string Path, string? Before, string After)
@@ -31,11 +68,16 @@ public sealed record CentralPackagesAnalysis(
     string Root,
     IReadOnlyList<string> Projects,
     IReadOnlyList<CentralPackage> Packages,
-    IReadOnlyList<CommonProperty> CommonProperties,
+    IReadOnlyList<RepoProperty> CommonProperties,
     IReadOnlyList<string> Warnings,
     bool HasPackagesProps,
-    bool HasBuildProps)
+    bool HasBuildProps,
+    string? GlobalJsonText = null)
 {
+    public bool HasGlobalJson => GlobalJsonText is not null;
+
+    public string GlobalJsonPath => Path.Combine(Root, "global.json");
+
     public string PackagesPropsPath => Path.Combine(Root, "Directory.Packages.props");
 
     public string BuildPropsPath => Path.Combine(Root, "Directory.Build.props");
@@ -129,30 +171,147 @@ public static class CentralPackages
             .OrderBy(p => p.Id, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var common = new List<CommonProperty>();
-        if (projects.Count >= 2)
+        var common = new List<RepoProperty>();
+        var perProject = projects.Select(p => (p.Path, Properties: PlainProperties(p.Doc))).ToList();
+        foreach (var (name, value) in existingProperties)
         {
-            var perProject = projects.Select(p => PlainProperties(p.Doc)).ToList();
-            foreach (var (name, value) in perProject[0])
+            if (!s_perProject.Contains(name))
             {
-                if (s_perProject.Contains(name) || !perProject.TrueForAll(p => p.TryGetValue(name, out var other) && other == value))
-                {
-                    continue;
-                }
+                common.Add(new RepoProperty(name, value, ValuesOf(name), projects.Count));
+            }
+        }
 
-                if (existingProperties.TryGetValue(name, out var already) && already != value)
-                {
-                    warnings.Add($"Every project sets {name} to {value}, but Directory.Build.props says {already}: left in the projects.");
-                    continue;
-                }
+        // Properties every project sets, in the order of the first project: same value or not.
+        foreach (var name in perProject.FirstOrDefault().Properties?.Keys ?? Enumerable.Empty<string>())
+        {
+            if (!s_perProject.Contains(name) && !existingProperties.ContainsKey(name) && perProject.TrueForAll(p => p.Properties.ContainsKey(name)))
+            {
+                common.Add(new RepoProperty(name, null, ValuesOf(name), projects.Count));
+            }
+        }
 
-                common.Add(new CommonProperty(name, value));
+        var globalJson = Path.Combine(root, "global.json");
+        string? globalJsonText = null;
+        if (File.Exists(globalJson))
+        {
+            try
+            {
+                globalJsonText = File.ReadAllText(globalJson);
+            }
+            catch (IOException ex)
+            {
+                warnings.Add($"global.json couldn't be read: {ex.Message}");
             }
         }
 
         return new CentralPackagesAnalysis(root, [.. projects.Select(p => p.Path)], packages, common, warnings,
-            File.Exists(packagesProps), File.Exists(buildProps));
+            File.Exists(packagesProps), File.Exists(buildProps), globalJsonText);
+
+        List<ProjectValue> ValuesOf(string name) =>
+            [.. perProject.Where(p => p.Properties.ContainsKey(name)).Select(p => new ProjectValue(p.Path, p.Properties[name]))];
     }
+
+    /// <summary>The target frameworks to offer: the supported ones, newest first.</summary>
+    public static IReadOnlyList<string> FrameworkSuggestions { get; } = ["net11.0", "net10.0", "net9.0", "net8.0"];
+
+    /// <summary>The rollForward values of global.json, the usual one first.</summary>
+    public static IReadOnlyList<string> RollForwardValues { get; } =
+        ["latestFeature", "latestPatch", "latestMinor", "latestMajor", "patch", "feature", "minor", "major", "disable"];
+
+    public static bool IsFrameworkProperty(string name) =>
+        name.Equals("TargetFramework", StringComparison.OrdinalIgnoreCase) || name.Equals("TargetFrameworks", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The version of a framework moniker: 11.0 for net11.0, 8.0 for net8.0-windows, 3.1 for netcoreapp3.1; the highest of a list.</summary>
+    public static Version? FrameworkVersion(string? moniker)
+    {
+        if (string.IsNullOrWhiteSpace(moniker))
+        {
+            return null;
+        }
+
+        if (moniker.Contains(';', StringComparison.Ordinal))
+        {
+            return moniker.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(FrameworkVersion).OfType<Version>().DefaultIfEmpty().Max();
+        }
+
+        var text = moniker.Trim().ToLowerInvariant();
+        var dash = text.IndexOf('-', StringComparison.Ordinal);
+        text = dash < 0 ? text : text[..dash];
+        text = text.StartsWith("netcoreapp", StringComparison.Ordinal) ? text[10..]
+            : text.StartsWith("net", StringComparison.Ordinal) && text.Contains('.', StringComparison.Ordinal) ? text[3..]
+            : string.Empty;
+        return Version.TryParse(text, out var version) ? version : null;
+    }
+
+    /// <summary>The SDK a framework needs: 11.0.100 for net11.0; null when the value isn't a .NET 5+ framework.</summary>
+    public static string? SdkFor(string? framework) =>
+        FrameworkVersion(framework) is { Major: >= 5 } version ? $"{version.Major}.0.100" : null;
+
+    /// <summary>The SDK version a global.json asks for, or null.</summary>
+    public static string? GlobalJsonSdk(string? text)
+    {
+        try
+        {
+            return text is null ? null : ParseJson(text)?["sdk"]?["version"]?.GetValue<string>();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The global.json text: a new file, or the existing one with sdk.version, rollForward and allowPrerelease set
+    /// (and test.runner when asked); its other values stay.
+    /// </summary>
+    public static string GlobalJson(string? existing, GlobalJsonChoice choice)
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        var root = (existing is null ? null : ParseJson(existing)) as JsonObject ?? [];
+        var sdk = root["sdk"] as JsonObject;
+        if (sdk is null)
+        {
+            sdk = [];
+            root["sdk"] = sdk;
+        }
+
+        sdk["version"] = choice.SdkVersion.Trim();
+        sdk["rollForward"] = choice.RollForward;
+        sdk["allowPrerelease"] = choice.AllowPrerelease;
+        if (choice.MicrosoftTestingPlatform)
+        {
+            var test = root["test"] as JsonObject;
+            if (test is null)
+            {
+                test = [];
+                root["test"] = test;
+            }
+
+            test["runner"] = "Microsoft.Testing.Platform";
+        }
+
+        var indent = existing is null ? 2 : IndentOfJson(existing);
+        var text = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, IndentSize = indent });
+        var newLine = existing?.Contains("\r\n", StringComparison.Ordinal) == true ? "\r\n" : "\n";
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", newLine, StringComparison.Ordinal) + newLine;
+
+        static int IndentOfJson(string text)
+        {
+            foreach (var line in text.Split('\n').Skip(1))
+            {
+                var spaces = line.Length - line.TrimStart(' ').Length;
+                if (spaces > 0 && line.Trim().Length > 0)
+                {
+                    return Math.Min(spaces, 8);
+                }
+            }
+
+            return 2;
+        }
+    }
+
+    private static JsonNode? ParseJson(string text) =>
+        JsonNode.Parse(text, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
 
     /// <summary>
     /// The files to write: every project without its versions (and without the moved properties),
@@ -163,8 +322,25 @@ public static class CentralPackages
     {
         ArgumentNullException.ThrowIfNull(analysis);
         ArgumentNullException.ThrowIfNull(propertiesToMove);
-        var moving = analysis.CommonProperties.Where(p => propertiesToMove.Contains(p.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+        var choices = analysis.CommonProperties
+            .Where(p => propertiesToMove.Contains(p.Name, StringComparer.OrdinalIgnoreCase))
+            .Select(p => new PropertyChoice(p.Name, p.Value, Move: true))
+            .ToList();
+        return Plan(analysis, choices, keepOwnVersions);
+    }
+
+    /// <summary>
+    /// The files to write: every project without its versions, Directory.Packages.props with every version, the
+    /// properties as <paramref name="properties"/> says (moved to Directory.Build.props, or given a new value), and
+    /// global.json when <paramref name="globalJson"/> is given.
+    /// </summary>
+    public static IReadOnlyList<FileChange> Plan(CentralPackagesAnalysis analysis, IReadOnlyList<PropertyChoice> properties, bool keepOwnVersions,
+        GlobalJsonChoice? globalJson = null)
+    {
+        ArgumentNullException.ThrowIfNull(analysis);
+        ArgumentNullException.ThrowIfNull(properties);
         var versions = analysis.Packages.ToDictionary(p => p.Id, p => p.Version, StringComparer.OrdinalIgnoreCase);
+        var choices = properties.Where(c => !string.IsNullOrWhiteSpace(c.Value)).ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
         var changes = new List<FileChange>();
 
         foreach (var path in analysis.Projects)
@@ -192,9 +368,21 @@ public static class CentralPackages
 
             foreach (var group in PlainPropertyGroups(doc).ToList())
             {
-                foreach (var property in group.Elements().Where(e => e.Attribute("Condition") is null && moving.Exists(m => m.Name.Equals(e.Name.LocalName, StringComparison.OrdinalIgnoreCase))).ToList())
+                foreach (var property in group.Elements().Where(e => e.Attribute("Condition") is null && !e.HasElements).ToList())
                 {
-                    RemoveWithIndent(property);
+                    if (!choices.TryGetValue(property.Name.LocalName, out var choice))
+                    {
+                        continue;
+                    }
+
+                    if (choice.Move)
+                    {
+                        RemoveWithIndent(property);
+                    }
+                    else if (!string.Equals(property.Value.Trim(), choice.Value.Trim(), StringComparison.Ordinal))
+                    {
+                        property.Value = choice.Value.Trim();
+                    }
                 }
 
                 if (!group.Elements().Any() && !group.Nodes().OfType<XComment>().Any())
@@ -215,9 +403,16 @@ public static class CentralPackages
             changes.Add(PackagesProps(analysis));
         }
 
-        if (moving.Count > 0)
+        var inBuildProps = analysis.CommonProperties.Where(p => p.IsInBuildProps).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toBuildProps = choices.Values.Where(c => c.Move || inBuildProps.Contains(c.Name)).ToList();
+        if (toBuildProps.Count > 0)
         {
-            changes.Add(BuildProps(analysis, moving));
+            changes.Add(BuildProps(analysis, toBuildProps));
+        }
+
+        if (globalJson is not null && !string.IsNullOrWhiteSpace(globalJson.SdkVersion))
+        {
+            changes.Add(new FileChange(analysis.GlobalJsonPath, analysis.GlobalJsonText, GlobalJson(analysis.GlobalJsonText, globalJson)));
         }
 
         return [.. changes.Where(c => c.After != c.Before)];
@@ -377,15 +572,15 @@ public static class CentralPackages
         return new FileChange(path, before, Write(doc, before));
     }
 
-    private static FileChange BuildProps(CentralPackagesAnalysis analysis, IReadOnlyList<CommonProperty> moving)
+    private static FileChange BuildProps(CentralPackagesAnalysis analysis, IReadOnlyList<PropertyChoice> properties)
     {
         var path = analysis.BuildPropsPath;
         if (!analysis.HasBuildProps)
         {
             var text = new StringBuilder("<Project>\n  <PropertyGroup>\n");
-            foreach (var property in moving)
+            foreach (var property in properties)
             {
-                text.Append(CultureInfo.InvariantCulture, $"    <{property.Name}>{Escape(property.Value)}</{property.Name}>\n");
+                text.Append(CultureInfo.InvariantCulture, $"    <{property.Name}>{Escape(property.Value.Trim())}</{property.Name}>\n");
             }
 
             text.Append("  </PropertyGroup>\n</Project>\n");
@@ -395,11 +590,20 @@ public static class CentralPackages
         var before = File.ReadAllText(path);
         var doc = XDocument.Parse(before, LoadOptions.PreserveWhitespace);
         var root = doc.Root!;
-        var existing = PlainProperties(doc);
         var group = PlainPropertyGroups(doc).FirstOrDefault() ?? AddChild(root, new XElement(root.Name.Namespace + "PropertyGroup"), first: true);
-        foreach (var property in moving.Where(p => !existing.ContainsKey(p.Name)))
+        foreach (var property in properties)
         {
-            AddChild(group, new XElement(root.Name.Namespace + property.Name, property.Value));
+            // The last plain one is the one MSBuild keeps.
+            var existing = PlainPropertyGroups(doc).SelectMany(g => g.Elements())
+                .LastOrDefault(e => e.Attribute("Condition") is null && !e.HasElements && e.Name.LocalName.Equals(property.Name, StringComparison.OrdinalIgnoreCase));
+            if (existing is null)
+            {
+                AddChild(group, new XElement(root.Name.Namespace + property.Name, property.Value.Trim()));
+            }
+            else if (!string.Equals(existing.Value.Trim(), property.Value.Trim(), StringComparison.Ordinal))
+            {
+                existing.Value = property.Value.Trim();
+            }
         }
 
         return new FileChange(path, before, Write(doc, before));

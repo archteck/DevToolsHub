@@ -19,6 +19,8 @@ public sealed partial class SolutionRowViewModel(SolutionSummary summary, string
 
     internal static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
+    internal static string Plural(int count, string noun, string plural) => count == 1 ? $"1 {noun}" : $"{count} {plural}";
+
     public string ProjectsText => Summary.Projects.Count == 0 ? "None." : string.Join(Environment.NewLine, Summary.Projects.Order(StringComparer.OrdinalIgnoreCase));
 
     public string ConfigurationsText => Summary.Configurations.Count == 0 ? "Default (Debug, Release)"

@@ -169,6 +169,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.W && e.KeyModifiers == KeyModifiers.Control && DataContext is MainWindowViewModel { HasCurrentTool: true } vm)
+        {
+            vm.CloseToolCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         base.OnKeyDown(e);
     }
 

@@ -257,8 +257,34 @@
             <!-- Details -->
             <Border Grid.Column="4" Classes="Card" Padding="16,12">
                 <Panel>
-                    <DockPanel IsVisible="{Binding IsProfiles}">
-                        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                    <ScrollViewer IsVisible="{Binding IsProfiles}">
+                            <StackPanel Spacing="10" Margin="0,0,10,0">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="Section" Text="SCORE" ToolTip.Tip="How far the file goes on each scale; hover a row for what is still off" />
+                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ScoreSummary}" />
+                                <ItemsControl ItemsSource="{Binding Scores}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EditorConfigScoreRowViewModel">
+                                            <Grid ColumnDefinitions="128,*,62,46" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                                                <TextBlock Text="{Binding Scale}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percent}" Height="6" MinHeight="6" MinWidth="0"
+                                                             VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left"
+                                                        Classes.good="{Binding GradeClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                        Classes.warn="{Binding GradeClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                        Classes.bad="{Binding GradeClass, Converter={x:Static vm:Converters.IsBad}}">
+                                                    <TextBlock Text="{Binding Value}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="3" Classes="Hint" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding ProfileValue}"
+                                                           ToolTip.Tip="The picked profile" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="Hint" FontSize="11" TextWrapping="Wrap"
+                                           Text="Left: this file. Right: the picked profile. A rule the build reports counts whole, one only the editor shows counts half. AnalysisMode and AnalysisLevel in the project files aren't counted." />
+                            </StackPanel>
+                        <StackPanel Spacing="8">
                             <TextBlock Classes="Section" Text="APPLY A PROFILE" />
                             <StackPanel Spacing="4" IsVisible="{Binding HasProfile}">
                                 <TextBlock Classes="Title" TextWrapping="Wrap" Text="{Binding SelectedProfile.Title}" />
@@ -270,22 +296,27 @@
                                              ToolTip.Tip="Keys the file already has keep their values">Add only what the file is missing</RadioButton>
                                 <RadioButton GroupName="ProfileMode" IsChecked="{Binding UseProfileValues}"
                                              ToolTip.Tip="Keys the file already has take the profile's value (a :severity after the value is kept)">Use the profile's values</RadioButton>
+                                <RadioButton GroupName="ProfileMode" IsChecked="{Binding SwitchToProfile}"
+                                             ToolTip.Tip="The file becomes this profile: its values win and the keys it doesn't have are taken out, with their comments. Use it to go down, from Strict or Hardened to Modern or the basics."><TextBlock TextWrapping="Wrap" Text="Switch to this profile (take out what it doesn't have)" /></RadioButton>
+                                <CheckBox Margin="28,0,0,0" IsChecked="{Binding KeepOwnKeys}" IsVisible="{Binding SwitchToProfile}"
+                                          ToolTip.Tip="Keys that none of the profiles write (ones you added yourself) stay in the file">Keep the keys I added myself</CheckBox>
                             </StackPanel>
                             <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding ProfileSummary}" />
                             <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding ApplyProfileCommand}" IsEnabled="{Binding HasProfile}"
                                     ToolTip.Tip="Puts the changes in the editor; Save writes the file">Apply</Button>
                             <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap"
-                                       Text="Comments, other keys and their order stay. Apply only changes the editor: Reload drops it, Save writes it." />
+                                       Text="{Binding ApplyNote}" />
                         </StackPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" Text="{Binding BuildNote}" />
-                        <ScrollViewer>
-                            <ItemsControl ItemsSource="{Binding ProfileChanges}" Margin="0,0,10,0">
+
+                            <TextBlock Classes="Section" Text="CHANGES" IsVisible="{Binding HasProfile}" />
+                            <ItemsControl ItemsSource="{Binding ProfileChanges}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="core:EditorConfigChange">
                                         <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,4">
                                             <Border Classes="Pill" VerticalAlignment="Top" Margin="0,1,6,0"
                                                     Classes.good="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsAdded}}"
-                                                    Classes.warn="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsChanged}}">
+                                                    Classes.warn="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsChanged}}"
+                                                    Classes.bad="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsRemoved}}">
                                                 <TextBlock Text="{Binding Kind}" />
                                             </Border>
                                             <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="11.5" TextWrapping="Wrap" Text="{Binding Display}" />
@@ -293,8 +324,9 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
+                                                    <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap" Text="{Binding BuildNote}" />
+                            </StackPanel>
+                    </ScrollViewer>
 
                     <ScrollViewer IsVisible="{Binding IsNaming}">
                         <StackPanel Spacing="8" Margin="0,0,10,0">

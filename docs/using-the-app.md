@@ -8,7 +8,8 @@
 - **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them.
 - **Home** (click the logo): every tool by group, with the shortcuts below. The app opens on it the first time.
 - **Try an example** (above most small tools) fills the tool with a made-up sample, so you can see what it does before you paste your own.
-- **Workspace**: the folder that holds your repositories, picked once in the side bar. EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all.
+- **Workspace**: the folder that holds your repositories, picked once in the side bar. EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all. File and folder pickers (Test coverage's solution, the API client's OpenAPI file and output folder, appsettings, `web.config`...) open in it.
+- **Close a tool** with the **✕** next to its title, or **Ctrl+W**: it asks first if it has unsaved work, lets go of its memory, files and processes, and the home page shows. Opening it again starts it fresh.
 - **Groups** in the side bar fold away with a click on their title.
 - **Settings** (under the side bar) turns off the tools you don't use, one by one or a whole group: they leave the side bar, the home page, search, Recent and paste anything, and are never loaded. A tool turned off while open is closed and lets go of its memory.
 - **Recent**: the last tools you used, as tiles under the search box.

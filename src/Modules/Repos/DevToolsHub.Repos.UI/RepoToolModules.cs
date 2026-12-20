@@ -87,14 +87,15 @@ public sealed class CentralPackagesTool : IToolModule
 
     public string Title => "Central package versions";
 
-    public string Description => "Move package versions to Directory.Packages.props and shared properties to Directory.Build.props";
+    public string Description => "Move package versions to Directory.Packages.props and shared properties to Directory.Build.props, change the target framework, write global.json";
 
     public ToolGroup Group => ToolGroup.DotnetProject;
 
     public string Badge => "CPM";
 
     public IReadOnlyList<string> Keywords { get; } =
-        ["central package management", "cpm", "directory.packages.props", "directory.build.props", "packageversion", "versions", "csproj", "nuget", "props"];
+        ["central package management", "cpm", "directory.packages.props", "directory.build.props", "packageversion", "versions", "csproj", "nuget", "props",
+         "target framework", "targetframework", "retarget", "upgrade", "net11", "global.json", "sdk"];
 
     public object CreateViewModel(IToolHost host) => new CentralPackagesViewModel(host);
 }
