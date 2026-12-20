@@ -66,7 +66,60 @@ public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolVie
         Filter();
     }
 
-    protected override string? Example => typeof(ToolExamples).Assembly.Location;
+    private static readonly Lazy<string?> ExampleAssembly = new(FindExampleAssembly);
+
+    protected override string? Example => ExampleAssembly.Value;
+
+    /// <summary>
+    /// A managed .dll that is on disk: one of the app's own when it runs from a build folder,
+    /// otherwise one from an installed .NET runtime (a single-file release has no .dll beside it).
+    /// </summary>
+    internal static string? FindExampleAssembly()
+    {
+        var own = System.IO.Path.Combine(AppContext.BaseDirectory, "DevToolsHub.Toolbox.Core.dll");
+        if (File.Exists(own))
+        {
+            return own;
+        }
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string?[] roots =
+        [
+            Environment.GetEnvironmentVariable("DOTNET_ROOT"),
+            string.IsNullOrEmpty(programFiles) ? null : System.IO.Path.Combine(programFiles, "dotnet"),
+            string.IsNullOrEmpty(home) ? null : System.IO.Path.Combine(home, ".dotnet"),
+            "/usr/share/dotnet",
+            "/usr/lib/dotnet",
+            "/usr/local/share/dotnet",
+        ];
+
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrEmpty(root))
+            {
+                continue;
+            }
+
+            var shared = System.IO.Path.Combine(root, "shared", "Microsoft.NETCore.App");
+            if (!Directory.Exists(shared))
+            {
+                continue;
+            }
+
+            var found = Directory.EnumerateDirectories(shared)
+                .Select(folder => System.IO.Path.Combine(folder, "System.Text.Json.dll"))
+                .Where(File.Exists)
+                .OrderByDescending(file => file, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
 
     protected override void OnPaste(string text)
     {

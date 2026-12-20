@@ -35,3 +35,7 @@ jobs:
 
             - name: Test
               run: dotnet test --no-build -c Release
+
+            # The release publishes a single-file app, which turns on more analyzers (IL3000 and friends)
+            - name: Publish (single file, as the release does)
+              run: dotnet publish src/DevToolsHub/DevToolsHub.csproj -c Release -o publish --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=true -r linux-x64
