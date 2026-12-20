@@ -522,7 +522,7 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
     [RelayCommand]
     private async Task CopyVariablesAsync(string? shell)
     {
-        if (SelectedProfile is not { } profile || !profile.Variables.Any())
+        if (SelectedProfile is not { } profile || profile.Variables.Count == 0)
         {
             return;
         }
