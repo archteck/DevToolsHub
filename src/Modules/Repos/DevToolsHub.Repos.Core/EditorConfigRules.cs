@@ -8,6 +8,7 @@ public enum EditorConfigCategory
     DotnetStyle,
     CSharpStyle,
     Analyzers,
+    AnalyzerOptions,
 }
 
 /// <summary>
@@ -63,6 +64,7 @@ public static class EditorConfigRules
         EditorConfigCategory.DotnetStyle => ".NET code style",
         EditorConfigCategory.CSharpStyle => "C# code style",
         EditorConfigCategory.Analyzers => "Analyzer severities",
+        EditorConfigCategory.AnalyzerOptions => "Analyzer options",
         _ => category.ToString(),
     };
 
@@ -70,7 +72,44 @@ public static class EditorConfigRules
 
     private static readonly Dictionary<string, EditorConfigRule> ByKey = All.ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
 
-    public static EditorConfigRule? Find(string key) => ByKey.GetValueOrDefault(key.Trim());
+    public static EditorConfigRule? Find(string key)
+    {
+        key = key.Trim();
+        if (ByKey.TryGetValue(key, out var rule))
+        {
+            return rule;
+        }
+
+        // dotnet_code_quality.CA1062.api_surface: the option of one rule, described by dotnet_code_quality.api_surface.
+        var parts = key.Split('.');
+        if (parts.Length == 3 && parts[0].Equals("dotnet_code_quality", StringComparison.OrdinalIgnoreCase)
+            && ByKey.TryGetValue($"dotnet_code_quality.{parts[2]}", out var general))
+        {
+            var id = parts[1].ToUpperInvariant();
+            return general with { Key = $"dotnet_code_quality.{id}.{parts[2]}", Title = $"{id}: {general.Title}" };
+        }
+
+        return null;
+    }
+
+    /// <summary>The Microsoft page of a CA, IDE, CS or IL rule, or null.</summary>
+    public static string? DocsUrl(string? id)
+    {
+        if (string.IsNullOrEmpty(id) || id.Length < 3 || !id.All(char.IsLetterOrDigit))
+        {
+            return null;
+        }
+
+        var lower = id.ToLowerInvariant();
+        return lower switch
+        {
+            _ when lower.StartsWith("ca", StringComparison.Ordinal) => $"https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/{lower}",
+            _ when lower.StartsWith("ide", StringComparison.Ordinal) => $"https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/{lower}",
+            _ when lower.StartsWith("il", StringComparison.Ordinal) => $"https://learn.microsoft.com/dotnet/core/deploying/single-file/warnings/{lower}",
+            _ when lower.StartsWith("cs", StringComparison.Ordinal) => $"https://learn.microsoft.com/dotnet/csharp/misc/{lower}",
+            _ => null,
+        };
+    }
 
     public static string DiagnosticKey(string id) => $"dotnet_diagnostic.{id.Trim()}.severity";
 
@@ -128,6 +167,9 @@ public static class EditorConfigRules
                 "var title = \"Dune\";", "var title = \"Dune\";····"),
             Flag("insert_final_newline", G, "New line at the end", "Ends the file with a line break when saving.", false, null,
                 "}\n⏎", "}"),
+
+            Flag("generated_code", G, "Generated code", "Marks the files as generated: the analyzers and code style rules leave them alone. Usually in a section such as [*.{g,generated,designer}.cs].", false, null,
+                "// Bookstore.g.cs: no warnings", "// Bookstore.cs: checked as usual"),
 
             // ---------------------------------------------------------------- .NET formatting
             Flag("dotnet_sort_system_directives_first", DF, "System usings first", "Sorts the System.* usings before the others when usings are sorted.", true, "IDE0055",
@@ -204,6 +246,15 @@ public static class EditorConfigRules
             Flag("csharp_space_between_square_brackets", CF, "Spaces inside [ ]", "Spaces inside non-empty square brackets.", false, "IDE0055", "var first = books[ 0 ];", "var first = books[0];"),
             Flag("csharp_space_around_declaration_statements", CF, "Keep extra spaces in declarations", "false removes extra spaces in declarations; true leaves them.", false, "IDE0055",
                 "int    pages   = 412;", "int pages = 412;"),
+
+            Flag("csharp_space_before_dot", CF, "Space before a dot", "A space before the dot of a member access.", false, "IDE0055", "book .Title", "book.Title"),
+            Flag("csharp_space_before_semicolon_in_for_statement", CF, "Space before ; in for", "A space before each semicolon of a for statement.", false, "IDE0055",
+                "for (var i = 0 ; i < 10 ; i++)", "for (var i = 0; i < 10; i++)"),
+            Flag("csharp_space_between_empty_square_brackets", CF, "Space inside empty [ ]", "A space inside empty square brackets.", false, "IDE0055", "var shelves = new int[ ] { 1, 2 };", "var shelves = new int[] { 1, 2 };"),
+            Flag("csharp_space_between_method_call_empty_parameter_list_parentheses", CF, "Space inside an empty call ( )", "A space inside the parentheses of a call without arguments.", false, "IDE0055",
+                "Restock( );", "Restock();"),
+            Flag("csharp_space_between_method_declaration_empty_parameter_list_parentheses", CF, "Space inside an empty declaration ( )", "A space inside the parentheses of a method without parameters.", false, "IDE0055",
+                "void Restock( )", "void Restock()"),
 
             // ---------------------------------------------------------------- C# formatting: wrapping and usings
             Flag("csharp_preserve_single_line_statements", CF, "Keep statements on one line", "Leaves several statements on one line as they are.", true, "IDE0055",
@@ -388,6 +439,58 @@ public static class EditorConfigRules
             Flag("csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental", CS, "Line break after : base()", "false flags a constructor initializer whose colon ends the line.", true, "IDE2004",
                 "public Novel(string title) :\n    base(title)", "public Novel(string title)\n    : base(title)"),
 
+            Flag("csharp_style_allow_blank_line_after_token_in_conditional_expression_experimental", CS, "Line break after ? and :", "false flags a conditional expression whose ? or : ends the line.", true, "IDE2005",
+                "var label = inStock ?\n    \"Buy\" :\n    \"Order\";", "var label = inStock\n    ? \"Buy\"\n    : \"Order\";"),
+            Flag("csharp_style_allow_blank_line_after_token_in_arrow_expression_clause_experimental", CS, "Line break after =>", "false flags an expression body whose => ends the line.", true, "IDE2006",
+                "public int Total() =>\n    Price + Tax;", "public int Total()\n    => Price + Tax;"),
+
+            // ---------------------------------------------------------------- Visual Basic code style
+            new("visual_basic_preferred_modifier_order", DS, "VB modifier order", "The order Visual Basic modifiers are written in (a comma list).",
+                ["partial,default,private,protected,public,friend,notoverridable,overridable,mustoverride,overloads,overrides,mustinherit,notinheritable,static,shared,shadows,readonly,writeonly,dim,const,withevents,widening,narrowing,custom,async,iterator"], null, "IDE0036", Ex()) { FreeText = true },
+            Flag("visual_basic_style_prefer_isnot_expression", DS, "VB: IsNot", "x IsNot Nothing instead of Not x Is Nothing.", true, "IDE0084",
+                "If book IsNot Nothing Then", "If Not book Is Nothing Then"),
+            Flag("visual_basic_style_prefer_simplified_object_creation", DS, "VB: As New", "Dim b As New Book() instead of Dim b As Book = New Book().", true, "IDE0140",
+                "Dim book As New Book()", "Dim book As Book = New Book()"),
+            Choice("visual_basic_style_unused_value_assignment_preference", DS, "VB: values never read", "A value assigned and never read goes to a discard or a named unused variable.",
+                ["unused_local_variable", "discard_variable"], "unused_local_variable", "IDE0059"),
+            Choice("visual_basic_style_unused_value_expression_statement_preference", DS, "VB: results never used", "A call whose result is ignored is written with a named unused variable.",
+                ["unused_local_variable"], "unused_local_variable", "IDE0058"),
+
+            // ---------------------------------------------------------------- IDE behaviour (Visual Studio)
+            Choice("dotnet_member_insertion_location", DS, "Where generated members go", "Where Visual Studio's quick actions put new members: next to members of the same kind, or at the end.",
+                ["with_other_members_of_the_same_kind", "at_the_end"], "with_other_members_of_the_same_kind", null),
+            Choice("dotnet_property_generation_behavior", DS, "Generated properties", "Whether Visual Studio's 'generate property' writes an auto-property or one that throws.",
+                ["prefer_throwing_properties", "prefer_auto_properties"], "prefer_throwing_properties", null,
+                ("prefer_auto_properties", "public string Title { get; set; }"), ("prefer_throwing_properties", "public string Title { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }")),
+            Flag("dotnet_search_reference_assemblies", DS, "Search reference assemblies", "Whether 'add using' and other fixes also look in reference assemblies.", true, null,
+                "// Add using System.Text.Json; offered for JsonSerializer", "// only the project's own references"),
+            Flag("dotnet_hide_advanced_members", DS, "Hide advanced members", "Whether IntelliSense hides members marked [EditorBrowsable(Advanced)].", false, null,
+                "// IntelliSense hides advanced members", "// IntelliSense shows every member"),
+
+            // ---------------------------------------------------------------- analyzer options
+            Choice("dotnet_code_quality.api_surface", EditorConfigCategory.AnalyzerOptions, "Which API the rules check", "The visibility the API rules (CA1000, CA1062, CA1707...) look at. A rule of its own: dotnet_code_quality.CA1062.api_surface.",
+                ["public", "internal", "private", "all", "public, internal"], "public", null),
+            new("dotnet_code_quality.excluded_symbol_names", EditorConfigCategory.AnalyzerOptions, "Symbols left out", "Names the rules skip, separated by |: Validate|M:Bookstore.Shop.Sell(Bookstore.Book). Usually per rule: dotnet_code_quality.CA1062.excluded_symbol_names.",
+                ["Validate|Check"], null, null, Ex()) { FreeText = true },
+            new("dotnet_code_quality.excluded_type_names_with_derived_types", EditorConfigCategory.AnalyzerOptions, "Types left out, with derived types", "Types (and the types that derive from them) the rules skip, separated by |.",
+                ["T:Bookstore.Legacy.BaseController"], null, null, Ex()) { FreeText = true },
+            new("dotnet_code_quality.null_check_validation_methods", EditorConfigCategory.AnalyzerOptions, "Null-check helpers", "Methods that validate arguments, so CA1062 counts them as a null check: Guard.NotNull|Ensure.NotNull.",
+                ["Guard.NotNull"], null, null, Ex()) { FreeText = true },
+            Flag("dotnet_code_quality.exclude_extension_method_this_parameter", EditorConfigCategory.AnalyzerOptions, "Skip the this of extension methods", "CA1062 doesn't check the this parameter of extension methods.", false, null,
+                "public static int Pages(this Book book) => book.Pages; // not flagged", "public static int Pages(this Book book) => book.Pages; // CA1062"),
+            Choice("dotnet_code_quality.output_kind", EditorConfigCategory.AnalyzerOptions, "Kinds of output", "The kinds of project a rule runs in, for example CA2007 only in libraries: DynamicallyLinkedLibrary.",
+                ["DynamicallyLinkedLibrary", "ConsoleApplication", "WindowsApplication", "DynamicallyLinkedLibrary, ConsoleApplication"], null, null),
+            Choice("dotnet_code_quality.dispose_analysis_kind", EditorConfigCategory.AnalyzerOptions, "Dispose analysis", "Which paths CA2000 and CA2213 follow when looking for objects not disposed.",
+                ["NonExceptionPaths", "NonExceptionPathsOnlyNotDisposed", "AllPaths", "AllPathsOnlyNotDisposed"], "NonExceptionPaths", null),
+            Flag("dotnet_code_quality.dispose_ownership_transfer_at_constructor", EditorConfigCategory.AnalyzerOptions, "Constructors take ownership", "Passing a disposable to a constructor hands over disposing it (CA2000).", false, null,
+                "var reader = new StreamReader(File.OpenRead(path)); // the stream isn't flagged", "var reader = new StreamReader(File.OpenRead(path)); // CA2000 on the stream"),
+            Flag("dotnet_code_quality.dispose_ownership_transfer_at_method_call", EditorConfigCategory.AnalyzerOptions, "Calls take ownership", "Passing a disposable to a method hands over disposing it (CA2000).", false, null,
+                "Register(new Timer(...)); // not flagged", "Register(new Timer(...)); // CA2000"),
+            Flag("dotnet_code_quality.enable_platform_analyzer_on_pre_net5_target", EditorConfigCategory.AnalyzerOptions, "Platform checks before .NET 5", "Runs CA1416 (platform compatibility) on projects for older frameworks too.", false, null,
+                "// CA1416 runs on net48 and netstandard2.0", "// CA1416 runs on net5.0 and later only"),
+            Flag("dotnet_public_api_analyzer.require_api_files", EditorConfigCategory.AnalyzerOptions, "Require PublicAPI files", "The public API analyzer (RS0016...) only runs where PublicAPI.Shipped.txt and .Unshipped.txt exist.", false, null,
+                "// projects without PublicAPI.*.txt are reported", "// projects without PublicAPI.*.txt are skipped"),
+
             // ---------------------------------------------------------------- analyzers: whole categories
             new("dotnet_analyzer_diagnostic.severity", EditorConfigCategory.Analyzers, "All analyzer rules", "One severity for every analyzer rule that is on; a rule's own dotnet_diagnostic line wins over it.",
                 DiagnosticSeverities, null, null, Ex()),
@@ -438,6 +541,75 @@ public static class EditorConfigRules
             Analyzer("CS1591", "Missing XML comment", "A public member without /// comments, when the documentation file is generated."),
             Analyzer("CS8618", "Non-nullable property not set", "A non-nullable property or field left null when the constructor ends.", "public string Title { get; set; } // = string.Empty, required or string?"),
             Analyzer("CS8602", "Possible null dereference", "A member of something that may be null is used without a check."),
+            Analyzer("CS8600", "Null to a non-nullable", "A null or maybe-null value is assigned to a non-nullable variable."),
+            Analyzer("CS8603", "Possible null return", "A method that returns a non-nullable type may return null."),
+            Analyzer("CS8604", "Possible null argument", "A maybe-null value is passed where null isn't allowed."),
+            Analyzer("IDE0001", "Simplify names", "System.String where String would do, after a using."),
+            Analyzer("IDE0002", "Simplify member access", "A member reached through more qualification than it needs."),
+            Analyzer("IDE0004", "Unneeded cast", "A cast to the type the value already has.", "var pages = (int)book.Pages;"),
+            Analyzer("IDE0010", "Missing switch cases", "A switch on an enum that doesn't list every value."),
+            Analyzer("IDE0035", "Unreachable code", "Code after a return or throw that never runs."),
+            Analyzer("IDE0051", "Unused private member", "A private member nothing uses."),
+            Analyzer("IDE0052", "Private member never read", "A private field written but never read."),
+            Analyzer("IDE0072", "Missing switch expression arms", "A switch expression on an enum that doesn't list every value."),
+            Analyzer("IDE0080", "Unneeded ! operator", "A null-forgiving ! where the value can't be null."),
+            Analyzer("IDE0100", "Unneeded == true", "if (inStock == true) instead of if (inStock).", "if (inStock == true)"),
+            Analyzer("IDE0110", "Unneeded discard", "A discard pattern that does nothing."),
+            Analyzer("IDE0240", "Unneeded #nullable", "A #nullable directive that changes nothing."),
+            Analyzer("IDE0241", "Unneeded #nullable enable", "#nullable enable in a project where nullable is already on."),
+            Analyzer("IDE0280", "nameof for parameters", "[NotNullIfNotNull(\"book\")] instead of nameof(book)."),
+            Analyzer("IDE1006", "Naming rules", "A name that breaks the naming rules of the file. As a warning, the build reports it."),
+            Analyzer("CA1001", "Own disposable fields: be IDisposable", "A type with disposable fields that isn't IDisposable itself."),
+            Analyzer("CA1008", "Enums need a zero value", "An enum without a None = 0 value."),
+            Analyzer("CA1024", "Use properties", "A GetX() method that could be a property."),
+            Analyzer("CA1040", "No empty interfaces", "Interfaces with no members (use an attribute)."),
+            Analyzer("CA1051", "No visible instance fields", "Public fields instead of properties.", "public string Title; // a property"),
+            Analyzer("CA1054", "URI parameters should not be strings", "string url parameters that could be System.Uri."),
+            Analyzer("CA1056", "URI properties should not be strings", "string Url properties that could be System.Uri."),
+            Analyzer("CA1063", "Implement IDisposable correctly", "Dispose without the Dispose(bool) pattern."),
+            Analyzer("CA1401", "P/Invokes not visible", "DllImport methods should not be public."),
+            Analyzer("CA1501", "Too much inheritance", "A class deep in an inheritance chain."),
+            Analyzer("CA1502", "Too complex", "A method with very high cyclomatic complexity."),
+            Analyzer("CA1505", "Hard to maintain", "Code with a low maintainability index."),
+            Analyzer("CA1506", "Too much class coupling", "A type or method that uses too many other types."),
+            Analyzer("CA1508", "Dead conditional code", "A condition that is always true or always false."),
+            Analyzer("CA1725", "Parameter names match the base", "An override with other parameter names than the base method."),
+            Analyzer("CA1806", "Use method results", "A call whose result is ignored, like int.TryParse or string.Trim().", "title.Trim(); // title = title.Trim()"),
+            Analyzer("CA1816", "Call GC.SuppressFinalize", "Dispose that doesn't call GC.SuppressFinalize(this)."),
+            Analyzer("CA1819", "Properties shouldn't return arrays", "Callers can change the array inside the object."),
+            Analyzer("CA1825", "Use Array.Empty", "new T[0] allocates; Array.Empty<T>() or [] doesn't."),
+            Analyzer("CA1827", "Use Any() instead of Count()", "Count() > 0 walks the whole sequence."),
+            Analyzer("CA1829", "Use Length or Count", "Count() on something that has Length or Count."),
+            Analyzer("CA1845", "Use span-based string.Concat", "Substring in a concatenation allocates."),
+            Analyzer("CA1849", "Await the async method", "A blocking call (.Result, Wait(), Thread.Sleep) in an async method that has an async version."),
+            Analyzer("CA1850", "Use static HashData", "SHA256.Create().ComputeHash(...) instead of SHA256.HashData(...)."),
+            Analyzer("CA1854", "Use TryGetValue", "ContainsKey followed by the indexer looks the key up twice.", "if (prices.ContainsKey(id)) return prices[id];"),
+            Analyzer("CA1859", "Use concrete types", "Private members typed as an interface when the concrete type is faster."),
+            Analyzer("CA1861", "No constant arrays as arguments", "A new array of constants on every call; use a static readonly field."),
+            Analyzer("CA1862", "Case-insensitive comparisons", "ToLower() == x instead of string.Equals(..., OrdinalIgnoreCase)."),
+            Analyzer("CA1869", "Reuse JsonSerializerOptions", "new JsonSerializerOptions() on every call is slow."),
+            Analyzer("CA2008", "Pass a TaskScheduler", "Task.ContinueWith or StartNew without a TaskScheduler."),
+            Analyzer("CA2012", "Use ValueTask correctly", "A ValueTask awaited twice or not awaited."),
+            Analyzer("CA2100", "SQL injection", "SQL built from strings and passed to a command.", "command.CommandText = \"SELECT * FROM Books WHERE Title = '\" + title + \"'\";"),
+            Analyzer("CA2208", "Correct argument exceptions", "ArgumentException with a wrong parameter name or message."),
+            Analyzer("CA2211", "No public static fields", "Non-constant public static fields can be changed by anyone."),
+            Analyzer("CA2213", "Dispose disposable fields", "A disposable field that Dispose doesn't dispose."),
+            Analyzer("CA2214", "No virtual calls in constructors", "A constructor that calls a virtual member."),
+            Analyzer("CA2215", "Call base.Dispose", "Dispose that doesn't call the base class's Dispose."),
+            Analyzer("CA2219", "No exceptions in finally", "An exception thrown from a finally block."),
+            Analyzer("CA2241", "Correct format arguments", "string.Format with the wrong number of arguments.", "string.Format(\"{0} {1}\", title);"),
+            Analyzer("CA2245", "No self-assignment", "A property assigned to itself.", "Title = Title;"),
+            Analyzer("CA2263", "Use the generic overload", "Enum.Parse(typeof(Genre), x) instead of Enum.Parse<Genre>(x)."),
+            Analyzer("CA2300", "Insecure BinaryFormatter", "BinaryFormatter can run code from the data it reads."),
+            Analyzer("CA3075", "Insecure XML processing", "XmlDocument or XmlReader that resolves external entities."),
+            Analyzer("CA5350", "Weak cryptography", "TripleDES, SHA1 or RIPEMD160."),
+            Analyzer("CA5351", "Broken cryptography", "DES, MD5, RC2."),
+            Analyzer("CA5359", "Certificate validation off", "A ServerCertificateValidationCallback that always returns true."),
+            Analyzer("CA5379", "Weak key derivation", "Rfc2898DeriveBytes with SHA1."),
+            Analyzer("IL3000", "Assembly.Location in a single file", "Assembly.Location is empty in a single-file app; use AppContext.BaseDirectory."),
+            Analyzer("IL3001", "Assembly.CodeBase in a single file", "CodeBase and EscapedCodeBase throw in a single-file app."),
+            Analyzer("IL3002", "RequiresAssemblyFiles", "A member that needs the assembly files on disk, called from a single-file app."),
+            Analyzer("IL3003", "RequiresAssemblyFiles mismatch", "An override or implementation whose RequiresAssemblyFiles differs from the base."),
         ]);
 
         return rules;

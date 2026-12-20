@@ -30,7 +30,37 @@ public sealed partial class EditorConfigFolderViewModel(string path, string name
 public sealed record EditorConfigSectionOption(EditorConfigSection Section, string Display);
 
 /// <summary>What the middle list shows: the keys of a category, every key set in the section, or the naming rules.</summary>
-public sealed record EditorConfigCategoryOption(string Title, EditorConfigCategory? Category, bool IsNaming = false, bool IsSet = false);
+public sealed record EditorConfigCategoryOption(string Title, EditorConfigCategory? Category, bool IsNaming = false, bool IsSet = false, bool IsProfiles = false);
+
+/// <summary>A profile in the list: one of the app's, or the SDK's own template (read when first picked).</summary>
+public sealed partial class EditorConfigProfileViewModel(string id, string title, string description, string? text) : ObservableObject
+{
+    public string Id { get; } = id;
+
+    public string Title { get; } = title;
+
+    public string Description { get; } = description;
+
+    /// <summary>The profile's file; null for the SDK template until dotnet new has run.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(SizeText))]
+    private string? _text = text;
+
+    public string SizeText
+    {
+        get
+        {
+            if (Text is null)
+            {
+                return "Made by dotnet new editorconfig when picked";
+            }
+
+            var doc = EditorConfigDocument.Parse(Text);
+            var keys = doc.Sections.Sum(s => doc.Properties(s.Index).Count);
+            var sections = doc.Sections.Count(s => !s.IsPreamble);
+            return $"{keys} settings in {sections} sections";
+        }
+    }
+}
 
 /// <summary>A value and the code that shows it, for the details panel.</summary>
 public sealed record EditorConfigExample(string Value, string Code, bool IsCurrent);
@@ -55,6 +85,17 @@ public sealed partial class EditorConfigRowViewModel : ObservableObject
     public EditorConfigRule? Rule { get; }
 
     public string Title => Rule?.Title ?? Key;
+
+    /// <summary>The Microsoft page of the rule behind this key (CA, IDE, CS, IL), or null.</summary>
+    public string? DocsUrl => EditorConfigRules.DocsUrl(Rule?.DiagnosticId ?? EditorConfigRules.DiagnosticIdOf(Key) ?? CodeQualityId(Key));
+
+    public bool HasDocs => DocsUrl is not null;
+
+    private static string? CodeQualityId(string key)
+    {
+        var parts = key.Split('.');
+        return parts.Length == 3 && parts[0].Equals("dotnet_code_quality", StringComparison.OrdinalIgnoreCase) ? parts[1].ToUpperInvariant() : null;
+    }
 
     public string Description => Rule?.Description ?? "A key this app doesn't know (another tool's, or a newer rule). Its value is kept as it is; change it here or in the text.";
 
@@ -318,11 +359,42 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     public IReadOnlyList<EditorConfigCategoryOption> Categories { get; } =
     [
-        .. Enum.GetValues<EditorConfigCategory>().Where(c => c != EditorConfigCategory.Analyzers).Select(c => new EditorConfigCategoryOption(EditorConfigRules.CategoryTitle(c), c)),
+        new("Profiles", null, IsProfiles: true),
+        .. Enum.GetValues<EditorConfigCategory>().Where(c => c is not (EditorConfigCategory.Analyzers or EditorConfigCategory.AnalyzerOptions))
+            .Select(c => new EditorConfigCategoryOption(EditorConfigRules.CategoryTitle(c), c)),
         new("Naming", null, IsNaming: true),
         new(EditorConfigRules.CategoryTitle(EditorConfigCategory.Analyzers), EditorConfigCategory.Analyzers),
+        new(EditorConfigRules.CategoryTitle(EditorConfigCategory.AnalyzerOptions), EditorConfigCategory.AnalyzerOptions),
         new("Set in this section", null, IsSet: true),
     ];
+
+    public ObservableCollection<EditorConfigProfileViewModel> Profiles { get; } =
+        [.. EditorConfigProfiles.All.Select(p => new EditorConfigProfileViewModel(p.Id, p.Title, p.Description, p.Text))];
+
+    public string BuildNote { get; } = EditorConfigProfiles.BuildNote;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasProfile))]
+    private EditorConfigProfileViewModel? _selectedProfile;
+
+    /// <summary>False: only add what the file lacks (its own values stay). True: the profile's values win.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(KeepMine))]
+    private bool _useProfileValues;
+
+    public bool KeepMine
+    {
+        get => !UseProfileValues;
+        set => UseProfileValues = !value;
+    }
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasChanges))]
+    private IReadOnlyList<EditorConfigChange> _profileChanges = [];
+
+    [ObservableProperty]
+    private string _profileSummary = string.Empty;
+
+    public bool HasProfile => SelectedProfile is not null;
+
+    public bool HasChanges => ProfileChanges.Any(c => c.Kind != EditorConfigChangeKind.Kept);
 
     public string SeverityHelp { get; } = EditorConfigRules.SeverityHelp;
 
@@ -344,7 +416,7 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSection), nameof(SectionHint), nameof(HasSectionHint))]
     private EditorConfigSectionOption? _selectedSection;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsNaming), nameof(IsAnalyzers), nameof(IsRuleList))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsNaming), nameof(IsAnalyzers), nameof(IsRuleList), nameof(IsProfiles))]
     private EditorConfigCategoryOption? _selectedCategory;
 
     [ObservableProperty]
@@ -377,9 +449,11 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     public bool IsNaming => SelectedCategory?.IsNaming == true;
 
+    public bool IsProfiles => SelectedCategory?.IsProfiles == true;
+
     public bool IsAnalyzers => SelectedCategory?.Category == EditorConfigCategory.Analyzers;
 
-    public bool IsRuleList => !IsNaming;
+    public bool IsRuleList => !IsNaming && !IsProfiles;
 
     public bool HasNamingRules => NamingRules.Count > 0;
 
@@ -531,6 +605,10 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         _doc = EditorConfigDocument.Parse(value);
         RefreshSections();
         RefreshValues();
+        if (IsProfiles)
+        {
+            _ = PreviewProfileAsync();
+        }
     }
 
     private void Apply(Action<EditorConfigDocument> change)
@@ -598,7 +676,15 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     partial void OnSelectedSectionChanged(EditorConfigSectionOption? value) => RebuildRows();
 
-    partial void OnSelectedCategoryChanged(EditorConfigCategoryOption? value) => RebuildRows();
+    partial void OnSelectedCategoryChanged(EditorConfigCategoryOption? value)
+    {
+        RebuildRows();
+        if (value?.IsProfiles == true)
+        {
+            SelectedProfile ??= Profiles.FirstOrDefault(p => p.Id == "modern");
+            _ = PreviewProfileAsync();
+        }
+    }
 
     partial void OnSearchChanged(string value) => RebuildRows();
 
@@ -646,6 +732,15 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         else
         {
             var known = EditorConfigRules.All.Where(r => r.Category == category.Category).Select(r => RowFor(r.Key, r)).ToList();
+            if (category.Category == EditorConfigCategory.AnalyzerOptions)
+            {
+                // The options of one rule (dotnet_code_quality.CA1062.api_surface) already in the section come first.
+                var extra = _doc.Properties(SectionIndex).Select(p => p.Key).Distinct(StringComparer.Ordinal)
+                    .Where(k => k.StartsWith("dotnet_code_quality.", StringComparison.Ordinal) && k.Count(c => c == '.') == 2)
+                    .Select(k => RowFor(k, EditorConfigRules.Find(k)));
+                known = [.. extra, .. known];
+            }
+
             if (category.Category == EditorConfigCategory.Analyzers)
             {
                 // Rules this app has no line for, already in the section, come first.
@@ -934,31 +1029,47 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         SelectedRow = Rows.FirstOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
     }
 
-    [RelayCommand]
-    private void UseStarter()
+    // ---------------------------------------------------------------- profiles
+
+    partial void OnSelectedProfileChanged(EditorConfigProfileViewModel? value) => _ = PreviewProfileAsync();
+
+    partial void OnUseProfileValuesChanged(bool value) => _ = PreviewProfileAsync();
+
+    /// <summary>What the picked profile would add and change in the editor's text.</summary>
+    private async Task PreviewProfileAsync()
     {
-        if (Selected is not null)
+        if (SelectedProfile is not { } profile)
         {
-            _rowCache.Clear();
-            Text = EditorConfigDocument.Starter(Environment.NewLine);
-            PickSection();
+            ProfileChanges = [];
+            ProfileSummary = string.Empty;
+            return;
         }
+
+        if (profile.Text is null && !await LoadSdkTemplateAsync(profile).ConfigureAwait(true))
+        {
+            ProfileChanges = [];
+            ProfileSummary = "dotnet new editorconfig didn't work here.";
+            return;
+        }
+
+        if (IsEmpty)
+        {
+            ProfileChanges = EditorConfigProfiles.Preview(EditorConfigDocument.Parse(string.Empty), profile.Text!, overwrite: true);
+            ProfileSummary = $"The file is empty: the profile is written whole, with its comments ({ProfileChanges.Count} settings).";
+            return;
+        }
+
+        ProfileChanges = EditorConfigProfiles.Preview(_doc, profile.Text!, UseProfileValues);
+        var added = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Added);
+        var changed = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Changed);
+        var kept = ProfileChanges.Count(c => c.Kind == EditorConfigChangeKind.Kept);
+        ProfileSummary = added + changed == 0 && kept == 0
+            ? "The file already has everything this profile sets."
+            : $"{added} to add, {changed} to change" + (kept > 0 ? $", {kept} of your values kept" : string.Empty) + ".";
     }
 
-    [RelayCommand]
-    private async Task UseDotnetTemplateAsync()
+    private async Task<bool> LoadSdkTemplateAsync(EditorConfigProfileViewModel profile)
     {
-        if (Selected is null || IsBusy)
-        {
-            return;
-        }
-
-        if (!IsEmpty && !await Host.Dialogs.ConfirmAsync("Replace the text?",
-                "dotnet new editorconfig writes a whole file: what is in the editor now is replaced (the file on disk only changes when you save).", "Replace").ConfigureAwait(true))
-        {
-            return;
-        }
-
         IsBusy = true;
         try
         {
@@ -966,17 +1077,69 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
             if (template is null)
             {
                 Host.Notifier.ShowError(error ?? "dotnet new editorconfig failed.");
-                return;
+                return false;
             }
 
-            _rowCache.Clear();
-            Text = template;
-            PickSection();
-            Host.Notifier.ShowInfo("The .NET defaults are in the editor: check them and Save.");
+            profile.Text = template;
+            return true;
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>Puts the profile in the editor: whole into an empty file, merged into one with text. Save writes it.</summary>
+    [RelayCommand]
+    private async Task ApplyProfileAsync()
+    {
+        if (Selected is null || SelectedProfile is not { } profile)
+        {
+            return;
+        }
+
+        if (profile.Text is null && !await LoadSdkTemplateAsync(profile).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        if (IsEmpty)
+        {
+            _rowCache.Clear();
+            Text = profile.Text!.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", Environment.NewLine, StringComparison.Ordinal);
+            PickSection();
+            Host.Notifier.ShowInfo($"{profile.Title} is in the editor: check it and Save.");
+        }
+        else
+        {
+            IReadOnlyList<EditorConfigChange> changes = [];
+            Apply(d => changes = EditorConfigProfiles.Merge(d, profile.Text!, UseProfileValues));
+            var done = changes.Count(c => c.Kind != EditorConfigChangeKind.Kept);
+            Host.Notifier.ShowInfo(done == 0 ? "Nothing to change." : $"{done} settings from {profile.Title} are in the editor: check them and Save.");
+        }
+
+        await PreviewProfileAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Adds the SDK's template to the profiles once the SDK is found.</summary>
+    partial void OnHasDotnetSdkChanged(bool? value)
+    {
+        if (value == true && Profiles.All(p => p.Id != "sdk"))
+        {
+            Profiles.Insert(2, new EditorConfigProfileViewModel("sdk", "SDK template (dotnet new editorconfig)",
+                "The file the .NET SDK writes: the .NET and C# options at their defaults, with Visual Studio's severities after each value, and its naming rules.", null));
+        }
+    }
+
+    [RelayCommand]
+    private void ShowProfiles() => SelectedCategory = Categories.First(c => c.IsProfiles);
+
+    [RelayCommand]
+    private async Task OpenDocsAsync(string? url)
+    {
+        if (!string.IsNullOrEmpty(url) && !await Host.Dialogs.OpenInSystemAsync(url).ConfigureAwait(true))
+        {
+            Host.Notifier.ShowError($"Couldn't open {url}.");
         }
     }
 

@@ -84,12 +84,9 @@
                     <!-- A folder without a file yet -->
                     <Border DockPanel.Dock="Top" Classes="Banner" Margin="0,0,0,10" IsVisible="{Binding IsEmpty}">
                         <StackPanel Spacing="8">
-                            <TextBlock TextWrapping="Wrap" Text="No .editorconfig here yet. Start from a small file or from the .NET defaults, or add a section below; nothing is written until you Save." />
+                            <TextBlock TextWrapping="Wrap" Text="No .editorconfig here yet. Pick a profile and Apply it (one click gives a complete file), or add a section below. Nothing is written until you Save." />
                             <WrapPanel Classes="Toolbar">
-                                <Button Classes="Small accent" Command="{Binding UseStarterCommand}"
-                                        ToolTip.Tip="root = true, [*] with spaces, UTF-8 and a final new line, 2 spaces for XML and JSON, a [*.cs] section">Start small</Button>
-                                <Button Classes="Small" Command="{Binding UseDotnetTemplateCommand}" IsVisible="{Binding CanUseTemplate}"
-                                        ToolTip.Tip="The .NET SDK's own file, with every .NET and C# option set to its default">dotnet new editorconfig</Button>
+                                <Button Classes="Small accent" Command="{Binding ShowProfilesCommand}">Choose a profile</Button>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -146,6 +143,24 @@
                     </Grid>
 
                     <Panel>
+                        <ListBox Classes="Plain" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+                            <ListBox.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!ShowText" />
+                                    <Binding Path="IsProfiles" />
+                                </MultiBinding>
+                            </ListBox.IsVisible>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditorConfigProfileViewModel">
+                                    <StackPanel Margin="4,6" Spacing="3">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Hint" Text="{Binding SizeText}" />
+                                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Text="{Binding Description}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
                         <TextBox Classes="Mono" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap" Text="{Binding Text}"
                                  IsVisible="{Binding ShowText}" IsEnabled="{Binding HasSelection}" />
 
@@ -235,6 +250,41 @@
             <!-- Details -->
             <Border Grid.Column="4" Classes="Card" Padding="16,12">
                 <Panel>
+                    <DockPanel IsVisible="{Binding IsProfiles}">
+                        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+                            <TextBlock Classes="Section" Text="APPLY A PROFILE" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasProfile}" Text="Pick a profile to see what it would add and change." />
+                            <StackPanel Spacing="4" IsVisible="{Binding !IsEmpty}">
+                                <RadioButton GroupName="ProfileMode" IsChecked="{Binding KeepMine}"
+                                             ToolTip.Tip="Keys the file already has keep their values">Add only what the file is missing</RadioButton>
+                                <RadioButton GroupName="ProfileMode" IsChecked="{Binding UseProfileValues}"
+                                             ToolTip.Tip="Keys the file already has take the profile's value (a :severity after the value is kept)">Use the profile's values</RadioButton>
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding ProfileSummary}" />
+                            <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding ApplyProfileCommand}" IsEnabled="{Binding HasProfile}"
+                                    ToolTip.Tip="Puts the changes in the editor; Save writes the file">Apply</Button>
+                            <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap"
+                                       Text="Comments, other keys and their order stay. Apply only changes the editor: Reload drops it, Save writes it." />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" Text="{Binding BuildNote}" />
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding ProfileChanges}" Margin="0,0,10,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="core:EditorConfigChange">
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+                                            <Border Classes="Pill" VerticalAlignment="Top" Margin="0,1,6,0"
+                                                    Classes.good="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsAdded}}"
+                                                    Classes.warn="{Binding Kind, Converter={x:Static vm:EditorConfigConverters.IsChanged}}">
+                                                <TextBlock Text="{Binding Kind}" />
+                                            </Border>
+                                            <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="11.5" TextWrapping="Wrap" Text="{Binding Display}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+
                     <ScrollViewer IsVisible="{Binding IsNaming}">
                         <StackPanel Spacing="8" Margin="0,0,10,0">
                             <TextBlock Classes="Section" Text="ADD A NAMING RULE" />
@@ -264,6 +314,9 @@
                             <StackPanel Spacing="8" IsVisible="{Binding HasRow}">
                                 <TextBlock Classes="Title" Text="{Binding SelectedRow.Title}" TextWrapping="Wrap" />
                                 <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding SelectedRow.Key}" TextWrapping="Wrap" />
+                                <Button Classes="Small" HorizontalAlignment="Left" IsVisible="{Binding SelectedRow.HasDocs, FallbackValue=False}"
+                                        Command="{Binding OpenDocsCommand}" CommandParameter="{Binding SelectedRow.DocsUrl}"
+                                        ToolTip.Tip="{Binding SelectedRow.DocsUrl}">Microsoft docs</Button>
                                 <TextBlock TextWrapping="Wrap" Text="{Binding SelectedRow.Description}" />
                                 <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedRow.ValuesText}" />
                                 <TextBlock Classes="Hint" FontSize="12" Text="{Binding SelectedRow.DefaultText}" />

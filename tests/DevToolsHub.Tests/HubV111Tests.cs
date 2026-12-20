@@ -252,23 +252,28 @@ public sealed class HubV111Tests : IDisposable
     }
 
     [Fact]
-    public async Task A_folder_without_a_file_starts_from_a_small_file_or_dotnet_new()
+    public async Task A_folder_without_a_file_starts_from_a_profile_or_dotnet_new()
     {
         var dotnet = new FakeDotnet();
         var (vm, _, tools) = await OpenEditorAsync(dotnet);
         Assert.True(vm.CanUseTemplate);
+        Assert.Contains(vm.Profiles, p => p.Id == "sdk");
         vm.Selected = vm.Folders.First(f => f.Name == "Tools");
         await WaitUntil(() => vm.Text.Length == 0);
         Assert.True(vm.IsEmpty);
         Assert.False(vm.IsDirty);
 
-        vm.UseStarterCommand.Execute(null);
+        vm.ShowProfilesCommand.Execute(null);
+        vm.SelectedProfile = vm.Profiles.First(p => p.Id == "essentials");
+        await vm.ApplyProfileCommand.ExecuteAsync(null);
         Assert.True(vm.IsDirty);
-        Assert.Equal("*.cs", vm.SelectedSection?.Section.Glob);
+        Assert.StartsWith("# Editor settings shared", vm.Text, StringComparison.Ordinal); // written whole, comments too
         Assert.Contains("root = true", vm.Text, StringComparison.Ordinal);
 
         vm.Text = string.Empty;
-        await vm.UseDotnetTemplateCommand.ExecuteAsync(null);
+        vm.SelectedProfile = vm.Profiles.First(p => p.Id == "sdk");
+        await WaitUntil(() => vm.SelectedProfile.Text is not null);
+        await vm.ApplyProfileCommand.ExecuteAsync(null);
         Assert.Contains("new editorconfig --force --output", dotnet.Calls.Last(), StringComparison.Ordinal);
         Assert.Equal(dotnet.EditorConfigTemplate, vm.Text);
         Assert.False(File.Exists(Path.Combine(tools, ".editorconfig")));

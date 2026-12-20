@@ -36,7 +36,11 @@ public sealed record EditorConfigSection(int Index, string Glob, int LineNumber)
 }
 
 /// <summary>A <c>key = value</c> line of a section. Keys are compared lower case, as editors do.</summary>
-public sealed record EditorConfigProperty(string Key, string Value, int LineNumber);
+public sealed record EditorConfigProperty(string Key, string Value, int LineNumber)
+{
+    /// <summary>The key as the file writes it (Key is lower case for lookups), e.g. <c>dotnet_diagnostic.CA1000.severity</c>.</summary>
+    public string Written { get; init; } = Key;
+}
 
 /// <summary>
 /// An .editorconfig kept line by line, so that what this app doesn't know (comments, blank lines, other tools' keys,
@@ -164,7 +168,8 @@ public sealed class EditorConfigDocument
         {
             if (PropertyOf(_lines[i]) is { } p)
             {
-                list.Add(new EditorConfigProperty(p.Key, p.Value, i + 1));
+                var t = _lines[i].TrimStart();
+                list.Add(new EditorConfigProperty(p.Key, p.Value, i + 1) { Written = t[..t.IndexOf('=', StringComparison.Ordinal)].Trim() });
             }
         }
 
@@ -234,8 +239,16 @@ public sealed class EditorConfigDocument
 
         if (at == start && section > 0)
         {
-            // An empty section: right under its comments, before the blank lines that end it.
+            // An empty section: right under its comments, before the blank lines (and the next section's comments) that end it.
             at = end;
+            if (end < _lines.Count)
+            {
+                while (at > start && IsComment(_lines[at - 1]))
+                {
+                    at--;
+                }
+            }
+
             while (at > start && _lines[at - 1].Trim().Length == 0)
             {
                 at--;
@@ -272,6 +285,65 @@ public sealed class EditorConfigDocument
 
         _lines.Add($"[{glob}]");
         return Sections.Count - 1;
+    }
+
+    /// <summary>
+    /// The lines of a section as written: the comment lines right above its header, the header and its body,
+    /// without the blank lines and the next section's comments at its end.
+    /// </summary>
+    public IReadOnlyList<string> Block(int section)
+    {
+        if (section <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(section), section, "The top of the file has no block.");
+        }
+
+        var (start, end) = Range(section);
+        var first = start - 1;
+        while (first > 0 && IsComment(_lines[first - 1]))
+        {
+            first--;
+        }
+
+        // The comments that open the next section belong to it.
+        var last = end;
+        if (end < _lines.Count)
+        {
+            while (last > start && IsComment(_lines[last - 1]))
+            {
+                last--;
+            }
+        }
+
+        while (last > start && _lines[last - 1].Trim().Length == 0)
+        {
+            last--;
+        }
+
+        return _lines.GetRange(first, last - first);
+    }
+
+    private static bool IsComment(string line)
+    {
+        var t = line.TrimStart();
+        return t.StartsWith('#') || t.StartsWith(';');
+    }
+
+    /// <summary>Adds lines (a section's block) at the end of the file, after one blank line.</summary>
+    public void AppendBlock(IEnumerable<string> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        while (_lines.Count > 0 && _lines[^1].Trim().Length == 0)
+        {
+            _lines.RemoveAt(_lines.Count - 1);
+        }
+
+        if (_lines.Count > 0)
+        {
+            _lines.Add(string.Empty);
+        }
+
+        _lines.AddRange(lines);
     }
 
     /// <summary>Sets <c>root = true</c> (or takes it out) at the top of the file.</summary>
@@ -319,32 +391,6 @@ public sealed class EditorConfigDocument
 
         File.WriteAllText(PathIn(folder), text.TrimStart('\uFEFF'), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
-
-    /// <summary>A small start: root, the basics for every file, 2 spaces for XML and JSON, and a C# section.</summary>
-    public static string Starter(string newLine = "\n") => string.Join(newLine,
-    [
-        "# Editor settings shared by every IDE: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/code-style-rule-options",
-        "root = true",
-        string.Empty,
-        "# All files",
-        "[*]",
-        "indent_style = space",
-        "indent_size = 4",
-        "charset = utf-8",
-        "insert_final_newline = true",
-        "trim_trailing_whitespace = true",
-        string.Empty,
-        "# XML, project and JSON files",
-        "[*.{xml,csproj,props,targets,config,slnx,json,yml,yaml}]",
-        "indent_size = 2",
-        string.Empty,
-        "# C# files",
-        "[*.cs]",
-        "csharp_style_namespace_declarations = file_scoped",
-        "csharp_prefer_braces = true",
-        "dotnet_sort_system_directives_first = true",
-        string.Empty,
-    ]);
 }
 
 /// <summary>

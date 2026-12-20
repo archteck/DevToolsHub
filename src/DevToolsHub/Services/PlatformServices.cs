@@ -75,6 +75,11 @@ public sealed class DialogService(Func<TopLevel?> topLevel) : IDialogService
             return false;
         }
 
+        if (path.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(path, UriKind.Absolute, out var uri))
+        {
+            return await top.Launcher.LaunchUriAsync(uri);
+        }
+
         return Directory.Exists(path)
             ? await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path))
             : File.Exists(path) && await top.Launcher.LaunchFileInfoAsync(new FileInfo(path));
