@@ -13,3 +13,11 @@ public static class Converters
 
     public static FuncValueConverter<string?, bool> IsInfo { get; } = new(s => s == "info");
 }
+
+/// <summary>Colours of the .editorconfig profile changes.</summary>
+public static class EditorConfigConverters
+{
+    public static FuncValueConverter<DevToolsHub.Repos.Core.EditorConfigChangeKind, bool> IsAdded { get; } = new(k => k == DevToolsHub.Repos.Core.EditorConfigChangeKind.Added);
+
+    public static FuncValueConverter<DevToolsHub.Repos.Core.EditorConfigChangeKind, bool> IsChanged { get; } = new(k => k == DevToolsHub.Repos.Core.EditorConfigChangeKind.Changed);
+}

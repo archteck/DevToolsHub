@@ -28,7 +28,7 @@ public interface IDialogService
     /// <summary>A modal question with a few buttons. Returns the index of the button pressed, or -1 when closed.</summary>
     Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex = 0, int accentIndex = 0);
 
-    /// <summary>Opens a file or folder with the system's default app. False when it couldn't.</summary>
+    /// <summary>Opens a file or folder with the system's default app, or an https:// address in the browser. False when it couldn't.</summary>
     Task<bool> OpenInSystemAsync(string path);
 }
 

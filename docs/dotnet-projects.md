@@ -70,7 +70,23 @@ The `Properties/launchSettings.json` of every project of the workspace: profiles
 
 Creates and edits the `.editorconfig` of the workspace folder, of each repository and of any folder that already has one. The rules come in groups: every editor (indentation, line endings, charset, trailing spaces, final new line), .NET and C# formatting (usings, new lines, indentation, spacing), .NET and C# code style, naming rules and analyzer severities. Each key has a list of the values it takes, what it does, its default, and a piece of code for every value, with the one in use marked. Code-style options also take a severity: written as `dotnet_diagnostic.IDExxxx.severity` (which the build reads too), or after the value (`true:warning`) when the file already does it that way. Analyzer rules (CA, IDE, CS) and whole categories get a severity too, and any rule ID can be added.
 
-Pick the section (`[*]`, `[*.cs]`, `[*.{cs,vb}]`...) the rules go in, or add one; a warning shows when a C# key sits in a section that doesn't match C# files, and when another section sets the same key. Naming rules are edited as a whole (which symbols, which style, which severity), and ready ones can be added: interfaces start with `I`, private fields are `_camelCase`, async methods end with `Async`... A folder without a file starts from a small one or from the SDK's own `dotnet new editorconfig`. **Text** shows the whole file to edit by hand. Comments, blank lines, keys of other tools and the order of the lines are kept as they were, and nothing is written until **Save**.
+Pick the section (`[*]`, `[*.cs]`, `[*.{cs,vb}]`...) the rules go in, or add one; a warning shows when a C# key sits in a section that doesn't match C# files, and when another section sets the same key. Naming rules are edited as a whole (which symbols, which style, which severity), and ready ones can be added: interfaces start with `I`, private fields are `_camelCase`, async methods end with `Async`... A folder without a file starts from a profile. **Text** shows the whole file to edit by hand. Comments, blank lines, keys of other tools and the order of the lines are kept as they were, and nothing is written until **Save**.
+
+### Profiles
+
+**Profiles** gives a good file in one click, or brings an existing one up to it:
+
+- **Basics for every editor**: UTF-8, final new line, no trailing spaces, 4 spaces for code and 2 for project, XML, JSON and YAML files, CRLF for `.cmd`/`.bat` and LF for `.sh`, generated files marked as generated.
+- **.NET defaults, written out**: the basics plus every .NET and C# option at the value .NET uses when nothing is set. Nothing changes, but every rule is in the file, ready to change.
+- **SDK template**: the file `dotnet new editorconfig` writes (shown when a .NET SDK is installed).
+- **Modern C# (recommended)**: the basics plus the style of current .NET code (file-scoped namespaces, `var` where the type is obvious, braces always, collection expressions, pattern matching, naming rules), shown as suggestions in the editor.
+- **Strict**: Modern C# with code style as warnings, security analyzers as errors, reliability, performance and usage analyzers and nullable warnings as warnings, and lighter rules under `tests/`.
+
+On a file that already exists, a profile only adds what is missing and keeps your values, unless **Use the profile's values** is picked; sections it doesn't have are copied with their comments. The list on the right shows every key that will be added, changed or kept before **Apply**, and **Apply** only changes the editor: nothing is written until **Save**. A note says which MSBuild properties (`EnforceCodeStyleInBuild`, `AnalysisLevel`) the build needs to report the rules.
+
+**Analyzer options** sets the options CA rules read (`dotnet_code_quality.api_surface`, `excluded_symbol_names`, `dispose_analysis_kind`...), for every rule or for one (`dotnet_code_quality.CA1062.null_check_validation_methods`). Each CA, IDE, IL and CS rule has a **Microsoft docs** button that opens its page.
+
+![Profiles: what a profile adds, changes or keeps before it is applied](images/editorconfig-profiles.png)
 
 ![The C# code style of an .editorconfig: values, severity and an example for each value](images/editorconfig.png)
 
