@@ -1,0 +1,203 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             x:Class="DevToolsHub.Repos.UI.Views.LaunchSettingsView"
+             x:DataType="vm:LaunchSettingsViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Look for projects (F5)">Scan</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasProjects}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="Launch settings" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to edit the Properties/launchSettings.json of each project: profiles, URLs, the environment it runs in and its environment variables, and the IIS Express settings. dotnet run, Visual Studio and Rider all read this file." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="250,12,190,12,*" IsVisible="{Binding HasProjects}">
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="PROJECTS" Margin="8,4,8,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LaunchProjectRowViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="8">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,4,4,6">
+                        <TextBlock Classes="Section" Text="PROFILES" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
+                    </Grid>
+                    <WrapPanel DockPanel.Dock="Bottom" Classes="Toolbar" Margin="4,8,0,0" IsVisible="{Binding HasFile}">
+                        <Button Classes="Small" Command="{Binding AddProfileCommand}">Add</Button>
+                        <Button Classes="Small" Command="{Binding DuplicateProfileCommand}" IsEnabled="{Binding HasProfile}">Duplicate</Button>
+                        <Button Classes="Small" Command="{Binding DeleteProfileCommand}" IsEnabled="{Binding HasProfile}">Delete</Button>
+                    </WrapPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="8,4" IsVisible="{Binding HasNoFile}">
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="This project has no Properties/launchSettings.json." />
+                        <Button Classes="Small accent" Command="{Binding CreateFileCommand}"
+                                ToolTip.Tip="http and https profiles for a web project, one profile otherwise, like dotnet new">Create it</Button>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LaunchProfileViewModel">
+                                <StackPanel Margin="4,3" Spacing="1">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CommandName}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="Card" Padding="16,12">
+                <Panel>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasProfile}"
+                               Text="Pick a project and one of its profiles to edit it." />
+                    <DockPanel IsVisible="{Binding HasProfile}">
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                            <TextBlock Classes="Title" Text="{Binding SelectedProfile.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <Button Classes="Small" Command="{Binding ReloadCommand}" ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
+                                <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Project.LaunchSettingsPath}"
+                                        ToolTip.Tip="Open launchSettings.json in its usual editor">Open file</Button>
+                                <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write launchSettings.json (Ctrl+S)">Save</Button>
+                            </StackPanel>
+                        </Grid>
+                        <ScrollViewer>
+                            <StackPanel Spacing="10" Margin="0,0,14,0">
+                                <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto">
+                                    <TextBlock Classes="Hint" Text="Name" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding SelectedProfile.Name}" />
+                                    <TextBlock Grid.Row="2" Classes="Hint" Text="Command" VerticalAlignment="Center" />
+                                    <ComboBox Grid.Row="2" Grid.Column="1" MinWidth="200" ItemsSource="{Binding SelectedProfile.CommandNames}"
+                                              SelectedItem="{Binding SelectedProfile.CommandName}"
+                                              ToolTip.Tip="Project: dotnet run (Kestrel). IISExpress / IIS: through IIS. Executable: any program." />
+                                    <TextBlock Grid.Row="4" Classes="Hint" Text="Application URL" VerticalAlignment="Center" IsVisible="{Binding SelectedProfile.UsesUrls}" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Classes="Mono" Text="{Binding SelectedProfile.ApplicationUrl}" IsVisible="{Binding SelectedProfile.UsesUrls}"
+                                             PlaceholderText="https://localhost:7001;http://localhost:5001" />
+                                    <TextBlock Grid.Row="6" Classes="Hint" Text="Browser" VerticalAlignment="Center" />
+                                    <Grid Grid.Row="6" Grid.Column="1" ColumnDefinitions="Auto,*">
+                                        <CheckBox IsChecked="{Binding SelectedProfile.LaunchBrowser}">Open at</CheckBox>
+                                        <TextBox Grid.Column="1" Margin="8,0,0,0" Classes="Mono" Text="{Binding SelectedProfile.LaunchUrl}"
+                                                 IsEnabled="{Binding SelectedProfile.LaunchBrowser}" PlaceholderText="swagger, scalar/v1 or a full URL" />
+                                    </Grid>
+                                    <TextBlock Grid.Row="8" Classes="Hint" Text="Executable" VerticalAlignment="Center" IsVisible="{Binding SelectedProfile.IsExecutable}" />
+                                    <TextBox Grid.Row="8" Grid.Column="1" Classes="Mono" Text="{Binding SelectedProfile.ExecutablePath}" IsVisible="{Binding SelectedProfile.IsExecutable}"
+                                             PlaceholderText="$(TargetPath) or a path to a program" />
+                                    <TextBlock Grid.Row="10" Classes="Hint" Text="Arguments" VerticalAlignment="Center" />
+                                    <TextBox Grid.Row="10" Grid.Column="1" Classes="Mono" Text="{Binding SelectedProfile.CommandLineArgs}" PlaceholderText="--seed --verbose" />
+                                    <TextBlock Grid.Row="12" Classes="Hint" Text="Working folder" VerticalAlignment="Center" />
+                                    <Grid Grid.Row="12" Grid.Column="1" ColumnDefinitions="*,Auto">
+                                        <TextBox Classes="Mono" Text="{Binding SelectedProfile.WorkingDirectory}" PlaceholderText="$(ProjectDir) when empty" />
+                                        <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding SelectedProfile.DotnetRunMessages}"
+                                                  ToolTip.Tip="dotnetRunMessages: dotnet run says 'Building...' while it builds">Build messages</CheckBox>
+                                    </Grid>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                        <TextBlock Classes="Section" Text="ENVIRONMENT" VerticalAlignment="Center" />
+                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding SelectedProfile.EnvironmentText}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Environments}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Button Classes="Small" Content="{Binding}" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:LaunchSettingsViewModel)DataContext).SetEnvironmentCommand}"
+                                                        ToolTip.Tip="Sets ASPNETCORE_ENVIRONMENT (DOTNET_ENVIRONMENT for a worker or console app)" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                                    <TextBlock Classes="Section" Text="ENVIRONMENT VARIABLES" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <Button Classes="Small" Command="{Binding AddVariableCommand}">Add</Button>
+                                        <Button Classes="Small" Command="{Binding PasteVariablesCommand}"
+                                                ToolTip.Tip="KEY=VALUE lines (.env), export, $env: or set lines, or a JSON object: names already here are replaced">Paste</Button>
+                                        <DropDownButton Classes="Small" Content="Copy as">
+                                            <DropDownButton.Flyout>
+                                                <MenuFlyout>
+                                                    <MenuItem Header="PowerShell" Command="{Binding CopyVariablesCommand}" CommandParameter="PowerShell" />
+                                                    <MenuItem Header="bash" Command="{Binding CopyVariablesCommand}" CommandParameter="bash" />
+                                                    <MenuItem Header="cmd" Command="{Binding CopyVariablesCommand}" CommandParameter="cmd" />
+                                                    <MenuItem Header=".env" Command="{Binding CopyVariablesCommand}" CommandParameter=".env" />
+                                                    <MenuItem Header="JSON" Command="{Binding CopyVariablesCommand}" CommandParameter="JSON" />
+                                                </MenuFlyout>
+                                            </DropDownButton.Flyout>
+                                        </DropDownButton>
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding SelectedProfile.Variables}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EnvironmentVariableViewModel">
+                                            <Grid ColumnDefinitions="*,8,*,Auto" Margin="0,0,0,6">
+                                                <TextBox Classes="Mono" Text="{Binding Name}" PlaceholderText="NAME" />
+                                                <TextBox Grid.Column="2" Classes="Mono" Text="{Binding Value}" PlaceholderText="value" />
+                                                <Button Grid.Column="3" Classes="Small Subtle" Margin="6,0,0,0" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:LaunchSettingsViewModel)DataContext).RemoveVariableCommand}"
+                                                        ToolTip.Tip="Remove">✕</Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap"
+                                           Text="Keep secrets in user secrets, not here: launchSettings.json is usually committed. Nested settings use a double underscore: ConnectionStrings__Default." />
+
+                                <StackPanel Spacing="8" IsVisible="{Binding HasIis}" Margin="0,8,0,0">
+                                    <TextBlock Classes="Section" Text="IIS EXPRESS" />
+                                    <Grid ColumnDefinitions="150,*,Auto,90" RowDefinitions="Auto,8,Auto">
+                                        <TextBlock Classes="Hint" Text="Application URL" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1" Classes="Mono" Text="{Binding Iis.ApplicationUrl}" PlaceholderText="http://localhost:51234/" />
+                                        <TextBlock Grid.Column="2" Classes="Hint" Text="SSL port" Margin="12,0,8,0" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="3" Classes="Mono" Text="{Binding Iis.SslPort}" PlaceholderText="44300" />
+                                        <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="16">
+                                            <CheckBox IsChecked="{Binding Iis.WindowsAuthentication}">Windows authentication</CheckBox>
+                                            <CheckBox IsChecked="{Binding Iis.AnonymousAuthentication}">Anonymous authentication</CheckBox>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

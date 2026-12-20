@@ -1,4 +1,6 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Toolbox.Core;
 
@@ -38,7 +40,74 @@ public sealed partial class ConnectionStringViewModel(IToolHost host) : SmallToo
 
     public bool IsEmpty => Parts.Count == 0;
 
-    partial void OnInputChanged(string value) => Update();
+    private CancellationTokenSource? _test;
+
+    [ObservableProperty]
+    private string _timeoutSeconds = SqlConnectionTester.DefaultTimeoutSeconds.ToString(CultureInfo.InvariantCulture);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNotTesting))]
+    [NotifyCanExecuteChangedFor(nameof(TestCommand))]
+    private bool _isTesting;
+
+    public bool IsNotTesting => !IsTesting;
+
+    /// <summary>The last connection test; null until one ran (or after the connection string changed).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTestResult), nameof(TestSucceeded), nameof(TestFailed), nameof(TestTitle), nameof(TestFacts), nameof(TestHint), nameof(HasTestHint))]
+    private SqlTestResult? _testResult;
+
+    public bool HasTestResult => TestResult is not null;
+
+    public bool TestSucceeded => TestResult?.Success == true;
+
+    public bool TestFailed => TestResult is { Success: false };
+
+    public string TestTitle => TestResult switch
+    {
+        null => string.Empty,
+        { Success: true } => "Connected",
+        { ErrorNumber: { } n } => string.Create(CultureInfo.InvariantCulture, $"Failed (error {n}) after {TestResult.Elapsed.TotalSeconds:0.0} s: {TestResult.Error}"),
+        _ => $"Failed: {TestResult.Error}",
+    };
+
+    public IReadOnlyList<SqlFact> TestFacts => TestResult?.Facts ?? [];
+
+    public string? TestHint => TestResult?.Hint;
+
+    public bool HasTestHint => !string.IsNullOrEmpty(TestHint);
+
+    private bool CanTest() => !IsTesting && _info.Success && _info.Parts.Count > 0;
+
+    /// <summary>Opens a connection with Microsoft.Data.SqlClient and shows where it landed, or why it failed.</summary>
+    [RelayCommand(CanExecute = nameof(CanTest))]
+    private async Task TestAsync()
+    {
+        var timeout = int.TryParse(TimeoutSeconds, NumberStyles.None, CultureInfo.InvariantCulture, out var t) && t > 0 ? t : SqlConnectionTester.DefaultTimeoutSeconds;
+        using var cancel = new CancellationTokenSource();
+        _test = cancel;
+        IsTesting = true;
+        TestResult = null;
+        try
+        {
+            TestResult = await Task.Run(() => SqlConnectionTester.TestAsync(_info.Normalized, timeout, cancel.Token)).ConfigureAwait(true);
+        }
+        finally
+        {
+            _test = null;
+            IsTesting = false;
+        }
+    }
+
+    [RelayCommand]
+    private void StopTest() => _test?.Cancel();
+
+    partial void OnInputChanged(string value)
+    {
+        TestResult = null;
+        Update();
+        TestCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnNameChanged(string value) => Update();
 

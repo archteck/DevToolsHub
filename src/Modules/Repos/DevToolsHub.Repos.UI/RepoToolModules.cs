@@ -7,7 +7,8 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool()];
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+        new LaunchSettingsTool(), new GitIgnoreTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -96,4 +97,40 @@ public sealed class CentralPackagesTool : IToolModule
         ["central package management", "cpm", "directory.packages.props", "directory.build.props", "packageversion", "versions", "csproj", "nuget", "props"];
 
     public object CreateViewModel(IToolHost host) => new CentralPackagesViewModel(host);
+}
+
+public sealed class LaunchSettingsTool : IToolModule
+{
+    public string Id => "launch-settings";
+
+    public string Title => "Launch settings";
+
+    public string Description => "Profiles, URLs, environment and environment variables of each project's launchSettings.json";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "RUN";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["launchsettings", "launch settings", "profile", "environment variables", "aspnetcore_environment", "dotnet run", "iis express", "applicationurl", "env"];
+
+    public object CreateViewModel(IToolHost host) => new LaunchSettingsViewModel(host);
+}
+
+public sealed class GitIgnoreTool : IToolModule
+{
+    public string Id => "gitignore";
+
+    public string Title => ".gitignore";
+
+    public string Description => "Create and edit the .gitignore of each repository, from dotnet new gitignore or ready blocks";
+
+    public ToolGroup Group => ToolGroup.Repositories;
+
+    public string Badge => "IGN";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["gitignore", "ignore", "git", "dotnet new gitignore", "visual studio", "bin", "obj", "untrack", "rm --cached"];
+
+    public object CreateViewModel(IToolHost host) => new GitIgnoreViewModel(host, new GitRunner(), new DotnetCli());
 }
