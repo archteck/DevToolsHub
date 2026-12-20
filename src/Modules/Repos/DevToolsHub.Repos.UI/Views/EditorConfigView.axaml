@@ -1,0 +1,322 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Repos.Core"
+             x:Class="DevToolsHub.Repos.UI.Views.EditorConfigView"
+             x:DataType="vm:EditorConfigViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="ListBox.Categories > ListBoxItem">
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="TextBlock.Label">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Look for .editorconfig files and repositories (F5)">Scan</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasFolders}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
+                <TextBlock Classes="Title" Text=".editorconfig" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to create or edit their .editorconfig: indentation and line endings for every editor, .NET and C# formatting, code style, naming rules and analyzer severities, each with the values it takes, what it does and a piece of code. Visual Studio, Rider, VS Code and dotnet format all read it." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="210,12,*,12,360" IsVisible="{Binding HasFolders}">
+            <!-- Folders -->
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="FOLDERS" Margin="8,4,8,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Folders}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EditorConfigFolderViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Rules -->
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="Section" Text=".EDITORCONFIG" VerticalAlignment="Center" />
+                            <Border Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <ToggleButton Classes="Small" IsChecked="{Binding ShowText}" IsEnabled="{Binding HasSelection}"
+                                          ToolTip.Tip="See and edit the whole file as text">Text</ToggleButton>
+                            <Button Classes="Small" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasSelection}"
+                                    ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
+                            <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Path}"
+                                    IsEnabled="{Binding HasSelection}" ToolTip.Tip="Open the folder">Open folder</Button>
+                            <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write the .editorconfig (Ctrl+S)">Save</Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- A folder without a file yet -->
+                    <Border DockPanel.Dock="Top" Classes="Banner" Margin="0,0,0,10" IsVisible="{Binding IsEmpty}">
+                        <StackPanel Spacing="8">
+                            <TextBlock TextWrapping="Wrap" Text="No .editorconfig here yet. Start from a small file or from the .NET defaults, or add a section below; nothing is written until you Save." />
+                            <WrapPanel Classes="Toolbar">
+                                <Button Classes="Small accent" Command="{Binding UseStarterCommand}"
+                                        ToolTip.Tip="root = true, [*] with spaces, UTF-8 and a final new line, 2 spaces for XML and JSON, a [*.cs] section">Start small</Button>
+                                <Button Classes="Small" Command="{Binding UseDotnetTemplateCommand}" IsVisible="{Binding CanUseTemplate}"
+                                        ToolTip.Tip="The .NET SDK's own file, with every .NET and C# option set to its default">dotnet new editorconfig</Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,6,Auto" Margin="0,0,0,8" IsVisible="{Binding !ShowText}">
+                        <TextBlock Classes="Label" Text="Section" Margin="0,0,8,0" />
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}"
+                                  PlaceholderText="Add a section first" ToolTip.Tip="The files the rules apply to: [*] is every file, [*.cs] C# files">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditorConfigSectionOption">
+                                    <TextBlock Classes="Mono" Text="{Binding Display}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <CheckBox Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding IsRoot}" IsEnabled="{Binding HasSelection}"
+                                  ToolTip.Tip="root = true: editors stop here and ignore the .editorconfig files of the folders above">root</CheckBox>
+                        <AutoCompleteBox Grid.Row="2" Grid.Column="1" Text="{Binding NewSection}" ItemsSource="{Binding SectionSuggestions}"
+                                         MinimumPrefixLength="0" FilterMode="Contains" PlaceholderText="*.cs" ToolTip.Tip="A new section's glob: *, *.cs, *.{cs,vb}, src/**.cs" />
+                        <Button Grid.Row="2" Grid.Column="2" Classes="Small" Margin="10,0,0,0" Command="{Binding AddSectionCommand}" IsEnabled="{Binding HasSelection}">Add section</Button>
+                    </Grid>
+
+                    <ListBox DockPanel.Dock="Top" Classes="Plain Categories" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
+                             IsVisible="{Binding !ShowText}" Margin="0,0,0,6">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EditorConfigCategoryOption">
+                                <TextBlock Text="{Binding Title}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBox DockPanel.Dock="Top" Text="{Binding Search}" PlaceholderText="Search keys and descriptions" Margin="0,0,0,8">
+                        <TextBox.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!ShowText" />
+                                <Binding Path="IsRuleList" />
+                            </MultiBinding>
+                        </TextBox.IsVisible>
+                    </TextBox>
+
+                    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                        <Grid.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!ShowText" />
+                                <Binding Path="IsAnalyzers" />
+                            </MultiBinding>
+                        </Grid.IsVisible>
+                        <TextBox Classes="Mono" Text="{Binding NewDiagnosticId}" PlaceholderText="Another rule: CA1031, IDE0005, CS8618..." />
+                        <Button Grid.Column="1" Classes="Small" Margin="6,0,0,0" Command="{Binding AddDiagnosticCommand}">Add rule</Button>
+                    </Grid>
+
+                    <Panel>
+                        <TextBox Classes="Mono" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap" Text="{Binding Text}"
+                                 IsVisible="{Binding ShowText}" IsEnabled="{Binding HasSelection}" />
+
+                        <ListBox Classes="Plain" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+                            <ListBox.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!ShowText" />
+                                    <Binding Path="IsRuleList" />
+                                </MultiBinding>
+                            </ListBox.IsVisible>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditorConfigRowViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="2,2">
+                                        <StackPanel Spacing="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Classes="Pill good" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSet}"><TextBlock Text="set" /></Border>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                            </DockPanel>
+                                            <TextBlock Classes="Mono Hint" FontSize="11" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Width="170" VerticalAlignment="Center" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <ScrollViewer>
+                            <ScrollViewer.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!ShowText" />
+                                    <Binding Path="IsNaming" />
+                                </MultiBinding>
+                            </ScrollViewer.IsVisible>
+                            <StackPanel Spacing="10" Margin="0,0,12,0">
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasNamingRules}"
+                                           Text="This section has no naming rules. Add one from the list on the right; each rule says which symbols (kinds, accessibility, modifiers) must follow which style (capitalization, prefix, suffix)." />
+                                <Border Classes="Banner" IsVisible="{Binding NamingElsewhere, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding NamingElsewhere}" />
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding NamingRules}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EditorConfigNamingViewModel">
+                                            <Border Classes="CodeBox" Margin="0,0,0,10" Padding="12,10">
+                                                <StackPanel Spacing="6">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <StackPanel Spacing="1">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Classes="Mono Hint" FontSize="12" Text="{Binding Sample, StringFormat='e.g. {0}'}" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top"
+                                                                Command="{Binding $parent[ItemsControl].((vm:EditorConfigViewModel)DataContext).RemoveNamingRuleCommand}"
+                                                                CommandParameter="{Binding}">Remove</Button>
+                                                    </Grid>
+                                                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,5,Auto,5,Auto,5,Auto,5,Auto,5,Auto,5,Auto,5,Auto">
+                                                        <TextBlock Classes="Label" Text="Kinds" />
+                                                        <TextBox Grid.Column="1" Classes="Mono" Text="{Binding Kinds}" PlaceholderText="class, struct, interface, method, property, field... or *"
+                                                                 ToolTip.Tip="namespace, class, struct, interface, enum, property, method, field, event, delegate, parameter, type_parameter, local, local_function or *" />
+                                                        <TextBlock Grid.Row="2" Classes="Label" Text="Accessibility" />
+                                                        <TextBox Grid.Row="2" Grid.Column="1" Classes="Mono" Text="{Binding Accessibilities}" PlaceholderText="public, internal, private, protected... or *"
+                                                                 ToolTip.Tip="public, internal, private, protected, protected_internal, private_protected, local or *" />
+                                                        <TextBlock Grid.Row="4" Classes="Label" Text="Modifiers" />
+                                                        <TextBox Grid.Row="4" Grid.Column="1" Classes="Mono" Text="{Binding Modifiers}" PlaceholderText="none: abstract, async, const, readonly, static"
+                                                                 ToolTip.Tip="All of them must be there: abstract, async, const, readonly, static" />
+                                                        <TextBlock Grid.Row="6" Classes="Label" Text="Capitalization" />
+                                                        <ComboBox Grid.Row="6" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Capitalizations}" SelectedItem="{Binding Capitalization}" />
+                                                        <TextBlock Grid.Row="8" Classes="Label" Text="Prefix" />
+                                                        <TextBox Grid.Row="8" Grid.Column="1" Classes="Mono" Text="{Binding Prefix}" PlaceholderText="none: _ for fields, I for interfaces, T for type parameters" />
+                                                        <TextBlock Grid.Row="10" Classes="Label" Text="Suffix" />
+                                                        <TextBox Grid.Row="10" Grid.Column="1" Classes="Mono" Text="{Binding Suffix}" PlaceholderText="none: Async for async methods" />
+                                                        <TextBlock Grid.Row="12" Classes="Label" Text="Word separator" />
+                                                        <TextBox Grid.Row="12" Grid.Column="1" Classes="Mono" Text="{Binding WordSeparator}" PlaceholderText="none" />
+                                                        <TextBlock Grid.Row="14" Classes="Label" Text="Severity" />
+                                                        <ComboBox Grid.Row="14" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Severities}" SelectedItem="{Binding Severity}" />
+                                                    </Grid>
+                                                    <TextBlock Classes="Hint" FontSize="11" Text="{Binding Symbols, StringFormat='Symbols: {0}'}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Panel>
+                </DockPanel>
+            </Border>
+
+            <!-- Details -->
+            <Border Grid.Column="4" Classes="Card" Padding="16,12">
+                <Panel>
+                    <ScrollViewer IsVisible="{Binding IsNaming}">
+                        <StackPanel Spacing="8" Margin="0,0,10,0">
+                            <TextBlock Classes="Section" Text="ADD A NAMING RULE" />
+                            <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap"
+                                       Text="Each one adds a rule, its symbols and its style to the section, as a suggestion. Change the severity to warning or error to see it in the build (with EnforceCodeStyleInBuild)." />
+                            <ItemsControl ItemsSource="{Binding NamingPresets}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="core:EditorConfigNaming+Preset">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                            <StackPanel Spacing="2" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <TextBlock Classes="Mono Hint" FontSize="12" Text="{Binding Example}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top"
+                                                    Command="{Binding $parent[ItemsControl].((vm:EditorConfigViewModel)DataContext).AddNamingPresetCommand}"
+                                                    CommandParameter="{Binding}">Add</Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer IsVisible="{Binding IsRuleList}">
+                        <StackPanel Spacing="8" Margin="0,0,10,0">
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasRow}" Text="Pick a key to see what it does, the values it takes and a piece of code for each value." />
+                            <StackPanel Spacing="8" IsVisible="{Binding HasRow}">
+                                <TextBlock Classes="Title" Text="{Binding SelectedRow.Title}" TextWrapping="Wrap" />
+                                <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding SelectedRow.Key}" TextWrapping="Wrap" />
+                                <TextBlock TextWrapping="Wrap" Text="{Binding SelectedRow.Description}" />
+                                <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedRow.ValuesText}" />
+                                <TextBlock Classes="Hint" FontSize="12" Text="{Binding SelectedRow.DefaultText}" />
+                                <Border Classes="Banner" IsVisible="{Binding SelectedRow.HasElsewhere, FallbackValue=False}">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock TextWrapping="Wrap" Text="Also set in another section (for the files both match, the one lower in the file wins):" />
+                                        <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedRow.Elsewhere}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Classes="Banner Warning" IsVisible="{Binding HasSectionHint}">
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding SectionHint}" />
+                                </Border>
+
+                                <TextBlock Classes="Section" Text="VALUE" Margin="0,6,0,0" />
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding SelectedRow.Options}" SelectedItem="{Binding SelectedRow.Value}"
+                                          IsVisible="{Binding !SelectedRow.IsFreeText}" />
+                                <TextBox Classes="Mono" Text="{Binding SelectedRow.TextValue}" IsVisible="{Binding SelectedRow.IsFreeText}"
+                                         PlaceholderText="Not set: type a value" TextWrapping="Wrap" />
+
+                                <StackPanel Spacing="6" IsVisible="{Binding SelectedRow.HasSeverity}" Margin="0,6,0,0">
+                                    <TextBlock Classes="Section" Text="{Binding SelectedRow.DiagnosticId, StringFormat='SEVERITY ({0})'}" />
+                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding SelectedRow.SeverityOptions}" SelectedItem="{Binding SelectedRow.Severity}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap" Text="{Binding SelectedRow.SeveritySource, StringFormat='Written as {0}.'}" />
+                                </StackPanel>
+                                <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap" Text="{Binding SeverityHelp}">
+                                    <TextBlock.IsVisible>
+                                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                            <Binding Path="SelectedRow.HasSeverity" FallbackValue="False" />
+                                            <Binding Path="SelectedRow.IsAnalyzer" FallbackValue="False" />
+                                        </MultiBinding>
+                                    </TextBlock.IsVisible>
+                                </TextBlock>
+
+                                <ItemsControl ItemsSource="{Binding SelectedRow.Examples}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EditorConfigExample">
+                                            <StackPanel Spacing="4" Margin="0,0,0,10">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock Classes="Mono" FontSize="12" FontWeight="SemiBold" Text="{Binding Value}" />
+                                                    <Border Classes="Pill info" IsVisible="{Binding IsCurrent}"><TextBlock Text="this one" /></Border>
+                                                </StackPanel>
+                                                <Border Classes="CodeBox">
+                                                    <SelectableTextBlock Classes="Code" FontSize="12" Text="{Binding Code}" TextWrapping="NoWrap" />
+                                                </Border>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

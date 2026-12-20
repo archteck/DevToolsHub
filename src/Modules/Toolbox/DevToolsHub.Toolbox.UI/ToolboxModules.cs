@@ -30,6 +30,7 @@ public static class ToolboxModules
         new XmlTool(),
         new TextToolsTool(),
         new NumberBaseTool(),
+        new ColorTool(),
         new CompressionTool(),
         new JsonYamlTool(),
         new StringEscaperTool(),
@@ -412,6 +413,24 @@ public sealed class NumberBaseTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["hex", "binary", "octal", "decimal", "base", "two's complement", "int", "long"];
 
     public object CreateViewModel(IToolHost host) => new NumberBaseViewModel(host);
+}
+
+public sealed class ColorTool : IToolModule
+{
+    public string Id => "colors";
+
+    public string Title => "Colour converter";
+
+    public string Description => "HEX, RGB, HSL and HSV of a colour, with a preview, lighter and darker steps and the contrast";
+
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
+
+    public string Badge => "RGB";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["color", "colour", "hex", "rgb", "rgba", "hsl", "hsv", "hsb", "css", "xaml", "argb", "contrast", "wcag", "palette", "shade"];
+
+    public object CreateViewModel(IToolHost host) => new ColorViewModel(host);
 }
 
 public sealed class CompressionTool : IToolModule

@@ -12,6 +12,7 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [.sln to .slnx](#sln-to-slnx)
 - [Central package versions](#central-package-versions)
 - [Launch settings](#launch-settings)
+- [.editorconfig](#editorconfig)
 - [SQL table to C#](#sql-table-to-c)
 - [JSON log viewer](#json-log-viewer)
 - [appsettings ↔ flat keys](#appsettings--flat-keys)
@@ -64,6 +65,16 @@ Moves a repository to central package management: every `Version` of its `Packag
 The `Properties/launchSettings.json` of every project of the workspace: profiles (add, duplicate, delete, rename), command, URLs, browser and launch URL, arguments, working folder, and the IIS Express settings. The environment in one click (`ASPNETCORE_ENVIRONMENT`, or `DOTNET_ENVIRONMENT` for a worker) and the other environment variables in a grid: paste them as `.env`, `export`, `$env:` or `set` lines or JSON, and copy them for PowerShell, bash, cmd, `.env` or JSON. A project without the file gets one like `dotnet new` makes. Properties the editor doesn't show stay as they were.
 
 ![A profile of launchSettings.json and its environment variables](images/launch-settings.png)
+
+## .editorconfig
+
+Creates and edits the `.editorconfig` of the workspace folder, of each repository and of any folder that already has one. The rules come in groups: every editor (indentation, line endings, charset, trailing spaces, final new line), .NET and C# formatting (usings, new lines, indentation, spacing), .NET and C# code style, naming rules and analyzer severities. Each key has a list of the values it takes, what it does, its default, and a piece of code for every value, with the one in use marked. Code-style options also take a severity: written as `dotnet_diagnostic.IDExxxx.severity` (which the build reads too), or after the value (`true:warning`) when the file already does it that way. Analyzer rules (CA, IDE, CS) and whole categories get a severity too, and any rule ID can be added.
+
+Pick the section (`[*]`, `[*.cs]`, `[*.{cs,vb}]`...) the rules go in, or add one; a warning shows when a C# key sits in a section that doesn't match C# files, and when another section sets the same key. Naming rules are edited as a whole (which symbols, which style, which severity), and ready ones can be added: interfaces start with `I`, private fields are `_camelCase`, async methods end with `Async`... A folder without a file starts from a small one or from the SDK's own `dotnet new editorconfig`. **Text** shows the whole file to edit by hand. Comments, blank lines, keys of other tools and the order of the lines are kept as they were, and nothing is written until **Save**.
+
+![The C# code style of an .editorconfig: values, severity and an example for each value](images/editorconfig.png)
+
+![Naming rules, and the ready ones to add](images/editorconfig-naming.png)
 
 ## SQL table to C#
 

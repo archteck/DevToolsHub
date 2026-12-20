@@ -373,22 +373,33 @@ public static class DotnetGitIgnoreTemplate
     /// The template's text. It is made in an empty folder of its own (with --force, the way it would replace an
     /// existing file) so the repository's file is only changed when the user saves.
     /// </summary>
-    public static async Task<(string? Text, string? Error)> CreateAsync(IDotnetCli dotnet, CancellationToken cancellationToken = default)
+    public static Task<(string? Text, string? Error)> CreateAsync(IDotnetCli dotnet, CancellationToken cancellationToken = default) =>
+        DotnetNewTemplate.CreateAsync(dotnet, "gitignore", GitIgnore.FileName, cancellationToken);
+}
+
+/// <summary>Runs <c>dotnet new &lt;template&gt;</c> for a one-file template and returns the file's text.</summary>
+public static class DotnetNewTemplate
+{
+    /// <summary>
+    /// The template's text. It is made in an empty folder of its own (with --force, the way it would replace an
+    /// existing file) so the repository's file is only changed when the user saves.
+    /// </summary>
+    public static async Task<(string? Text, string? Error)> CreateAsync(IDotnetCli dotnet, string template, string fileName, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dotnet);
-        var folder = Directory.CreateTempSubdirectory("devtoolshub-gitignore").FullName;
+        var folder = Directory.CreateTempSubdirectory("devtoolshub-" + template).FullName;
         try
         {
-            var result = await dotnet.RunAsync(folder, ["new", "gitignore", "--force", "--output", folder], TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+            var result = await dotnet.RunAsync(folder, ["new", template, "--force", "--output", folder], TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
             if (result is null)
             {
-                return (null, "dotnet wasn't found: install the .NET SDK, or add the blocks below by hand.");
+                return (null, "dotnet wasn't found: install the .NET SDK.");
             }
 
-            var path = Path.Combine(folder, GitIgnore.FileName);
+            var path = Path.Combine(folder, fileName);
             if (!result.Success || !File.Exists(path))
             {
-                return (null, "dotnet new gitignore failed: " + result.Message);
+                return (null, $"dotnet new {template} failed: " + result.Message);
             }
 
             return (await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false), null);
