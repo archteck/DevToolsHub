@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Repos.Core;
+using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Repos.UI.ViewModels;
 
@@ -149,7 +150,51 @@ public sealed class FileChangeRowViewModel(FileChange change, string root)
 
     public string KindText => Change.IsNew ? "new" : "changed";
 
+    /// <summary>What changes in the file, line by line; every line is added in a new one.</summary>
+    public DiffResult Diff => _diff ??= TextDiff.Compare(WithoutLastBreak(Change.Before ?? string.Empty), WithoutLastBreak(Change.After));
+
+    private DiffResult? _diff;
+
+    /// <summary>The changed lines and the ones around them.</summary>
+    public IReadOnlyList<DiffLine> ChangedLines => _changedLines ??= TextDiff.OnlyChanges(Diff.Lines, context: 3);
+
+    private IReadOnlyList<DiffLine>? _changedLines;
+
+    public string CountsText => Diff.Removed == 0 ? $"+{Diff.Added}" : $"+{Diff.Added} −{Diff.Removed}";
+
+    private static string WithoutLastBreak(string text) => text.EndsWith('\n') ? text[..^1].TrimEnd('\r') : text;
+
     public string KindClass => Change.IsNew ? "good" : "info";
+}
+
+/// <summary>An SDK version in the global.json list, with what is known about it: installed, fits the framework...</summary>
+public sealed partial class SdkOptionViewModel(SdkSuggestion sdk) : ObservableObject
+{
+    public string Version => sdk.Version;
+
+    [ObservableProperty]
+    private string _note = string.Empty;
+
+    /// <summary>Marks the SDK that goes with the framework (null when the repository has none, or it isn't .NET 5+).</summary>
+    public void Mark(string? framework, string? best)
+    {
+        var notes = new List<string>();
+        if (sdk.IsInGlobalJson)
+        {
+            notes.Add("in global.json");
+        }
+
+        notes.Add(sdk.IsInstalled ? "installed" : "not installed here");
+        if (framework is not null && string.Equals(best, Version, StringComparison.OrdinalIgnoreCase))
+        {
+            notes.Add("fits " + framework);
+        }
+
+        Note = string.Join(" · ", notes);
+    }
+
+    /// <summary>What the editable list shows, and searches, when the SDK is picked.</summary>
+    public override string ToString() => Version;
 }
 
 /// <summary>
@@ -157,9 +202,11 @@ public sealed class FileChangeRowViewModel(FileChange change, string root)
 /// Directory.Packages.props, and the properties every project repeats to Directory.Build.props.
 /// Nothing is written until Apply; each file can be read first.
 /// </summary>
-public sealed partial class CentralPackagesViewModel(IToolHost host) : WorkspaceToolViewModel(host)
+public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli dotnet) : WorkspaceToolViewModel(host)
 {
     private string? _root;
+
+    private IReadOnlyList<string> _installedSdks = [];
 
     public ObservableCollection<CentralRepoRowViewModel> Repositories { get; } = [];
 
@@ -204,8 +251,8 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
 
     public IReadOnlyList<string> RollForwardValues { get; } = CentralPackages.RollForwardValues;
 
-    /// <summary>SDK versions to offer: the one global.json has, and the one each supported framework needs.</summary>
-    public ObservableCollection<string> SdkSuggestions { get; } = [];
+    /// <summary>SDK versions to offer: the installed ones, the one global.json has, and the first one of each framework with none installed.</summary>
+    public ObservableCollection<SdkOptionViewModel> SdkSuggestions { get; } = [];
 
     public string GlobalJsonTitle => Selected?.Analysis.HasGlobalJson == true
         ? $"Change global.json (now SDK {CentralPackages.GlobalJsonSdk(Selected.Analysis.GlobalJsonText) ?? "not set"})"
@@ -238,6 +285,12 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
 
     public string PreviewText => SelectedChange?.Change.After ?? string.Empty;
 
+    /// <summary>The preview shows the whole new file instead of what changes in it.</summary>
+    [ObservableProperty]
+    private bool _showWholeFile;
+
+    public IReadOnlyList<DiffLine> PreviewLines => SelectedChange?.ChangedLines ?? [];
+
     public string PreviewTitle => SelectedChange is null ? "PREVIEW" : $"PREVIEW · {SelectedChange.Name}";
 
     partial void OnSelectedChanged(CentralRepoRowViewModel? value) => ShowPlan(value?.Analysis);
@@ -247,17 +300,20 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
     partial void OnSelectedChangeChanged(FileChangeRowViewModel? value)
     {
         OnPropertyChanged(nameof(PreviewText));
+        OnPropertyChanged(nameof(PreviewLines));
         OnPropertyChanged(nameof(PreviewTitle));
     }
 
     protected override async Task ScanCoreAsync(string folder)
     {
         Summary = $"Reading the projects under {folder}...";
+        var sdks = dotnet.RunAsync(Path.GetTempPath(), ["--list-sdks"], TimeSpan.FromSeconds(20));
         var analyses = await Task.Run(() => FolderWalker.Repositories(folder)
             .DefaultIfEmpty(folder)
             .Select(CentralPackages.Analyse)
             .Where(a => a.Projects.Count > 0)
             .ToList()).ConfigureAwait(true);
+        _installedSdks = CentralPackages.ParseSdkList(await sdks.ConfigureAwait(true) is { Success: true } list ? list.Output : null);
         _root = folder;
         var previous = Selected?.Analysis.Root;
         Repositories.Clear();
@@ -314,28 +370,41 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
     private void ResetGlobalJson(CentralPackagesAnalysis? analysis)
     {
         WriteGlobalJson = false;
-        AllowPrerelease = false;
-        UseTestingPlatform = false;
-        RollForward = "latestFeature";
+        var current = CentralPackages.ReadGlobalJson(analysis?.GlobalJsonText);
+        AllowPrerelease = current.AllowPrerelease;
+        UseTestingPlatform = current.MicrosoftTestingPlatform;
+        RollForward = current.RollForward;
+        var existing = current.SdkVersion.Length > 0 ? current.SdkVersion : null;
         SdkSuggestions.Clear();
-        var existing = CentralPackages.GlobalJsonSdk(analysis?.GlobalJsonText);
-        foreach (var sdk in new[] { existing }.Concat(CentralPackages.FrameworkSuggestions.Select(CentralPackages.SdkFor)).OfType<string>().Distinct())
+        foreach (var sdk in CentralPackages.SdkSuggestions(existing, _installedSdks))
         {
-            SdkSuggestions.Add(sdk);
+            SdkSuggestions.Add(new SdkOptionViewModel(sdk));
         }
 
-        SdkVersion = existing ?? FrameworkSdk() ?? SdkSuggestions.FirstOrDefault() ?? string.Empty;
+        MarkSdks();
+        SdkVersion = existing ?? FrameworkSdk() ?? SdkSuggestions.FirstOrDefault()?.Version ?? string.Empty;
         OnPropertyChanged(nameof(GlobalJsonTitle));
     }
 
-    private string? FrameworkSdk() =>
-        Properties.FirstOrDefault(p => CentralPackages.IsFrameworkProperty(p.Name)) is { } framework ? CentralPackages.SdkFor(framework.Value) : null;
+    private string? Framework => Properties.FirstOrDefault(p => CentralPackages.IsFrameworkProperty(p.Name))?.Value;
+
+    private string? FrameworkSdk() => CentralPackages.BestSdkFor(Framework, _installedSdks);
+
+    private void MarkSdks()
+    {
+        var best = FrameworkSdk();
+        foreach (var sdk in SdkSuggestions)
+        {
+            sdk.Mark(Framework, best);
+        }
+    }
 
     /// <summary>A new framework moves the SDK of a global.json still to be written along with it.</summary>
     private void OnPropertyChoiceChanged()
     {
+        MarkSdks();
         if (!Selected?.Analysis.HasGlobalJson == true && FrameworkSdk() is { } sdk && !string.Equals(sdk, SdkVersion, StringComparison.Ordinal)
-            && (string.IsNullOrWhiteSpace(SdkVersion) || SdkSuggestions.Contains(SdkVersion)))
+            && (string.IsNullOrWhiteSpace(SdkVersion) || SdkSuggestions.Any(s => s.Version == SdkVersion)))
         {
             _showing = true;
             SdkVersion = sdk;
@@ -370,9 +439,9 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
                 Changes.Add(new FileChangeRowViewModel(change, analysis.Root));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException or System.Text.Json.JsonException)
         {
-            PlanSummary = "Couldn't read the projects: " + ex.Message;
+            PlanSummary = "Couldn't read the files: " + ex.Message;
             return;
         }
 
@@ -387,6 +456,12 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
         }
 
         parts.Add($"{SolutionRowViewModel.Plural(projects, "project")} changed");
+        if (Changes.Any(c => !c.Change.IsNew && !c.Name.EndsWith("Directory.Packages.props", StringComparison.OrdinalIgnoreCase)
+                             && HasCentralSwitch(c.Change.Before!) && !HasCentralSwitch(c.Change.After)))
+        {
+            parts.Add("ManagePackageVersionsCentrally only in Directory.Packages.props");
+        }
+
         if (moved > 0)
         {
             parts.Add($"{SolutionRowViewModel.Plural(moved, "property", "properties")} to Directory.Build.props");
@@ -416,6 +491,8 @@ public sealed partial class CentralPackagesViewModel(IToolHost host) : Workspace
         }
         SelectedChange = Changes.FirstOrDefault(c => c.Change.Path == keep) ?? Changes.FirstOrDefault();
     }
+
+    private static bool HasCentralSwitch(string text) => text.Contains("<ManagePackageVersionsCentrally>", StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand]
     private async Task ApplyAsync()

@@ -422,7 +422,7 @@
                                                     <Border Classes="Pill info" IsVisible="{Binding IsCurrent}"><TextBlock Text="this one" /></Border>
                                                 </StackPanel>
                                                 <Border Classes="CodeBox">
-                                                    <SelectableTextBlock Classes="Code" FontSize="12" Text="{Binding Code}" TextWrapping="NoWrap" />
+                                                    <SelectableTextBlock Classes="Code" FontSize="12" Text="{Binding Code}" TextWrapping="Wrap" />
                                                 </Border>
                                             </StackPanel>
                                         </DataTemplate>

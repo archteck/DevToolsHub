@@ -14,6 +14,8 @@ internal sealed class FakeDotnet : IDotnetCli
 
     public bool HasSdk { get; set; } = true;
 
+    public string SdkList { get; set; } = "10.0.100 [/usr/lib/dotnet/sdk]\n";
+
     public string Template { get; set; } = "## dotnet template\n[Bb]in/\n[Oo]bj/\n.vs/\n";
 
     public string EditorConfigTemplate { get; set; } = "root = true\n\n[*.cs]\nindent_size = 4\ncsharp_prefer_braces = true:silent\n";
@@ -28,7 +30,7 @@ internal sealed class FakeDotnet : IDotnetCli
 
         if (arguments[0] == "--list-sdks")
         {
-            return Task.FromResult<DotnetResult?>(new DotnetResult(0, "10.0.100 [/usr/lib/dotnet/sdk]\n", string.Empty));
+            return Task.FromResult<DotnetResult?>(new DotnetResult(0, SdkList, string.Empty));
         }
 
         var output = arguments[arguments.ToList().IndexOf("--output") + 1];

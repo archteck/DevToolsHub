@@ -14,5 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
     <ProjectReference Include="..\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
+    <!-- The diff (TextDiff and DiffView) that Compare texts uses too. -->
+    <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.UI\DevToolsHub.Toolbox.UI.csproj" />
   </ItemGroup>
 </Project>

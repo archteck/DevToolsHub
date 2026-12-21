@@ -322,7 +322,7 @@ public sealed class HubV19Tests : IDisposable
         var project = Write(repo, "Api/Api.csproj", """<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Microsoft.Extensions.Http" Version="10.0.1" /></ItemGroup></Project>""");
         var host = TestHost.Memory();
         host.Workspace.SetFolder(_dir);
-        var vm = new CentralPackagesViewModel(host);
+        var vm = new CentralPackagesViewModel(host, new FakeDotnet());
         await vm.StartAsync();
         var row = Assert.Single(vm.Repositories);
         Assert.Equal("1 version to move", row.StateText);

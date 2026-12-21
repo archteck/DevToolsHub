@@ -152,8 +152,11 @@ public static class EditorConfigProfiles
         dotnet_naming_rule.parameters_and_locals_are_camel_case.severity = suggestion
 
         dotnet_naming_symbols.interfaces.applicable_kinds = interface
+        dotnet_naming_symbols.interfaces.applicable_accessibilities = *
         dotnet_naming_symbols.type_parameters.applicable_kinds = type_parameter
+        dotnet_naming_symbols.type_parameters.applicable_accessibilities = *
         dotnet_naming_symbols.types_and_members.applicable_kinds = namespace, class, struct, enum, delegate, method, property, event, local_function
+        dotnet_naming_symbols.types_and_members.applicable_accessibilities = *
         dotnet_naming_symbols.non_private_fields.applicable_kinds = field
         dotnet_naming_symbols.non_private_fields.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
         dotnet_naming_symbols.private_constants.applicable_kinds = field
@@ -162,6 +165,7 @@ public static class EditorConfigProfiles
         dotnet_naming_symbols.private_fields.applicable_kinds = field
         dotnet_naming_symbols.private_fields.applicable_accessibilities = private
         dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter, local
+        dotnet_naming_symbols.parameters_and_locals.applicable_accessibilities = *
 
         dotnet_naming_style.pascal_case.capitalization = pascal_case
         dotnet_naming_style.camel_case.capitalization = camel_case
@@ -450,7 +454,7 @@ public static class EditorConfigProfiles
     public static IReadOnlyList<EditorConfigChange> SwitchTo(EditorConfigDocument doc, string profileText, bool keepOwnKeys)
     {
         ArgumentNullException.ThrowIfNull(doc);
-        var changes = Merge(doc, profileText, overwrite: true).ToList();
+        var changes = MergeKeys(doc, profileText, overwrite: true);
         var profile = EditorConfigDocument.Parse(profileText);
         var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         AddKeys(wanted, profile);
@@ -483,6 +487,7 @@ public static class EditorConfigProfiles
         doc.TidyBlankLines();
         removed.Reverse();
         changes.AddRange(removed);
+        CompleteNamingSymbols(doc, changes);
         return changes;
     }
 
@@ -499,9 +504,46 @@ public static class EditorConfigProfiles
     /// <summary>
     /// Merges a profile into a file. A section the file doesn't have is copied whole (its comments too); in a section
     /// it has, missing keys are added after its last key and, with <paramref name="overwrite"/>, different values are
-    /// replaced (a <c>:severity</c> suffix the line had is kept). Nothing else in the file changes.
+    /// replaced (a <c>:severity</c> suffix the line had is kept). Naming symbol groups without
+    /// <c>applicable_accessibilities</c>, the file's own too, get it. Nothing else in the file changes.
     /// </summary>
     public static IReadOnlyList<EditorConfigChange> Merge(EditorConfigDocument doc, string profileText, bool overwrite)
+    {
+        var changes = MergeKeys(doc, profileText, overwrite);
+        CompleteNamingSymbols(doc, changes);
+        return changes;
+    }
+
+    /// <summary>
+    /// Visual Studio's editor asks every symbol group for its accessibilities ("missing required properties"); the
+    /// compiler reads a missing one as any, so <c>*</c> says the same.
+    /// </summary>
+    private static void CompleteNamingSymbols(EditorConfigDocument doc, List<EditorConfigChange> changes)
+    {
+        const string prefix = "dotnet_naming_symbols.";
+        const string kinds = ".applicable_kinds";
+        const string accessibilities = ".applicable_accessibilities";
+        var sections = doc.Sections.Where(s => !s.IsPreamble).ToList();
+        var complete = sections.SelectMany(s => doc.Properties(s.Index)).Select(p => p.Key)
+            .Where(k => k.StartsWith(prefix, StringComparison.Ordinal) && k.EndsWith(accessibilities, StringComparison.Ordinal))
+            .Select(k => k[..^accessibilities.Length])
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var section in sections)
+        {
+            foreach (var property in doc.Properties(section.Index)
+                .Where(p => p.Key.StartsWith(prefix, StringComparison.Ordinal) && p.Key.EndsWith(kinds, StringComparison.Ordinal)).ToList())
+            {
+                if (complete.Add(property.Key[..^kinds.Length]))
+                {
+                    var key = property.Written[..^kinds.Length] + accessibilities;
+                    doc.Set(section.Index, key, "*");
+                    changes.Add(new EditorConfigChange(section.Glob, key, null, "*", EditorConfigChangeKind.Added));
+                }
+            }
+        }
+    }
+
+    private static List<EditorConfigChange> MergeKeys(EditorConfigDocument doc, string profileText, bool overwrite)
     {
         ArgumentNullException.ThrowIfNull(doc);
         var profile = EditorConfigDocument.Parse(profileText);

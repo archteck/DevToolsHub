@@ -158,38 +158,7 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
 
         var result = TextDiff.Compare(OldText, NewText, new DiffOptions(IgnoreCase, IgnoreWhitespace));
         Summary = result.Identical ? "The texts are the same." : $"{result.Removed} lines removed, {result.Added} added";
-        Lines = OnlyChanges ? OnlyChangesWithContext(result.Lines) : result.Lines;
-    }
-
-    // Changed lines with two lines of context around them.
-    private static List<DiffLine> OnlyChangesWithContext(IReadOnlyList<DiffLine> lines)
-    {
-        var keep = new bool[lines.Count];
-        for (var i = 0; i < lines.Count; i++)
-        {
-            if (lines[i].Kind != DiffKind.Same)
-            {
-                for (var j = Math.Max(0, i - 2); j <= Math.Min(lines.Count - 1, i + 2); j++)
-                {
-                    keep[j] = true;
-                }
-            }
-        }
-
-        var list = new List<DiffLine>();
-        for (var i = 0; i < lines.Count; i++)
-        {
-            if (keep[i])
-            {
-                list.Add(lines[i]);
-            }
-            else if (i > 0 && keep[i - 1])
-            {
-                list.Add(new DiffLine(DiffKind.Same, null, null, "⋯"));
-            }
-        }
-
-        return list;
+        Lines = OnlyChanges ? TextDiff.OnlyChanges(result.Lines) : result.Lines;
     }
 }
 
