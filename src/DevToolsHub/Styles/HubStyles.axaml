@@ -1,6 +1,7 @@
 <!-- The look every module shares. Modules use these classes instead of their own styles. -->
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:hub="using:DevToolsHub.Controls">
     <!-- Text -->
     <Style Selector="TextBlock.Hint">
         <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
@@ -109,6 +110,16 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <Style Selector="Button.Subtle /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <!-- The gap between two panes: a line shows where to drag -->
+    <Style Selector="hub|PaneSplitter">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="ToolTip.Tip" Value="Drag to resize. Double click: back to the first size." />
+        <Setter Property="ToolTip.ShowDelay" Value="1200" />
+    </Style>
     <Style Selector="WrapPanel.Toolbar > Button, WrapPanel.Toolbar > DropDownButton">
         <Setter Property="Margin" Value="0,0,8,8" />
     </Style>
@@ -146,9 +157,11 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.Nav > ListBoxItem">
-        <Setter Property="Padding" Value="8,6" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Margin" Value="0,1" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="CornerRadius" Value="7" />
+        <Setter Property="Margin" Value="0" />
     </Style>
     <Style Selector="ListBox.Nav > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource NavHoverBrush}" />

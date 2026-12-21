@@ -1,11 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonFormatterView"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
              x:DataType="vm:JsonFormatterViewModel">
     <Grid RowDefinitions="3*,12,2*">
+        <hub:PaneSplitter Grid.Row="1" Key="JsonFormatter" ResizeDirection="Rows" Background="Transparent" />
     <Grid ColumnDefinitions="*,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="JsonFormatter2" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -18,7 +21,7 @@
                 <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                 </Border>
-                <TextBox Classes="Mono" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="True"
+                <hub:CodeEditor Language="Json" Text="{Binding Input}"
                          PlaceholderText="Paste JSON. Comments and trailing commas are accepted." />
             </DockPanel>
         </Border>
@@ -35,7 +38,7 @@
                     <Button Grid.Column="1" Classes="Small" Command="{Binding UseOutputCommand}"
                             ToolTip.Tip="Replace the input with this result">Use as input</Button>
                 </Grid>
-                <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                <hub:CodeEditor Language="Json" Text="{Binding Output}" IsReadOnly="True" />
             </DockPanel>
         </Border>
     </Grid>

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.EfMigrations.UI.ViewModels"
              xmlns:models="using:DevToolsHub.EfMigrations.Core.Models"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.EfMigrations.UI.Views.EfMigrationsView"
              x:DataType="vm:EfMigrationsViewModel">
     <UserControl.KeyBindings>
@@ -26,6 +27,7 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="300,12,*">
+        <hub:PaneSplitter Grid.Column="1" Key="EfMigrations" ResizeDirection="Columns" Background="Transparent" />
         <!-- Left: DbContexts found under the folder -->
         <Border Classes="Card" Padding="12">
             <DockPanel>
@@ -269,11 +271,9 @@
                             <Panel>
                                 <TextBlock Classes="Hint" Margin="4" IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                            Text="Pick a migration above to read its Up and Down code." />
-                                <TextBox Classes="Mono" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                                         Text="{Binding MigrationCode}" VerticalContentAlignment="Top"
-                                         Background="{DynamicResource CodeBackgroundBrush}"
-                                         IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                <hub:CodeEditor IsReadOnly="True"
+                                         Language="CSharp" Text="{Binding MigrationCode}"
+                                         IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </Panel>
                         </DockPanel>
                     </TabItem>
@@ -294,10 +294,8 @@
                             <Panel>
                                 <TextBlock Classes="Hint" Margin="4" TextWrapping="Wrap" IsVisible="{Binding !HasScript}"
                                            Text="Generate the SQL that the migrations run, to review it or hand it to whoever deploys the database." />
-                                <TextBox Classes="Mono" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                                         Text="{Binding ScriptText}" VerticalContentAlignment="Top" IsVisible="{Binding HasScript}"
-                                         Background="{DynamicResource CodeBackgroundBrush}"
-                                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                                <hub:CodeEditor IsReadOnly="True"
+                                         Language="Sql" Text="{Binding ScriptText}" IsVisible="{Binding HasScript}" />
                             </Panel>
                         </DockPanel>
                     </TabItem>

@@ -342,7 +342,7 @@ public static class SettingsFlattener
         return array;
     }
 
-    private static List<(string Key, string Value)> ReadPairs(string text, out string? error)
+    internal static List<(string Key, string Value)> ReadPairs(string text, out string? error)
     {
         error = null;
         var trimmed = text.TrimStart();

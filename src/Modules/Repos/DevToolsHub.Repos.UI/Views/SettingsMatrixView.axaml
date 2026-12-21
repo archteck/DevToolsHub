@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:sys="using:System"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.SettingsMatrixView"
+             x:DataType="vm:SettingsMatrixViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}" ToolTip.Tip="Look for appsettings.json files (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="230,12,*">
+            <hub:PaneSplitter Grid.Column="1" Key="SettingsMatrix" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8,12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="PROJECTS" Margin="8,0,0,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SettingsProjectViewModel">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock Classes="Hint" Text="{Binding CountText}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                <Panel>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="520" IsVisible="{Binding !HasMatrix}">
+                        <TextBlock Classes="Title" Text="Which setting is missing where" HorizontalAlignment="Center" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
+                                   Text="Pick a project: its appsettings.json and every appsettings.Environment.json show side by side. Then copy the variables of the Azure DevOps Library and paste them for an environment." />
+                    </StackPanel>
+                    <DockPanel IsVisible="{Binding HasMatrix}">
+                        <WrapPanel DockPanel.Dock="Top" Classes="Toolbar">
+                            <TextBlock Classes="Hint" Text="Library for" VerticalAlignment="Center" Margin="0,0,8,8" />
+                            <ComboBox MinWidth="130" Margin="0,0,8,8" ItemsSource="{Binding Environments}" SelectedItem="{Binding LibraryEnvironment}" />
+                            <Button Command="{Binding PasteLibraryCommand}"
+                                    ToolTip.Tip="Copied rows of the Library page, the JSON of &quot;az pipelines variable-group show&quot;, or key=value lines. Kept in memory only.">Paste Library</Button>
+                            <Button Command="{Binding ClearLibrariesCommand}" IsVisible="{Binding HasLibrary}">Remove Library</Button>
+                            <Button Command="{Binding CopyCsvCommand}" ToolTip.Tip="What shows below, for Excel">Copy CSV</Button>
+                        </WrapPanel>
+                        <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
+                            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                        </Border>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,6">
+                            <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by key" />
+                            <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding OnlyProblems}"
+                                      ToolTip.Tip="Missing, without a value, or in the Library for nothing">To look at</CheckBox>
+                            <CheckBox Grid.Column="2" Margin="12,0,0,0" IsChecked="{Binding OnlyDifferent}">Different</CheckBox>
+                            <CheckBox Grid.Column="3" Margin="12,0,0,0" IsChecked="{Binding ShowSecrets}"
+                                      ToolTip.Tip="Passwords and keys are masked, also in the CSV">Show secrets</CheckBox>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding MatrixSummary}" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,6,0,4">
+                                    <TextBlock Classes="Section" Margin="0" Width="270" Text="KEY" />
+                                    <ItemsControl ItemsSource="{Binding Columns}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="sys:String">
+                                                <TextBlock Classes="Section" Margin="0" Width="178" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <ListBox Classes="Plain" ItemsSource="{Binding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MatrixRowViewModel">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Classes="Mono" Width="262" Margin="0,0,8,0" Text="{Binding Key}" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Key}" VerticalAlignment="Center" />
+                                                <ItemsControl ItemsSource="{Binding Cells}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:MatrixCellViewModel">
+                                                            <Panel Width="178" Background="Transparent">
+                                                                <Border Classes="Pill warn" IsVisible="{Binding IsProblem}" MaxWidth="168" HorizontalAlignment="Left">
+                                                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                                </Border>
+                                                                <TextBlock IsVisible="{Binding !IsProblem}" FontSize="12.5" Margin="0,0,10,0" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center" Classes.Quiet="{Binding IsQuiet}">
+                                                                    <TextBlock.Styles>
+                                                                        <Style Selector="TextBlock.Quiet">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+                                                                        </Style>
+                                                                    </TextBlock.Styles>
+                                                                </TextBlock>
+                                                                <ToolTip.Tip>
+                                                                    <StackPanel Spacing="2" MaxWidth="420">
+                                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                                        <TextBlock Classes="Hint" Text="{Binding Tip}" TextWrapping="Wrap" />
+                                                                    </StackPanel>
+                                                                </ToolTip.Tip>
+                                                            </Panel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

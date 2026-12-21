@@ -24,6 +24,14 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <Style Selector="ListBox.Nav Border.Tile">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="ListBox.Nav Border.Tile > TextBlock">
+            <Setter Property="FontSize" Value="9.5" />
+        </Style>
         <Style Selector="Border.Tile.Large">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
@@ -112,8 +120,8 @@
         <!-- Side bar -->
         <Border Background="{DynamicResource SideBarBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
                 BorderThickness="0,0,1,0">
-            <DockPanel Margin="12,16,12,12">
-                <StackPanel DockPanel.Dock="Top" Spacing="14">
+            <DockPanel Margin="12,12,12,10">
+                <StackPanel DockPanel.Dock="Top" Spacing="8">
                     <Button Classes="Subtle" Padding="6,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                             Command="{Binding GoHomeCommand}" ToolTip.Tip="Home: every tool, and how to get the most out of the hub">
                         <Grid ColumnDefinitions="Auto,*,Auto">
@@ -121,7 +129,7 @@
                             <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
-                    <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
+                    <TextBox Name="SearchBox" AutomationProperties.Name="Search tools" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
                         <TextBox.InnerRightContent>
                             <Border Background="{DynamicResource BadgeMutedBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
                                     VerticalAlignment="Center">
@@ -141,19 +149,19 @@
                             </Border>
                         </Grid>
                     </Button>
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="Section" Text="WORKSPACE" Margin="4,0,0,0" />
+                    <Panel>
                         <Button Name="WorkspaceButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8"
                                 Padding="10,6" Command="{Binding ChooseWorkspaceCommand}" ToolTip.Tip="{Binding WorkspaceTip}">
                             <Grid ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Classes="Hint" Text="Workspace" VerticalAlignment="Center" Margin="0,0,8,0" />
                                 <TextBlock Grid.Column="1" Text="{Binding WorkspaceName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="2" Classes="Hint" FontSize="12" Text="Change" VerticalAlignment="Center"
                                            IsVisible="{Binding HasWorkspace}" Margin="8,0,0,0" />
                             </Grid>
                         </Button>
-                    </StackPanel>
-                    <StackPanel Spacing="6" Margin="4,0,0,0" IsVisible="{Binding HasRecent}">
-                        <TextBlock Classes="Section" Text="RECENT" />
+                    </Panel>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,2,0,0" IsVisible="{Binding HasRecent}">
+                        <TextBlock Classes="Hint" Text="Recent" VerticalAlignment="Center" />
                         <ItemsControl ItemsSource="{Binding RecentTools}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -162,7 +170,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ToolItemViewModel">
-                                    <Button Classes="Recent" ToolTip.Tip="{Binding Title}"
+                                    <Button Classes="Recent" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
                                             Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).OpenToolCommand}"
                                             CommandParameter="{Binding}">
                                         <Border Classes="Tile" Tag="{Binding GroupKey}">
@@ -204,7 +212,7 @@
                     </Button.Flyout>
                 </Button>
 
-                <Panel Margin="0,12,0,0">
+                <Panel Margin="0,6,0,0">
                     <TextBlock Classes="Hint" Text="No tool matches the search." Margin="10,6" IsVisible="{Binding HasNoResults}" />
                     <ListBox Name="ToolList" Classes="Nav" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
                         <!-- About 45 rows: no virtualisation, so scrolling the open tool into view always lands -->
@@ -215,9 +223,9 @@
                         </ListBox.ItemsPanel>
                         <ListBox.DataTemplates>
                             <DataTemplate DataType="vm:GroupHeaderViewModel">
-                                <Grid ColumnDefinitions="*,Auto" Margin="2,12,0,0" Background="Transparent"
+                                <Grid ColumnDefinitions="*,Auto" Margin="2,6,0,2" Background="Transparent"
                                       ToolTip.Tip="Click to fold or unfold the group" ToolTip.ShowDelay="900">
-                                    <TextBlock Classes="Section" Text="{Binding Title}" />
+                                    <TextBlock Classes="Section" Margin="0" Text="{Binding Title}" />
                                     <TextBlock Grid.Column="1" Classes="Hint" FontSize="11" Text="{Binding Glyph}" Margin="0,0,6,0" />
                                 </Grid>
                             </DataTemplate>
@@ -229,7 +237,7 @@
                                     </Border>
                                     <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                                                Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                    <Button Grid.Column="2" Classes="Star" Classes.On="{Binding IsFavorite}"
+                                    <Button Grid.Column="2" Classes="Star" Classes.On="{Binding IsFavorite}" AutomationProperties.Name="Favourite"
                                             Content="{Binding FavoriteGlyph}" ToolTip.Tip="Favourite"
                                             Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
                                             CommandParameter="{Binding}" />
@@ -252,7 +260,7 @@
                     </Grid>
                 </Border>
                 <!-- Status line: under the tool, never on top of its buttons -->
-                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Height="26" Margin="2,8,0,0">
+                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Height="26" Margin="2,8,0,0">
                     <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasStatus}"
                              Fill="{DynamicResource GroupHttpAndApisBrush}" Classes.Error="{Binding IsStatusError}">
                         <Ellipse.Styles>
@@ -272,6 +280,41 @@
                             </Style>
                         </SelectableTextBlock.Styles>
                     </SelectableTextBlock>
+                    <Button Name="DismissStatus" Grid.Column="2" Classes="Subtle Small" Padding="8,2" Command="{Binding DismissStatusCommand}"
+                            IsVisible="{Binding IsStatusError}" ToolTip.Tip="Hide the error" AutomationProperties.Name="Hide the error">&#x2715;</Button>
+                    <Button Name="MessagesButton" Grid.Column="3" Classes="Subtle Small" Padding="8,2" IsVisible="{Binding HasMessages}"
+                            Content="{Binding MessagesText}" ToolTip.Tip="What the tools said since the app opened">
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedRight">
+                                <DockPanel Width="420" MaxHeight="360" Margin="4">
+                                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                                        <TextBlock FontWeight="SemiBold" Text="Messages" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="Small" Command="{Binding CopyMessagesCommand}">Copy all</Button>
+                                        <Button Grid.Column="2" Classes="Small" Margin="6,0,0,0" Command="{Binding ClearMessagesCommand}">Clear</Button>
+                                    </Grid>
+                                    <ScrollViewer>
+                                        <ItemsControl ItemsSource="{Binding Messages}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatusEntry">
+                                                    <Grid ColumnDefinitions="64,*" Margin="0,3,12,3">
+                                                        <TextBlock Classes="Hint" Text="{Binding TimeText}" />
+                                                        <SelectableTextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5"
+                                                                             Classes.Error="{Binding IsError}">
+                                                            <SelectableTextBlock.Styles>
+                                                                <Style Selector="SelectableTextBlock.Error">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+                                                                </Style>
+                                                            </SelectableTextBlock.Styles>
+                                                        </SelectableTextBlock>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                 </Grid>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
                     <Border Classes="Tile Large" Tag="{Binding CurrentGroupKey}">
@@ -285,6 +328,7 @@
                             IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">Try an example</Button>
                     <Button Name="CloseToolButton" Grid.Column="3" Classes="Subtle" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,6"
                             Command="{Binding CloseToolCommand}"
+                            AutomationProperties.Name="Close the tool"
                             ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and the home page shows">&#x2715;</Button>
                 </Grid>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,-6,0,14" IsVisible="{Binding HasSuggestions}">
@@ -305,7 +349,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Grid.Column="2" Classes="Subtle Small" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide">&#x2715;</Button>
+                    <Button Grid.Column="2" Classes="Subtle Small" AutomationProperties.Name="Hide the suggestions" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide">&#x2715;</Button>
                 </Grid>
                 <Panel>
                     <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding HasCurrentTool}" />

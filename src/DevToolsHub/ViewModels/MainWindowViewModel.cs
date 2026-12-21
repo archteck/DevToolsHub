@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls;
 using DevToolsHub.Services;
 using DevToolsHub.Toolbox.Core;
 
@@ -15,6 +16,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 {
     public const string FavoritesHeader = "Favourites";
     private const int MaxRecent = 6;
+    private const int MaxMessages = 100;
+    public const string ResultsHeader = "Results";
 
     private readonly HubSettingsStore _settingsStore;
     private readonly IUpdateService _updates;
@@ -55,6 +58,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
             .ThenBy(x => x.Index)
             .Select(x => new ToolItemViewModel(x.Module) { IsFavorite = _settings.Favorites.Contains(x.Module.Id) })];
         _allTools = [.. _everyTool.Where(t => !_settings.DisabledTools.Contains(t.Id))];
+        foreach (var (key, size) in _settings.PaneSizes)
+        {
+            PaneSplitter.Sizes[key] = size;
+        }
+
         _starting = true;
         SelectedTheme = Themes.Contains(_settings.Theme) ? _settings.Theme : "System";
         _starting = false;
@@ -214,7 +222,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     [RelayCommand]
     private void ToggleGroup(GroupHeaderViewModel? header)
     {
-        if (header is null || header.Title == FavoritesHeader || SearchText.Length > 0)
+        if (header is null || header.Title is FavoritesHeader or ResultsHeader || SearchText.Length > 0)
         {
             return;
         }
@@ -334,6 +342,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     public void SavePlacement(WindowPlacement placement)
     {
         _settings.Window = placement;
+        _settingsStore.SaveShell(_settings);
+    }
+
+    /// <summary>Keeps the panes as the user dragged them.</summary>
+    public void SavePaneSizes()
+    {
+        _settings.PaneSizes = new Dictionary<string, string>(PaneSplitter.Sizes);
         _settingsStore.SaveShell(_settings);
     }
 
@@ -663,19 +678,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     private void RefreshList()
     {
         var selected = SelectedTool;
-        var matches = _allTools.Where(t => t.Matches(SearchText)).ToList();
-        var ordered = matches.Where(t => t.IsFavorite).Concat(matches.Where(t => !t.IsFavorite)).ToList();
+        var searching = SearchText.Trim().Length > 0;
+
+        // While searching, the best match comes first (Enter opens it), whatever its group.
+        var ordered = searching
+            ? _allTools.Select(t => (Tool: t, Score: t.Score(SearchText))).Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score).ThenByDescending(x => x.Tool.IsFavorite).Select(x => x.Tool).ToList()
+            : _allTools.OrderByDescending(t => t.IsFavorite).ToList();
         Tools.Clear();
         Entries.Clear();
         string? lastHeader = null;
-        var searching = SearchText.Length > 0;
         foreach (var tool in ordered)
         {
-            tool.Header = tool.IsFavorite ? FavoritesHeader : tool.GroupTitle;
+            tool.Header = searching ? ResultsHeader : tool.IsFavorite ? FavoritesHeader : tool.GroupTitle;
             var collapsed = !searching && tool.Header != FavoritesHeader && _settings.CollapsedGroups.Contains(tool.Header);
             if (tool.Header != lastHeader)
             {
-                var count = ordered.Count(t => (t.IsFavorite ? FavoritesHeader : t.GroupTitle) == tool.Header);
+                var count = searching ? ordered.Count : ordered.Count(t => (t.IsFavorite ? FavoritesHeader : t.GroupTitle) == tool.Header);
                 Entries.Add(new GroupHeaderViewModel(tool.Header, collapsed, count, canFold: !searching && tool.Header != FavoritesHeader));
                 lastHeader = tool.Header;
             }
@@ -793,17 +812,69 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     public void ShowError(string message) => ShowStatus(message, true);
 
+    /// <summary>What the tools said since the app opened, newest first: a message that left the status line can still be read.</summary>
+    public ObservableCollection<StatusEntry> Messages { get; } = [];
+
+    public bool HasMessages => Messages.Count > 0;
+
+    public string MessagesText => Messages.Count(m => m.IsError) is var errors and > 0
+        ? $"Messages ({errors} {(errors == 1 ? "error" : "errors")})"
+        : "Messages";
+
+    [RelayCommand]
+    private void DismissStatus()
+    {
+        StatusMessage = string.Empty;
+        IsStatusError = false;
+    }
+
+    [RelayCommand]
+    private void ClearMessages()
+    {
+        Messages.Clear();
+        OnMessagesChanged();
+    }
+
+    [RelayCommand]
+    private async Task CopyMessagesAsync()
+    {
+        if (Host is not null && Messages.Count > 0)
+        {
+            await Host.Clipboard.SetTextAsync(string.Join(Environment.NewLine,
+                Messages.Select(m => $"{m.TimeText} {(m.IsError ? "ERROR " : string.Empty)}{m.Message}")));
+        }
+    }
+
+    private void OnMessagesChanged()
+    {
+        OnPropertyChanged(nameof(HasMessages));
+        OnPropertyChanged(nameof(MessagesText));
+    }
+
     private void ShowStatus(string message, bool isError)
     {
         StatusMessage = message;
         IsStatusError = isError;
+        Messages.Insert(0, new StatusEntry(DateTime.Now, message, isError));
+        if (Messages.Count > MaxMessages)
+        {
+            Messages.RemoveAt(Messages.Count - 1);
+        }
+
+        OnMessagesChanged();
         if (Application.Current is null)
         {
             return;
         }
 
+        // An error stays until it is hidden or another message comes; the rest leaves by itself.
         _statusTimer?.Stop();
-        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(isError ? 12 : 6) };
+        if (isError)
+        {
+            return;
+        }
+
+        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         _statusTimer.Tick += (_, _) =>
         {
             _statusTimer?.Stop();

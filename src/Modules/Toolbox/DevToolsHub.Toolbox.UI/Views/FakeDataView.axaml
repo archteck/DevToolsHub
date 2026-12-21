@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.FakeDataView"
              x:DataType="vm:FakeDataViewModel">
     <TabControl Classes="Pages" Padding="0,12,0,0" SelectedIndex="{Binding Page}">
         <TabItem Header="Test data">
             <Grid ColumnDefinitions="300,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="FakeData" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">

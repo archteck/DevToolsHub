@@ -159,7 +159,7 @@ public static class ProjectInventory
     {
         var projects = new List<ProjectInfo>();
         var props = new Dictionary<string, XDocument?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in FolderWalker.Files(root, IsProjectFile))
+        foreach (var file in FolderWalker.Files(root, IsProjectFile, cancellationToken: cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             projects.Add(Read(file, props));

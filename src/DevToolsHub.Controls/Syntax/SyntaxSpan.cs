@@ -1,4 +1,4 @@
-namespace DevToolsHub.HttpFile.Core.Services.Syntax;
+namespace DevToolsHub.Controls.Syntax;
 
 /// <summary>What a piece of text is, for colouring. The UI maps each kind to a brush.</summary>
 public enum SyntaxKind
@@ -35,6 +35,12 @@ public enum SyntaxLanguage
     Http,
     Json,
     Xml,
+    Sql,
+    CSharp,
+    Yaml,
+
+    /// <summary>JSON, XML or YAML, by how the text starts.</summary>
+    Auto,
 }
 
 public static class SyntaxHighlighter
@@ -50,8 +56,17 @@ public static class SyntaxHighlighter
         }
 
         var spans = new List<SyntaxSpan>();
-        switch (language)
+        switch (language == SyntaxLanguage.Auto ? Guess(text) : language)
         {
+            case SyntaxLanguage.Sql:
+                SqlSyntax.Tokenize(text, spans);
+                break;
+            case SyntaxLanguage.CSharp:
+                CSharpSyntax.Tokenize(text, spans);
+                break;
+            case SyntaxLanguage.Yaml:
+                YamlSyntax.Tokenize(text, spans);
+                break;
             case SyntaxLanguage.Http:
                 HttpSyntax.Tokenize(text, spans);
                 break;
@@ -67,4 +82,11 @@ public static class SyntaxHighlighter
         spans.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : b.Length.CompareTo(a.Length));
         return spans;
     }
+
+    private static SyntaxLanguage Guess(string text) => text.AsSpan().TrimStart() switch
+    {
+        ['{' or '[', ..] => SyntaxLanguage.Json,
+        ['<', ..] => SyntaxLanguage.Xml,
+        _ => SyntaxLanguage.Yaml,
+    };
 }

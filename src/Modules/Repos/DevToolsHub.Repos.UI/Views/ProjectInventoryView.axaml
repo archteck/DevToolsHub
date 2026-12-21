@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.ProjectInventoryView"
              x:DataType="vm:ProjectInventoryViewModel">
     <UserControl.KeyBindings>
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
     </UserControl.KeyBindings>
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
@@ -14,7 +16,10 @@
                              ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
                     <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
                     <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
                             ToolTip.Tip="Read the projects (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
                 </Grid>
                 <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
                 <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
@@ -27,6 +32,7 @@
             </StackPanel>
         </Border>
         <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasProjects}">
+            <hub:PaneSplitter Grid.Column="1" Key="ProjectInventory" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
                     <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding FrameworkChips}" Margin="8,6,8,4">

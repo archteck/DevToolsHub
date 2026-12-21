@@ -116,10 +116,10 @@ public sealed partial class ProjectInventoryViewModel(IToolHost host, TimeProvid
 
     partial void OnOnlyNeedingWorkChanged(bool value) => ApplyFilter();
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Reading the projects under {folder}...";
-        var projects = await Task.Run(() => ProjectInventory.Scan(folder)).ConfigureAwait(true);
+        var projects = await Task.Run(() => ProjectInventory.Scan(folder, cancellationToken), cancellationToken).ConfigureAwait(true);
         var today = Today;
         _root = folder;
         _all = [.. projects.Select(p => new ProjectRowViewModel(p, folder, today))

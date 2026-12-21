@@ -1,4 +1,4 @@
-namespace DevToolsHub.HttpFile.Core.Services.Syntax;
+namespace DevToolsHub.Controls.Syntax;
 
 /// <summary>A forgiving JSON tokenizer: it colours what it recognises and skips the rest, so half-typed bodies still look right.</summary>
 public static class JsonSyntax

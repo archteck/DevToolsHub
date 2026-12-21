@@ -135,11 +135,11 @@ public sealed partial class GitIgnoreViewModel(IToolHost host, IGitRunner git, I
         await LoadAsync(newValue).ConfigureAwait(true);
     }
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Looking for repositories under {folder}...";
-        HasDotnetSdk ??= await DotnetGitIgnoreTemplate.IsAvailableAsync(dotnet).ConfigureAwait(true);
-        var found = await Task.Run(() => FolderWalker.Repositories(folder)
+        HasDotnetSdk ??= await DotnetGitIgnoreTemplate.IsAvailableAsync(dotnet, cancellationToken).ConfigureAwait(true);
+        var found = await Task.Run(() => FolderWalker.Repositories(folder, cancellationToken: cancellationToken)
             .Select(r => (Path: r, Count: GitIgnore.Patterns(GitIgnore.Read(r)).Count)).ToList()).ConfigureAwait(true);
         var previous = Selected?.Path;
         Repositories.Clear();

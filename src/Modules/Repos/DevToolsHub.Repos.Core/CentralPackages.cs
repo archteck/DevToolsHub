@@ -107,12 +107,12 @@ public static class CentralPackages
         CentralSwitch,
     };
 
-    public static CentralPackagesAnalysis Analyse(string root)
+    public static CentralPackagesAnalysis Analyse(string root, CancellationToken cancellationToken = default)
     {
         root = Path.GetFullPath(root);
         var warnings = new List<string>();
         var projects = new List<(string Path, XDocument Doc)>();
-        foreach (var path in FolderWalker.Files(root, IsProjectFile))
+        foreach (var path in FolderWalker.Files(root, IsProjectFile, cancellationToken: cancellationToken))
         {
             try
             {
@@ -150,7 +150,7 @@ public static class CentralPackages
             : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var nested in FolderWalker.Files(root, n => n.Equals("Directory.Build.props", StringComparison.OrdinalIgnoreCase)
-                                                             || n.Equals("Directory.Packages.props", StringComparison.OrdinalIgnoreCase)))
+                                                             || n.Equals("Directory.Packages.props", StringComparison.OrdinalIgnoreCase), cancellationToken: cancellationToken))
         {
             if (!string.Equals(Path.GetDirectoryName(nested), root, StringComparison.OrdinalIgnoreCase))
             {
@@ -525,14 +525,14 @@ public static class CentralPackages
         return [.. changes.Where(c => c.After != c.Before)];
     }
 
-    public static async Task ApplyAsync(IEnumerable<FileChange> changes, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Writes every file or none: when one can't be written, the ones before it go back to what they were.
+    /// The result undoes it all.
+    /// </summary>
+    public static Task<FileBatch> ApplyAsync(IEnumerable<FileChange> changes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        foreach (var change in changes)
-        {
-            var bom = change.Before is not null && File.Exists(change.Path) && HasBom(change.Path);
-            await File.WriteAllTextAsync(change.Path, change.After, new UTF8Encoding(bom), cancellationToken).ConfigureAwait(false);
-        }
+        return FileBatch.WriteAsync([.. changes], cancellationToken);
     }
 
     /// <summary>The highest of the versions: 1.10.0 over 1.9.2, a release over its previews.</summary>

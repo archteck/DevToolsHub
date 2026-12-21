@@ -6,7 +6,8 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using AvaloniaEdit.Document;
 using DevToolsHub.HttpFile.Core.Services.OpenApi;
-using DevToolsHub.HttpFile.Core.Services.Syntax;
+using DevToolsHub.Controls;
+using DevToolsHub.Controls.Syntax;
 using DevToolsHub.HttpFile.UI.ViewModels;
 
 namespace DevToolsHub.HttpFile.UI.Views;

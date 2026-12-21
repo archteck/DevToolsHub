@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using DevToolsHub.Controls;
 using DevToolsHub.Services;
 using DevToolsHub.ViewModels;
 using DevToolsHub.Views;
@@ -27,6 +28,7 @@ public partial class App : Application
             desktop.Exit += (_, _) => shortcuts.Dispose();
             viewModel.Host = new ToolHost(settings, new DialogService(TopLevel, () => viewModel.Workspace.Folder), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace);
             viewModel.OpenInitialTool();
+            PaneSplitter.SizesChanged += (_, _) => viewModel.SavePaneSizes();
             desktop.MainWindow = window;
             _ = viewModel.CheckForAppUpdateQuietlyAsync();
         }

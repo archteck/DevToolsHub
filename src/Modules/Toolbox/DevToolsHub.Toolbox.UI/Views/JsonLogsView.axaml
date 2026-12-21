@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonLogsView"
              x:DataType="vm:JsonLogsViewModel">
     <DockPanel>
@@ -50,6 +51,7 @@
         </Border>
 
         <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding HasLog}">
+            <hub:PaneSplitter Grid.Column="1" Key="JsonLogs" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="178,44,150,*" Margin="8,2,8,6">

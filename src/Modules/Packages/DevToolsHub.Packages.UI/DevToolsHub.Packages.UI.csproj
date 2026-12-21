@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\DevToolsHub.Controls\DevToolsHub.Controls.csproj" />
     <ProjectReference Include="..\DevToolsHub.Packages.Core\DevToolsHub.Packages.Core.csproj" />
   </ItemGroup>
 </Project>

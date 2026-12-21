@@ -1,9 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.SqlFormatterView"
              x:DataType="vm:SqlFormatterViewModel">
     <Grid ColumnDefinitions="*,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="SqlFormatter" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -12,7 +14,7 @@
                 </Grid>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
                            Text="Paste a whole &quot;Executed DbCommand [Parameters=[...]]&quot; entry from the EF Core log, or an exec sp_executesql from Profiler, and the values go into the query so it runs in SSMS as it is." />
-                <TextBox Classes="Mono" FontSize="12" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
+                <hub:CodeEditor Language="Sql" WordWrap="True" Text="{Binding Input}"
                          PlaceholderText="select b.Id, b.Title from Books b where b.Price > 10 order by b.Title" />
             </DockPanel>
         </Border>
@@ -30,7 +32,7 @@
                     </StackPanel>
                     <TextBlock Classes="Hint" Text="{Binding Notes}" TextWrapping="Wrap" />
                 </StackPanel>
-                <TextBox Classes="Mono" FontSize="12" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                <hub:CodeEditor Language="Sql" Text="{Binding Output}" IsReadOnly="True" />
             </DockPanel>
         </Border>
     </Grid>

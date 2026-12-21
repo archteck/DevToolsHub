@@ -211,7 +211,7 @@ public sealed partial class PackagesViewModel : ViewModelBase
         await ScanCoreAsync(lookUp: true);
     }
 
-/// <summary>Forgets the folder and its packages; it isn't scanned at the next start.</summary>
+    /// <summary>Forgets the folder and its packages; it isn't scanned at the next start.</summary>
     [RelayCommand]
     private void CloseFolder()
     {
@@ -234,7 +234,39 @@ public sealed partial class PackagesViewModel : ViewModelBase
         StatusMessage = "Folder closed.";
     }
 
-        private async Task ScanCoreAsync(bool lookUp)
+    private CancellationTokenSource? _scan;
+
+    /// <summary>Stops the scan, or the wait for the feeds: the packages not checked yet are checked at the next scan.</summary>
+    [RelayCommand]
+    private void CancelScan() => _scan?.Cancel();
+
+    private async Task ScanCoreAsync(bool lookUp)
+    {
+        using var scan = new CancellationTokenSource();
+        _scan = scan;
+        try
+        {
+            await ScanCoreAsync(lookUp, scan.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _generation++;
+            LookupProgress = string.Empty;
+            StatusMessage = "Cancelled. Scan again to check the packages that are left.";
+            RebuildList();
+            UpdateSummary();
+        }
+        finally
+        {
+            if (ReferenceEquals(_scan, scan))
+            {
+                _scan = null;
+                IsBusy = false;
+            }
+        }
+    }
+
+    private async Task ScanCoreAsync(bool lookUp, CancellationToken cancellationToken)
     {
         var root = string.IsNullOrWhiteSpace(ProjectRoot) ? null : ProjectRoot.Trim();
         if (root is null)
@@ -262,9 +294,9 @@ public sealed partial class PackagesViewModel : ViewModelBase
         {
             (result, rows) = await Task.Run(() =>
             {
-                var scan = ProjectScanner.Scan(root);
+                var scan = ProjectScanner.Scan(root, cancellationToken);
                 return (scan, BuildRows(scan, _configs));
-            });
+            }, cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -323,7 +355,7 @@ public sealed partial class PackagesViewModel : ViewModelBase
 
         if (_allRows.Any(r => r.Lookup == LookupState.Pending))
         {
-            await LookUpAsync(generation);
+            await LookUpAsync(generation).WaitAsync(cancellationToken);
         }
 
         IsBusy = false;

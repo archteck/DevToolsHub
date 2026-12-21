@@ -8,9 +8,10 @@ namespace DevToolsHub.Repos.UI.ViewModels;
 /// What the repository tools share: the workspace folder (picked here, in the side bar or in any other tool),
 /// a scan the first time the tool is shown, and a new scan when the workspace changes.
 /// </summary>
-public abstract partial class WorkspaceToolViewModel : ObservableObject
+public abstract partial class WorkspaceToolViewModel : ObservableObject, IDisposable
 {
     private bool _started;
+    private CancellationTokenSource? _scan;
 
     protected WorkspaceToolViewModel(IToolHost host)
     {
@@ -28,6 +29,9 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject
     private bool _isBusy;
 
     public bool IsIdle => !IsBusy;
+
+    [ObservableProperty]
+    private bool _isScanning;
 
     [ObservableProperty]
     private string _summary = string.Empty;
@@ -86,9 +90,11 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject
         Folder = folder;
         Host.Workspace.SetFolder(folder);
         IsBusy = true;
+        IsScanning = true;
+        _scan = new CancellationTokenSource();
         try
         {
-            await ScanCoreAsync(folder).ConfigureAwait(true);
+            await ScanCoreAsync(folder, _scan.Token).ConfigureAwait(true);
             HasScanned = true;
             OnScanned();
         }
@@ -97,13 +103,39 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject
             Summary = "The scan stopped: " + ex.Message;
             Host.Notifier.ShowError(Summary);
         }
+        catch (OperationCanceledException)
+        {
+            Summary = "Scan cancelled: what shows is from before, or only a part.";
+        }
         finally
         {
+            _scan.Dispose();
+            _scan = null;
+            IsScanning = false;
             IsBusy = false;
         }
     }
 
-    protected abstract Task ScanCoreAsync(string folder);
+    /// <summary>The tool was closed: a scan still running stops, and lets go of its token by itself.</summary>
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _scan?.Cancel();
+        }
+    }
+
+    /// <summary>Stops the scan (the Cancel button that takes Scan's place, or Esc).</summary>
+    [RelayCommand]
+    private void CancelScan() => _scan?.Cancel();
+
+    protected abstract Task ScanCoreAsync(string folder, CancellationToken cancellationToken);
 
     /// <summary>After a scan, once <see cref="HasScanned"/> is set.</summary>
     protected virtual void OnScanned()

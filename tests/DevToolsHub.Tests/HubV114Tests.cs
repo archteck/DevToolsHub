@@ -22,7 +22,7 @@ public sealed class HubV114Tests : IDisposable
         var api = Write(repo, "Api/Api.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
         var lib = Write(repo, "Lib/Lib.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup></Project>""");
 
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         var framework = analysis.CommonProperties.Single(p => p.Name == "TargetFramework");
         Assert.True(framework.Differs);
         Assert.False(framework.MoveByDefault);
@@ -46,7 +46,7 @@ public sealed class HubV114Tests : IDisposable
         Write(repo, "Directory.Build.props", "<Project>\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n");
         var app = Write(repo, "App/App.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup></Project>""");
 
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         var framework = analysis.CommonProperties.Single(p => p.Name == "TargetFramework");
         Assert.True(framework.IsInBuildProps);
         Assert.False(framework.MoveByDefault);
@@ -64,7 +64,7 @@ public sealed class HubV114Tests : IDisposable
         var repo = Directory.CreateDirectory(Path.Combine(_dir, "single")).FullName;
         var app = Write(repo, "App.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n");
 
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         var row = Assert.Single(analysis.CommonProperties);
         Assert.False(row.MoveByDefault);
         var change = Assert.Single(CentralPackages.Plan(analysis, [new PropertyChoice("TargetFramework", "net11.0", Move: false)], keepOwnVersions: false));
@@ -78,7 +78,7 @@ public sealed class HubV114Tests : IDisposable
         var repo = Directory.CreateDirectory(Path.Combine(_dir, "rows")).FullName;
         Write(repo, "A/A.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>""");
         Write(repo, "B/B.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>""");
-        var row = new CommonPropertyViewModel(CentralPackages.Analyse(repo).CommonProperties.Single(), () => { });
+        var row = new CommonPropertyViewModel(CentralPackages.Analyse(repo, TestContext.Current.CancellationToken).CommonProperties.Single(), () => { });
 
         Assert.Null(row.Choice);
         Assert.Contains("net11.0", row.Options);
@@ -132,7 +132,7 @@ public sealed class HubV114Tests : IDisposable
     {
         var repo = Directory.CreateDirectory(Path.Combine(_dir, "sdk")).FullName;
         Write(repo, "App/App.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>""");
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         Assert.False(analysis.HasGlobalJson);
 
         var change = Assert.Single(CentralPackages.Plan(analysis, [], keepOwnVersions: false, new GlobalJsonChoice("11.0.100", "latestFeature", false, false)));

@@ -4,6 +4,7 @@
              xmlns:views="using:DevToolsHub.Collector.UI.Views"
              xmlns:models="using:DevToolsHub.Collector.Core.Models"
              xmlns:controls="using:DevToolsHub.Collector.UI.Controls"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Collector.UI.Views.CollectorView"
              x:DataType="vm:CollectorViewModel"
              DragDrop.AllowDrop="True">
@@ -40,6 +41,7 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="260,12,*">
+        <hub:PaneSplitter Grid.Column="1" Key="Collector" ResizeDirection="Columns" Background="Transparent" />
         <!-- Left: open and recent solutions -->
         <Border Classes="Card" Padding="12">
             <DockPanel>

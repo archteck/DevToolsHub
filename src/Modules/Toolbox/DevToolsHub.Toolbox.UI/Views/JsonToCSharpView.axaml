@@ -1,9 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonToCSharpView"
              x:DataType="vm:JsonToCSharpViewModel">
     <Grid ColumnDefinitions="*,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="JsonToCSharp" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -13,7 +15,7 @@
                 <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                 </Border>
-                <TextBox Classes="Mono" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="True"
+                <hub:CodeEditor Language="Json" Text="{Binding Input}"
                          PlaceholderText="Paste a JSON sample, e.g. an API response. Arrays of objects are merged, so missing properties become nullable." />
             </DockPanel>
         </Border>
@@ -33,7 +35,7 @@
                     <TextBlock Classes="Hint" Text="For System.Text.Json. Dates, GUIDs and numbers are recognised from the values." TextWrapping="Wrap" VerticalAlignment="Center" />
                     <Button Grid.Column="1" Classes="accent" Margin="8,0,0,0" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
                 </Grid>
-                <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                <hub:CodeEditor Language="CSharp" Text="{Binding Output}" IsReadOnly="True" />
             </DockPanel>
         </Border>
     </Grid>

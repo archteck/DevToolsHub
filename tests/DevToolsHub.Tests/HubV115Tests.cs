@@ -19,7 +19,7 @@ public sealed class HubV115Tests : IDisposable
         Write("A/A.csproj", Project("<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>", """<PackageReference Include="Dapper" Version="2.1.0" />"""));
         Write("B/B.csproj", Project("<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>", string.Empty));
 
-        var changes = CentralPackages.Plan(CentralPackages.Analyse(_dir), [], keepOwnVersions: false);
+        var changes = CentralPackages.Plan(CentralPackages.Analyse(_dir, TestContext.Current.CancellationToken), [], keepOwnVersions: false);
 
         Assert.Equal("<Project>\n  <PropertyGroup>\n    <Nullable>enable</Nullable>\n  </PropertyGroup>\n</Project>\n", After(changes, "Directory.Build.props"));
         Assert.Contains("<ManagePackageVersionsCentrally>true<", After(changes, "Directory.Packages.props"), StringComparison.Ordinal);
@@ -28,7 +28,7 @@ public sealed class HubV115Tests : IDisposable
 
         // Written, there is nothing left to do.
         await CentralPackages.ApplyAsync(changes, TestContext.Current.CancellationToken);
-        Assert.Empty(CentralPackages.Plan(CentralPackages.Analyse(_dir), [], keepOwnVersions: false));
+        Assert.Empty(CentralPackages.Plan(CentralPackages.Analyse(_dir, TestContext.Current.CancellationToken), [], keepOwnVersions: false));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class HubV115Tests : IDisposable
         Write("Directory.Packages.props", "<Project>\n  <PropertyGroup>\n    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>\n  </PropertyGroup>\n</Project>\n");
         Write("A/A.csproj", Project("<OutputType>Exe</OutputType>", string.Empty));
 
-        var analysis = CentralPackages.Analyse(_dir);
+        var analysis = CentralPackages.Analyse(_dir, TestContext.Current.CancellationToken);
         Assert.Equal("<Project>\n</Project>\n", Assert.Single(CentralPackages.Plan(analysis, [], keepOwnVersions: false)).After);
 
         // A property that moves in at the same time gets a group of its own.
@@ -52,7 +52,7 @@ public sealed class HubV115Tests : IDisposable
     {
         Write("Directory.Build.props", "<Project>\n  <PropertyGroup>\n    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>\n  </PropertyGroup>\n</Project>\n");
         Write("A/A.csproj", Project("<OutputType>Exe</OutputType>", string.Empty));
-        Assert.Empty(CentralPackages.Plan(CentralPackages.Analyse(_dir), [], keepOwnVersions: false));
+        Assert.Empty(CentralPackages.Plan(CentralPackages.Analyse(_dir, TestContext.Current.CancellationToken), [], keepOwnVersions: false));
     }
 
     // ---------------------------------------------------------------- global.json

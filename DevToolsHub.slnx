@@ -10,6 +10,7 @@
   <Folder Name="/src/">
     <Project Path="src/DevToolsHub/DevToolsHub.csproj" />
     <Project Path="src/DevToolsHub.Abstractions/DevToolsHub.Abstractions.csproj" />
+    <Project Path="src/DevToolsHub.Controls/DevToolsHub.Controls.csproj" />
     <Project Path="src/DevToolsHubUpdater/DevToolsHubUpdater.csproj" />
   </Folder>
   <Folder Name="/src/Modules/EfMigrations/">

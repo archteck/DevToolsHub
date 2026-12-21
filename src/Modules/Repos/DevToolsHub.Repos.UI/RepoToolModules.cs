@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool()];
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -152,4 +152,55 @@ public sealed class EditorConfigTool : IToolModule
         ["editorconfig", "code style", "formatting", "indent", "naming", "analyzers", "severity", "dotnet_diagnostic", "ide0055", "csharp_style", "dotnet format", "rules"];
 
     public object CreateViewModel(IToolHost host) => new EditorConfigViewModel(host, new DotnetCli());
+}
+
+public sealed class SettingsMatrixTool : IToolModule
+{
+    public string Id => "settings-matrix";
+
+    public string Title => "Settings matrix";
+
+    public string Description => "Every appsettings file of a project side by side with the Azure DevOps Library: what each environment lacks";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "ENV";
+
+    public IReadOnlyList<string> Keywords { get; } = ["appsettings", "environment", "library", "variable group", "missing", "compare", "azure devops", "configuration", "matrix"];
+
+    public object CreateViewModel(IToolHost host) => new SettingsMatrixViewModel(host);
+}
+
+public sealed class StackTraceTool : IToolModule
+{
+    public string Id => "stack-trace";
+
+    public string Title => "Stack trace";
+
+    public string Description => "Paste a .NET exception: real method names without the async noise, and each line opens in your editor";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "ERR";
+
+    public IReadOnlyList<string> Keywords { get; } = ["exception", "stack trace", "stacktrace", "error", "async", "crash", "callstack"];
+
+    public object CreateViewModel(IToolHost host) => new StackTraceViewModel(host);
+}
+
+public sealed class BuildOutputTool : IToolModule
+{
+    public string Id => "clean-output";
+
+    public string Title => "Clean bin and obj";
+
+    public string Description => "How much the bin and obj folders of the workspace take, and delete the ones you pick";
+
+    public ToolGroup Group => ToolGroup.Repositories;
+
+    public string Badge => "DEL";
+
+    public IReadOnlyList<string> Keywords { get; } = ["clean", "bin", "obj", "disk", "space", "delete", "build", "output"];
+
+    public object CreateViewModel(IToolHost host) => new BuildOutputViewModel(host, new BuildOutput(new GitRunner()));
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonYamlView"
              x:DataType="vm:JsonYamlViewModel">
     <Grid ColumnDefinitions="*,Auto,*">
@@ -18,7 +19,7 @@
                 <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                 </Border>
-                <TextBox Classes="Mono" FontSize="12" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="False"
+                <hub:CodeEditor Language="Auto" Text="{Binding Input}"
                          PlaceholderText="Paste JSON to get YAML, or YAML (a pipeline, docker-compose, an OpenAPI file...) to get JSON." />
             </DockPanel>
         </Border>
@@ -31,7 +32,7 @@
                     <Button Grid.Column="1" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
                 </Grid>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding Summary}" TextWrapping="Wrap" />
-                <TextBox Classes="Mono" FontSize="12" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                <hub:CodeEditor Language="Auto" Text="{Binding Output}" IsReadOnly="True" />
             </DockPanel>
         </Border>
     </Grid>

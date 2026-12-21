@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.RegexView"
              x:DataType="vm:RegexViewModel">
     <DockPanel>
@@ -28,7 +29,9 @@
         </Border>
 
         <Grid ColumnDefinitions="*,16,360">
+            <hub:PaneSplitter Grid.Column="1" Key="Regex" ResizeDirection="Columns" Background="Transparent" />
             <Grid RowDefinitions="*,12,*">
+                <hub:PaneSplitter Grid.Row="1" Key="Regex2" ResizeDirection="Rows" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
                     <DockPanel>
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">

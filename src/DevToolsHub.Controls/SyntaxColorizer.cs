@@ -4,16 +4,16 @@ using Avalonia.Styling;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
-using DevToolsHub.HttpFile.Core.Services.Syntax;
+using DevToolsHub.Controls.Syntax;
 
-namespace DevToolsHub.HttpFile.UI.Views;
+namespace DevToolsHub.Controls;
 
 /// <summary>
 /// Colours a <see cref="TextEditor"/> from the spans of <see cref="SyntaxHighlighter"/>. The whole text is tokenized
 /// again when the document changes (cheap for .http files and responses), and the brushes come from the
 /// Syntax*Brush resources of the current light or dark theme.
 /// </summary>
-internal sealed class SyntaxColorizer : DocumentColorizingTransformer
+public sealed class SyntaxColorizer : DocumentColorizingTransformer
 {
     private readonly TextEditor _editor;
     private readonly Dictionary<SyntaxKind, IBrush?> _brushes = [];

@@ -16,6 +16,42 @@
             <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#FFF4F5F7" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#FFF4F5F7" />
+                    <!-- Controls: white buttons with a thin border and soft input borders, instead of Fluent's greys and blacks -->
+                    <SolidColorBrush x:Key="InputBorderBrush" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="InputBorderHoverBrush" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="InputFocusBrush" Color="#FF4F46E5" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFF1F4F8" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FFE6EAF0" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FFF4F5F7" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#FF9AA3B0" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#FFF1F4F8" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#FFE6EAF0" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#FFF4F5F7" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#FF9AA3B0" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF4F46E5" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFF1F4F8" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FFCBD2DC" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="#FF94A3B8" />
                     <!-- Surfaces -->
                     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFF6F7F9" />
                     <SolidColorBrush x:Key="SideBarBackgroundBrush" Color="#FFEEF0F4" />
@@ -53,6 +89,42 @@
                     <SolidColorBrush x:Key="GroupWebServerAndSqlBrush" Color="#FFDB2777" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#FF1E2129" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="#FF1E2129" />
+                    <!-- Controls: white buttons with a thin border and soft input borders, instead of Fluent's greys and blacks -->
+                    <SolidColorBrush x:Key="InputBorderBrush" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="InputBorderHoverBrush" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="InputFocusBrush" Color="#FF818CF8" />
+                    <SolidColorBrush x:Key="ButtonBackground" Color="#FF262A34" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FF303542" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FF1F232B" />
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FF1E2129" />
+                    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#FF667085" />
+                    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#FF262A34" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#FF303542" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#FF1F232B" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundDisabled" Color="#FF1E2129" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushDisabled" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundDisabled" Color="#FF667085" />
+                    <SolidColorBrush x:Key="TextControlBackground" Color="#FF16181E" />
+                    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#FF16181E" />
+                    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FF16181E" />
+                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF818CF8" />
+                    <SolidColorBrush x:Key="ComboBoxBackground" Color="#FF16181E" />
+                    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FF303542" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#FF3B4150" />
+                    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeUnchecked" Color="#FF5B6375" />
+                    <SolidColorBrush x:Key="RadioButtonOuterEllipseStroke" Color="#FF5B6375" />
                     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF14161B" />
                     <SolidColorBrush x:Key="SideBarBackgroundBrush" Color="#FF0F1115" />
                     <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FF1B1E25" />

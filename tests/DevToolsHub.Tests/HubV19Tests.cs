@@ -227,7 +227,7 @@ public sealed class HubV19Tests : IDisposable
             </Project>
             """.ReplaceLineEndings("\r\n"));
 
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         Assert.Equal(2, analysis.Projects.Count);
         Assert.Equal(["Microsoft.EntityFrameworkCore", "Microsoft.Extensions.Http", "xunit.v3"], analysis.Packages.Select(p => p.Id));
         var http = analysis.Packages.Single(p => p.Id == "Microsoft.Extensions.Http");
@@ -268,7 +268,7 @@ public sealed class HubV19Tests : IDisposable
         Assert.Contains("<TargetFramework>net10.0</TargetFramework>", build, StringComparison.Ordinal);
 
         // Done: a second look finds nothing left to move.
-        var after = CentralPackages.Analyse(repo);
+        var after = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         Assert.All(after.Packages, p => Assert.True(p.AlreadyCentral));
         Assert.Empty(CentralPackages.Plan(after, [], keepOwnVersions: false));
     }
@@ -294,7 +294,7 @@ public sealed class HubV19Tests : IDisposable
         Write(repo, "A/A.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><Nullable>enable</Nullable><LangVersion>latest</LangVersion></PropertyGroup><ItemGroup><PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.0" /><PackageReference Include="Azure.Identity" Version="1.13.0" /></ItemGroup></Project>""");
         Write(repo, "B/B.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><Nullable>enable</Nullable><LangVersion>latest</LangVersion></PropertyGroup></Project>""");
 
-        var analysis = CentralPackages.Analyse(repo);
+        var analysis = CentralPackages.Analyse(repo, TestContext.Current.CancellationToken);
         Assert.Equal("6.0.0", analysis.Packages.Single(p => p.Id == "Microsoft.Data.SqlClient").Version);
         var changes = CentralPackages.Plan(analysis, ["Nullable", "LangVersion"], keepOwnVersions: false);
         var packages = changes.Single(c => c.Path.EndsWith("Directory.Packages.props", StringComparison.Ordinal)).After;

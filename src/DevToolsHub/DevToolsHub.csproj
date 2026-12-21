@@ -12,10 +12,10 @@
     <Product>DevToolsHub</Product>
     <!-- App versioning -->
     <!-- Set these to control the version shown in the app and used by the updater. -->
-    <Version>1.15.0</Version>
-    <AssemblyVersion>1.15.0.0</AssemblyVersion>
-    <FileVersion>1.15.0.0</FileVersion>
-    <InformationalVersion>1.15.0</InformationalVersion>
+    <Version>1.16.0</Version>
+    <AssemblyVersion>1.16.0.0</AssemblyVersion>
+    <FileVersion>1.16.0.0</FileVersion>
+    <InformationalVersion>1.16.0</InformationalVersion>
       <!-- Memory: a desktop app with a small heap. No background GC thread, a small gen0 budget and
          compaction that gives memory back keep the process near its live data (about 40 MB) instead
          of letting the GC hold on to 120+ MB it may need some day. -->
@@ -36,6 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+    <ProjectReference Include="..\DevToolsHub.Controls\DevToolsHub.Controls.csproj" />
     <ProjectReference Include="..\Modules\EfMigrations\DevToolsHub.EfMigrations.UI\DevToolsHub.EfMigrations.UI.csproj" />
     <ProjectReference Include="..\Modules\HttpFile\DevToolsHub.HttpFile.UI\DevToolsHub.HttpFile.UI.csproj" />
     <ProjectReference Include="..\Modules\DotnetEnv\DevToolsHub.DotnetEnv.UI\DevToolsHub.DotnetEnv.UI.csproj" />

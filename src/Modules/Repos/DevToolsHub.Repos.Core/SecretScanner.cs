@@ -67,7 +67,7 @@ public static partial class SecretScanner
     public static IReadOnlyList<SecretFinding> Scan(string root, CancellationToken cancellationToken = default)
     {
         var findings = new List<SecretFinding>();
-        foreach (var file in FolderWalker.Files(root, IsCandidate))
+        foreach (var file in FolderWalker.Files(root, IsCandidate, cancellationToken: cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -160,7 +160,7 @@ public static partial class SecretScanner
                || v.StartsWith('<') && v.EndsWith('>');
     }
 
-    private static bool IsSecretName(string name)
+    public static bool IsSecretName(string name)
     {
         var compact = name.Replace(":", string.Empty, StringComparison.Ordinal).Replace(".", string.Empty, StringComparison.Ordinal)
             .Replace("__", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
