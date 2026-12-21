@@ -11,13 +11,14 @@ public static class FolderWalker
     };
 
     /// <summary>The files under <paramref name="root"/> that <paramref name="wanted"/> accepts (by file name).</summary>
-    public static IEnumerable<string> Files(string root, Func<string, bool> wanted, int maxDepth = 12)
+    public static IEnumerable<string> Files(string root, Func<string, bool> wanted, int maxDepth = 12, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(wanted);
         var pending = new Stack<(string Path, int Depth)>();
         pending.Push((root, 0));
         while (pending.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (folder, depth) = pending.Pop();
             string[] files;
             string[] folders;
@@ -54,13 +55,14 @@ public static class FolderWalker
     /// The git repositories under <paramref name="root"/> (the root itself included): folders with a .git folder
     /// or file. A repository's own folders aren't searched further, so submodules count as part of it.
     /// </summary>
-    public static IReadOnlyList<string> Repositories(string root, int maxDepth = 5)
+    public static IReadOnlyList<string> Repositories(string root, int maxDepth = 5, CancellationToken cancellationToken = default)
     {
         var found = new List<string>();
         var pending = new Stack<(string Path, int Depth)>();
         pending.Push((Path.GetFullPath(root), 0));
         while (pending.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var (folder, depth) = pending.Pop();
             var git = Path.Combine(folder, ".git");
             if (Directory.Exists(git) || File.Exists(git))
@@ -126,7 +128,7 @@ public static class FolderWalker
         return relative == "." ? Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) : relative.Replace('\\', '/');
     }
 
-    private static bool IsLink(string folder)
+    internal static bool IsLink(string folder)
     {
         try
         {

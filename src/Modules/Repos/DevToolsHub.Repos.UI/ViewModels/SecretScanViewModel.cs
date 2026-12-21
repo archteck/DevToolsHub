@@ -84,11 +84,11 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
 
     protected override void OnScanned() => OnPropertyChanged(nameof(NoFindings));
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Reading the configuration files under {folder}...";
-        var found = await Task.Run(() => SecretScanner.Scan(folder)).ConfigureAwait(true);
-        found = await tracked.MarkAsync(found).ConfigureAwait(true);
+        var found = await Task.Run(() => SecretScanner.Scan(folder, cancellationToken), cancellationToken).ConfigureAwait(true);
+        found = await tracked.MarkAsync(found, cancellationToken).ConfigureAwait(true);
         _all = [.. found
             .OrderByDescending(f => f.TrackedByGit == true)
             .ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase)

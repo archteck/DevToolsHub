@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Packages.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Packages.UI.Views.PackagesView"
              x:DataType="vm:PackagesViewModel">
     <UserControl.KeyBindings>
@@ -34,8 +35,10 @@
                     <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
                     <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
                             ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
-                    <Button Grid.Column="4" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}"
+                    <Button Grid.Column="4" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsVisible="{Binding !IsBusy}"
                             ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
+                    <Button Grid.Column="4" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsBusy}"
+                            ToolTip.Tip="Stop the scan">Cancel</Button>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBlock Classes="Hint" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -61,6 +64,7 @@
         </Border>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,12,330">
+            <hub:PaneSplitter Grid.Column="1" Key="Packages" ResizeDirection="Columns" Background="Transparent" />
             <!-- Middle: packages -->
             <Border Classes="Card" Padding="0">
                 <DockPanel>

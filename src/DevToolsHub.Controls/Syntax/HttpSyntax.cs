@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 
-namespace DevToolsHub.HttpFile.Core.Services.Syntax;
+namespace DevToolsHub.Controls.Syntax;
 
 /// <summary>
-/// Colours a .http file the way <see cref="HttpFileParser"/> reads it: <c>###</c> separators, comments and
+/// Colours a .http file the way the .http tool reads it: <c>###</c> separators, comments and
 /// <c># @name</c> directives, <c>@variable =</c> lines, the request line, headers, and a JSON or XML body.
 /// <c>{{variables}}</c> are marked wherever they are used.
 /// </summary>
@@ -23,6 +23,8 @@ public static partial class HttpSyntax
 
     [GeneratedRegex(@"^(?<lead>\s*)(?<name>[!#$%&'*+\-.^_`|~0-9A-Za-z]+)\s*:")]
     private static partial Regex HeaderRegex();
+
+    private static readonly string[] s_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT"];
 
     private enum State
     {
@@ -159,7 +161,7 @@ public static partial class HttpSyntax
     {
         var content = line[lead..];
         if (RequestLineRegex().Match(content) is { Success: true } match
-            && HttpFileParser.Methods.Contains(match.Groups["method"].Value))
+            && s_methods.Contains(match.Groups["method"].Value))
         {
             var method = match.Groups["method"];
             spans.Add(new SyntaxSpan(offset + lead + method.Index, method.Length, SyntaxKind.Method));

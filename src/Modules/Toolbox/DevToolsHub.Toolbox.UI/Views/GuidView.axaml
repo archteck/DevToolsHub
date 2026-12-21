@@ -2,9 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.GuidView"
              x:DataType="vm:GuidViewModel">
     <Grid ColumnDefinitions="320,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="Guid" ResizeDirection="Columns" Background="Transparent" />
         <StackPanel Spacing="12">
             <Border Classes="Card">
                 <StackPanel Spacing="10">

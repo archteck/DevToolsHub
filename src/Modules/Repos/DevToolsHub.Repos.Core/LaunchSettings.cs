@@ -97,10 +97,10 @@ public static partial class LaunchSettings
     };
 
     /// <summary>The projects under <paramref name="root"/>, each with where its launchSettings.json is or would be.</summary>
-    public static IReadOnlyList<LaunchProject> FindProjects(string root) =>
+    public static IReadOnlyList<LaunchProject> FindProjects(string root, CancellationToken cancellationToken = default) =>
     [
         .. FolderWalker.Files(root, n => n.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase)
-                                          || n.EndsWith(".vbproj", StringComparison.OrdinalIgnoreCase))
+                                          || n.EndsWith(".vbproj", StringComparison.OrdinalIgnoreCase), cancellationToken: cancellationToken)
             .Select(p => new LaunchProject(p, Path.Combine(Path.GetDirectoryName(p)!, "Properties", FileName), IsWebProject(p))),
     ];
 

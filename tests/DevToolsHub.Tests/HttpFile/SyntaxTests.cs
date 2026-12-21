@@ -1,4 +1,4 @@
-using DevToolsHub.HttpFile.Core.Services.Syntax;
+using DevToolsHub.Controls.Syntax;
 
 namespace DevToolsHub.Tests.HttpFile;
 

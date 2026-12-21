@@ -2,10 +2,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.XmlView"
              x:DataType="vm:XmlViewModel">
     <Grid RowDefinitions="3*,12,2*">
+        <hub:PaneSplitter Grid.Row="1" Key="Xml" ResizeDirection="Rows" Background="Transparent" />
         <Grid ColumnDefinitions="*,16,*">
+            <hub:PaneSplitter Grid.Column="1" Key="Xml2" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="16,12">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -18,7 +21,7 @@
                     <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
                         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                     </Border>
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Input}" AcceptsReturn="True" AcceptsTab="True"
+                    <hub:CodeEditor Language="Xml" Text="{Binding Input}"
                              PlaceholderText="A .csproj, web.config, .resx, SOAP message..." />
                 </DockPanel>
             </Border>
@@ -30,7 +33,7 @@
                         <CheckBox Grid.Column="2" Margin="0,0,12,0" IsChecked="{Binding Minify}">Minify</CheckBox>
                         <Button Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
                     </Grid>
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" />
+                    <hub:CodeEditor Language="Xml" Text="{Binding Output}" IsReadOnly="True" />
                 </DockPanel>
             </Border>
         </Grid>

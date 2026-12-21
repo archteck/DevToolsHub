@@ -2,9 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.ConnectionStringView"
              x:DataType="vm:ConnectionStringViewModel">
     <Grid ColumnDefinitions="*,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="ConnectionString" ResizeDirection="Columns" Background="Transparent" />
         <Grid RowDefinitions="Auto,12,*">
             <Border Classes="Card" Padding="16,12">
                 <StackPanel Spacing="8">

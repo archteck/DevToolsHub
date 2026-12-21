@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.TextToolsView"
              x:DataType="vm:TextToolsViewModel">
     <TabControl Classes="Pages" Padding="0,12,0,0">
@@ -51,7 +52,9 @@
         </TabItem>
         <TabItem Header="Compare lists">
             <Grid RowDefinitions="*,12,*">
+                <hub:PaneSplitter Grid.Row="1" Key="TextTools" ResizeDirection="Rows" Background="Transparent" />
                 <Grid ColumnDefinitions="*,16,*">
+                    <hub:PaneSplitter Grid.Column="1" Key="TextTools2" ResizeDirection="Columns" Background="Transparent" />
                     <Border Classes="Card" Padding="16,12">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Classes="Section" Text="LIST A" Margin="0,0,0,8" />
@@ -72,6 +75,8 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Classes="Title" FontSize="15" Margin="0,0,0,8" Text="{Binding ListSummary}" />
                         <Grid ColumnDefinitions="*,12,*,12,*">
+                            <hub:PaneSplitter Grid.Column="1" Key="TextTools3" ResizeDirection="Columns" Background="Transparent" />
+                            <hub:PaneSplitter Grid.Column="3" Key="TextTools4" ResizeDirection="Columns" Background="Transparent" />
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
                                     <TextBlock Classes="Section" Text="ONLY IN A" VerticalAlignment="Center" />

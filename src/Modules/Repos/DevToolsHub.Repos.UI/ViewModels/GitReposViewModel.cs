@@ -129,10 +129,10 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
 
     partial void OnSelectedFilterChanged(string value) => ApplyFilter();
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Looking for repositories under {folder}...";
-        var paths = await Task.Run(() => FolderWalker.Repositories(folder)).ConfigureAwait(true);
+        var paths = await Task.Run(() => FolderWalker.Repositories(folder, cancellationToken: cancellationToken)).ConfigureAwait(true);
         _all = [.. paths.Select(p => new RepoRowViewModel(p, FolderWalker.Relative(folder, p)))];
         ApplyFilter();
         OnPropertyChanged(nameof(HasRepositories));
@@ -142,7 +142,11 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
             return;
         }
 
-        await ForEachAsync(_all, async row => await RefreshRowAsync(row).ConfigureAwait(true)).ConfigureAwait(true);
+        await ForEachAsync(_all, async row =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await RefreshRowAsync(row).ConfigureAwait(true);
+        }).ConfigureAwait(true);
         Summarise();
     }
 

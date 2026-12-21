@@ -31,6 +31,9 @@ public sealed class ShellSettings
     /// <summary>Tools turned off in Settings, by id: not listed, not searched, never created.</summary>
     public List<string> DisabledTools { get; set; } = [];
 
+    /// <summary>The panes the user dragged to another size, by splitter.</summary>
+    public Dictionary<string, string> PaneSizes { get; set; } = [];
+
 }
 
 public sealed class WindowPlacement

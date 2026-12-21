@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.ColorView"
              x:DataType="vm:ColorViewModel">
     <UserControl.Styles>
@@ -34,6 +35,7 @@
             </Border>
 
             <Grid ColumnDefinitions="280,12,*">
+                <hub:PaneSplitter Grid.Column="1" Key="Color" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
                     <StackPanel Spacing="10">
                         <TextBlock Classes="Section" Text="PREVIEW" />

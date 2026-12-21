@@ -2,10 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.CertificateView"
              x:DataType="vm:CertificateViewModel"
              DragDrop.AllowDrop="True">
     <Grid ColumnDefinitions="380,16,*">
+        <hub:PaneSplitter Grid.Column="1" Key="Certificate" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">

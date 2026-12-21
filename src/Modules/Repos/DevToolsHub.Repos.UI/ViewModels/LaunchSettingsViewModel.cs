@@ -261,10 +261,10 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
 
     public bool HasError => Error is not null;
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Looking for projects under {folder}...";
-        var found = await Task.Run(() => LaunchSettings.FindProjects(folder)
+        var found = await Task.Run(() => LaunchSettings.FindProjects(folder, cancellationToken)
             .Select(p => (Project: p, Count: CountProfiles(p))).ToList()).ConfigureAwait(true);
         var previous = Selected?.Project.ProjectPath;
         Projects.Clear();

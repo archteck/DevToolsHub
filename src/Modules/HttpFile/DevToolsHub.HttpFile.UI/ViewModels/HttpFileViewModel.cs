@@ -7,7 +7,7 @@ using DevToolsHub.Abstractions;
 using DevToolsHub.HttpFile.Core.Models;
 using DevToolsHub.HttpFile.Core.Services;
 using DevToolsHub.HttpFile.Core.Services.OpenApi;
-using DevToolsHub.HttpFile.Core.Services.Syntax;
+using DevToolsHub.Controls.Syntax;
 using DevToolsHub.HttpFile.UI.Services;
 
 namespace DevToolsHub.HttpFile.UI.ViewModels;

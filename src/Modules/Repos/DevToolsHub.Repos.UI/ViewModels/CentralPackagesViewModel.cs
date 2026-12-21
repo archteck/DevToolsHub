@@ -304,13 +304,13 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
         OnPropertyChanged(nameof(PreviewTitle));
     }
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Reading the projects under {folder}...";
-        var sdks = dotnet.RunAsync(Path.GetTempPath(), ["--list-sdks"], TimeSpan.FromSeconds(20));
-        var analyses = await Task.Run(() => FolderWalker.Repositories(folder)
+        var sdks = dotnet.RunAsync(Path.GetTempPath(), ["--list-sdks"], TimeSpan.FromSeconds(20), cancellationToken);
+        var analyses = await Task.Run(() => FolderWalker.Repositories(folder, cancellationToken: cancellationToken)
             .DefaultIfEmpty(folder)
-            .Select(CentralPackages.Analyse)
+            .Select(r => CentralPackages.Analyse(r, cancellationToken))
             .Where(a => a.Projects.Count > 0)
             .ToList()).ConfigureAwait(true);
         _installedSdks = CentralPackages.ParseSdkList(await sdks.ConfigureAwait(true) is { Success: true } list ? list.Output : null);
@@ -503,7 +503,7 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
         }
 
         if (!await Host.Dialogs.ConfirmAsync("Move to central package management?",
-                $"Writes {Changes.Count} files in {Selected.Name}. Commit or stash your changes first, so git can show (or undo) exactly what changed.",
+                $"Writes {Changes.Count} files in {Selected.Name}. Commit or stash your changes first, so git can show exactly what changed. Undo puts the files back while the tool is open.",
                 "Write the files").ConfigureAwait(true))
         {
             return;
@@ -511,12 +511,48 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
 
         try
         {
-            await CentralPackages.ApplyAsync(Changes.Select(c => c.Change)).ConfigureAwait(true);
+            LastWrite = await CentralPackages.ApplyAsync(Changes.Select(c => c.Change)).ConfigureAwait(true);
             Host.Notifier.ShowInfo($"Wrote {Changes.Count} files. Run dotnet restore (or build) to check it.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Host.Notifier.ShowError("Couldn't write the files: " + ex.Message);
+        }
+
+        await ScanCommand.ExecuteAsync(null).ConfigureAwait(true);
+    }
+
+    /// <summary>The files written last, to undo them.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanUndo), nameof(UndoText))]
+    private FileBatch? _lastWrite;
+
+    public bool CanUndo => LastWrite is not null;
+
+    public string UndoText => LastWrite is null ? string.Empty : $"Undo ({LastWrite.Count} files)";
+
+    [RelayCommand]
+    private async Task UndoAsync()
+    {
+        if (LastWrite is not { } batch || IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            var edited = batch.Undo();
+            if (edited.Count > 0)
+            {
+                Host.Notifier.ShowError($"Not undone: {string.Join(", ", edited)} changed since. Use git to go back.");
+                return;
+            }
+
+            LastWrite = null;
+            Host.Notifier.ShowInfo($"Put {batch.Count} files back as they were.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't undo: " + ex.Message);
         }
 
         await ScanCommand.ExecuteAsync(null).ConfigureAwait(true);

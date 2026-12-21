@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="DevToolsHub.Controls.CodeEditor">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://DevToolsHub.Controls/SyntaxColors.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    </UserControl.Styles>
+    <Border Name="Frame" Background="{DynamicResource CodeBackgroundBrush}" BorderBrush="{DynamicResource InputBorderBrush}"
+            BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+        <Panel>
+            <TextBlock Name="Hint" IsHitTestVisible="False" Margin="12,8" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFont}"
+                       FontSize="12.5" Foreground="{DynamicResource SubtleForegroundBrush}" />
+            <ae:TextEditor Name="Editor" Background="Transparent" Padding="10,6" FontFamily="{DynamicResource MonoFont}" FontSize="12.5"
+                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+        </Panel>
+    </Border>
+</UserControl>

@@ -2,10 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.AssemblyInfoView"
              x:DataType="vm:AssemblyInfoViewModel"
              DragDrop.AllowDrop="True">
     <Grid ColumnDefinitions="3*,16,2*">
+        <hub:PaneSplitter Grid.Column="1" Key="AssemblyInfo" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">

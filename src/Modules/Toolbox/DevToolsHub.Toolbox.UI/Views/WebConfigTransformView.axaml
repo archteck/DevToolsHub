@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.WebConfigTransformView"
              x:DataType="vm:WebConfigTransformViewModel"
              DragDrop.AllowDrop="True">
@@ -17,7 +18,9 @@
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="2*,12,3*">
+        <hub:PaneSplitter Grid.Row="1" Key="WebConfigTransform" ResizeDirection="Rows" Background="Transparent" />
         <Grid ColumnDefinitions="*,12,*">
+            <hub:PaneSplitter Grid.Column="1" Key="WebConfigTransform2" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="16,12">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
@@ -28,7 +31,7 @@
                             <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                         </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Source}" AcceptsReturn="True" AcceptsTab="True"
+                    <hub:CodeEditor Language="Xml" Text="{Binding Source}"
                              PlaceholderText="Paste, open or drop web.config (Web.Release.config next to it opens too)" />
                 </DockPanel>
             </Border>
@@ -42,12 +45,11 @@
                             <Button Classes="Small" Command="{Binding PasteTransformCommand}">Paste</Button>
                         </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Transform}" AcceptsReturn="True" AcceptsTab="True"
+                    <hub:CodeEditor Language="Xml" Text="{Binding Transform}"
                              PlaceholderText="Web.Release.config, with xdt:Transform and xdt:Locator" />
                 </DockPanel>
             </Border>
         </Grid>
-        <GridSplitter Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
         <Border Grid.Row="2" Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -92,7 +94,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Result}" IsReadOnly="True" AcceptsReturn="True" IsVisible="{Binding !ShowChanges}" />
+                    <hub:CodeEditor Language="Xml" Text="{Binding Result}" IsReadOnly="True" IsVisible="{Binding !ShowChanges}" />
                 </Panel>
             </DockPanel>
         </Border>

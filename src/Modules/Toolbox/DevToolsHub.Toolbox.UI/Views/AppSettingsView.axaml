@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.AppSettingsView"
              x:DataType="vm:AppSettingsViewModel"
              DragDrop.AllowDrop="True">
@@ -49,6 +50,7 @@
     <TabControl Classes="Pages" Padding="0,12,0,0" SelectedIndex="{Binding Page}">
         <TabItem Header="Flatten">
             <Grid ColumnDefinitions="*,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="AppSettings" ResizeDirection="Columns" Background="Transparent" />
                 <Grid RowDefinitions="*,12,Auto">
                     <Border Classes="Card" Padding="16,12">
                         <DockPanel>
@@ -66,7 +68,7 @@
                             <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
                                 <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                             </Border>
-                            <TextBox Classes="Mono" Text="{Binding BaseJson}" AcceptsReturn="True" AcceptsTab="True"
+                            <hub:CodeEditor Language="Json" Text="{Binding BaseJson}"
                                      PlaceholderText="Paste, open or drop appsettings.json" />
                         </DockPanel>
                     </Border>
@@ -90,7 +92,7 @@
                                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding EnvironmentFiles}"
                                           SelectedItem="{Binding SelectedEnvironmentFile}" PlaceholderText="Pick an environment file" />
                             </Grid>
-                            <TextBox Classes="Mono" Height="120" Text="{Binding OverrideJson}" AcceptsReturn="True" AcceptsTab="True"
+                            <hub:CodeEditor Height="120" Language="Json" Text="{Binding OverrideJson}"
                                      IsVisible="{Binding ShowEnvironmentEditor}"
                                      PlaceholderText="appsettings.Production.json: wins over the file above" />
                             <CheckBox IsChecked="{Binding OnlyChanges}" IsVisible="{Binding HasOverride}"
@@ -190,7 +192,7 @@
                                     ToolTip.Tip="Key, value, next key... each with one key press, to fill a grid such as an Azure DevOps library">Copy one by one...</Button>
                         </Grid>
                         <Panel>
-                            <TextBox Classes="Mono" Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" IsVisible="{Binding ShowText}" />
+                            <hub:CodeEditor Language="Auto" Text="{Binding Output}" IsReadOnly="True" IsVisible="{Binding ShowText}" />
                             <DockPanel IsVisible="{Binding ShowGrid}">
                                 <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,2*" Margin="4,0,4,6">
                                     <TextBlock Classes="Section" Text="#" />
@@ -228,6 +230,7 @@
         <TabItem Header="Compare">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,*" Margin="0,0,0,12">
+                    <hub:PaneSplitter Grid.Column="1" Key="AppSettings2" ResizeDirection="Columns" Background="Transparent" />
                     <Border Classes="Card" Padding="16,12">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -237,7 +240,7 @@
                                     <Button Classes="Small" Command="{Binding PasteLeftCommand}">Paste</Button>
                                 </StackPanel>
                             </Grid>
-                            <TextBox Classes="Mono" Height="110" Text="{Binding LeftJson}" AcceptsReturn="True" AcceptsTab="True"
+                            <hub:CodeEditor Height="110" Language="Json" Text="{Binding LeftJson}"
                                      PlaceholderText="appsettings.Staging.json" />
                         </DockPanel>
                     </Border>
@@ -250,7 +253,7 @@
                                     <Button Classes="Small" Command="{Binding PasteRightCommand}">Paste</Button>
                                 </StackPanel>
                             </Grid>
-                            <TextBox Classes="Mono" Height="110" Text="{Binding RightJson}" AcceptsReturn="True" AcceptsTab="True"
+                            <hub:CodeEditor Height="110" Language="Json" Text="{Binding RightJson}"
                                      PlaceholderText="appsettings.Production.json" />
                         </DockPanel>
                     </Border>
@@ -311,6 +314,7 @@
 
         <TabItem Header="Back to JSON">
             <Grid ColumnDefinitions="*,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="AppSettings3" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
                     <DockPanel>
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -319,7 +323,7 @@
                         </Grid>
                         <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
                                    Text="key=value lines (: or __), a .env file, the Azure App Service JSON or a flat JSON object. Keys 0, 1, 2... become arrays." />
-                        <TextBox Classes="Mono" Text="{Binding FlatInput}" AcceptsReturn="True"
+                        <hub:CodeEditor Language="Auto" Text="{Binding FlatInput}"
                                  PlaceholderText="ConnectionStrings__Default=Server=...&#x0a;Logging:LogLevel:Default=Warning" />
                     </DockPanel>
                 </Border>
@@ -334,7 +338,7 @@
                         <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasUnflattenError}">
                             <TextBlock Text="{Binding UnflattenError}" TextWrapping="Wrap" />
                         </Border>
-                        <TextBox Classes="Mono" Text="{Binding JsonOutput}" IsReadOnly="True" AcceptsReturn="True" />
+                        <hub:CodeEditor Language="Json" Text="{Binding JsonOutput}" IsReadOnly="True" />
                     </DockPanel>
                 </Border>
             </Grid>

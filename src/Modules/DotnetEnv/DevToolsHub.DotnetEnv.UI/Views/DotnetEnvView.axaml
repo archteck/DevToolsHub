@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.DotnetEnv.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.DotnetEnv.UI.Views.DotnetEnvView"
              x:DataType="vm:DotnetEnvViewModel">
     <UserControl.KeyBindings>
@@ -45,6 +46,7 @@
         <TabControl Grid.Row="2" Classes="Pages" Padding="0">
             <TabItem Header="Installed">
                 <Grid RowDefinitions="2*,12,*,Auto" Margin="0,10,0,0">
+                    <hub:PaneSplitter Grid.Row="1" Key="DotnetEnv" ResizeDirection="Rows" Background="Transparent" />
                     <Border Classes="Card" Padding="12">
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Classes="Section" Margin="8,0,0,6"

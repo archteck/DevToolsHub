@@ -2,20 +2,27 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
              xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.CentralPackagesView"
              x:DataType="vm:CentralPackagesViewModel">
     <UserControl.KeyBindings>
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
     </UserControl.KeyBindings>
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
                     <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
                              ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
                     <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
                     <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
                             ToolTip.Tip="Read the projects (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
                 </Grid>
                 <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
                 <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
@@ -28,6 +35,7 @@
             </StackPanel>
         </Border>
         <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding HasRepositories}">
+            <hub:PaneSplitter Grid.Column="1" Key="CentralPackages" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="12,6,12,6" />
@@ -73,6 +81,7 @@
                         </StackPanel>
                     </Border>
                     <Grid Grid.Row="2" ColumnDefinitions="*,12,*">
+                        <hub:PaneSplitter Grid.Column="1" Key="CentralPackages2" ResizeDirection="Columns" Background="Transparent" />
                         <Border Classes="Card" Padding="12">
                             <Grid RowDefinitions="Auto,*,Auto">
                                 <TextBlock Classes="Section" Text="PACKAGES" Margin="4,0,0,6" />
@@ -168,7 +177,7 @@
                                     <CheckBox Grid.Column="1" Margin="8,0,12,0" IsChecked="{Binding ShowWholeFile}" ToolTip.Tip="The new file from start to end, instead of what changes in it">Whole file</CheckBox>
                                     <Button Grid.Column="2" Classes="Small" Command="{Binding CopyPreviewCommand}" ToolTip.Tip="Copies the whole new file">Copy</Button>
                                 </Grid>
-                                <TextBox Grid.Row="3" Classes="Mono" IsReadOnly="True" AcceptsReturn="True" Text="{Binding PreviewText}" IsVisible="{Binding ShowWholeFile}" />
+                                <hub:CodeEditor Grid.Row="3" IsReadOnly="True" Language="Auto" Text="{Binding PreviewText}" IsVisible="{Binding ShowWholeFile}" />
                                 <c:DiffView Grid.Row="3" Lines="{Binding PreviewLines}" IsVisible="{Binding !ShowWholeFile}" />
                             </Grid>
                         </Border>

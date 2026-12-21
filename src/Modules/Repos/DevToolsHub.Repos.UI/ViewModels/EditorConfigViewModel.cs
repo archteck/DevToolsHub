@@ -668,15 +668,15 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     // ---------------------------------------------------------------- folders
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Looking for .editorconfig files under {folder}...";
-        HasDotnetSdk ??= await DotnetGitIgnoreTemplate.IsAvailableAsync(dotnet).ConfigureAwait(true);
+        HasDotnetSdk ??= await DotnetGitIgnoreTemplate.IsAvailableAsync(dotnet, cancellationToken).ConfigureAwait(true);
         var found = await Task.Run(() =>
         {
             var folders = new List<string> { folder };
-            folders.AddRange(FolderWalker.Repositories(folder));
-            folders.AddRange(FolderWalker.Files(folder, p => System.IO.Path.GetFileName(p) == EditorConfigDocument.FileName, maxDepth: 6)
+            folders.AddRange(FolderWalker.Repositories(folder, cancellationToken: cancellationToken));
+            folders.AddRange(FolderWalker.Files(folder, p => System.IO.Path.GetFileName(p) == EditorConfigDocument.FileName, maxDepth: 6, cancellationToken)
                 .Select(p => System.IO.Path.GetDirectoryName(p)!));
             return folders.Distinct(StringComparer.Ordinal)
                 .Select(f => (Path: f, Count: KeyCount(f)))

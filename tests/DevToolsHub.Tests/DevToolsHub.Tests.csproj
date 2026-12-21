@@ -31,6 +31,7 @@
     <ProjectReference Include="../../src/Modules/EfMigrations/DevToolsHub.EfMigrations.UI/DevToolsHub.EfMigrations.UI.csproj" />
     <ProjectReference Include="../../src/Modules/HttpFile/DevToolsHub.HttpFile.Core/DevToolsHub.HttpFile.Core.csproj" />
     <ProjectReference Include="../../src/Modules/HttpFile/DevToolsHub.HttpFile.UI/DevToolsHub.HttpFile.UI.csproj" />
+    <ProjectReference Include="../../src/DevToolsHub.Controls/DevToolsHub.Controls.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

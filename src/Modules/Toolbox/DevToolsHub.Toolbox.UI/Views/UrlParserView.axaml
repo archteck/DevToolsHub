@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.UrlParserView"
              x:DataType="vm:UrlParserViewModel">
     <DockPanel>
@@ -21,6 +22,7 @@
             </DockPanel>
         </Border>
         <Grid ColumnDefinitions="2*,16,3*" IsVisible="{Binding HasUrl}">
+            <hub:PaneSplitter Grid.Column="1" Key="UrlParser" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="16,12">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Classes="Section" Text="PARTS" Margin="0,0,0,8" />

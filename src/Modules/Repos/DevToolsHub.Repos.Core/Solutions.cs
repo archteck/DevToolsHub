@@ -34,8 +34,8 @@ public static partial class SolutionFiles
     private static partial Regex ConfigurationLine();
 
     /// <summary>The .sln files under the folder, nearest first.</summary>
-    public static IReadOnlyList<string> Find(string root) =>
-        [.. FolderWalker.Files(root, name => name.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))];
+    public static IReadOnlyList<string> Find(string root, CancellationToken cancellationToken = default) =>
+        [.. FolderWalker.Files(root, name => name.EndsWith(".sln", StringComparison.OrdinalIgnoreCase), cancellationToken: cancellationToken)];
 
     public static SolutionSummary Read(string path) => Parse(path, File.ReadAllText(path));
 

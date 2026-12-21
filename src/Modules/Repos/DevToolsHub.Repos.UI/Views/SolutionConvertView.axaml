@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.SolutionConvertView"
              x:DataType="vm:SolutionConvertViewModel">
     <UserControl.KeyBindings>
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
     </UserControl.KeyBindings>
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
@@ -14,7 +16,10 @@
                              ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
                     <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
                     <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
                             ToolTip.Tip="Look for .sln files (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
                     <Button Grid.Column="3" Margin="6,0,0,0" Classes="accent" Command="{Binding ConvertAllCommand}" IsEnabled="{Binding IsIdle}"
                             ToolTip.Tip="Write a .slnx next to every .sln that has none">Convert all</Button>
                 </Grid>
@@ -29,6 +34,7 @@
             </StackPanel>
         </Border>
         <Grid ColumnDefinitions="*,12,420" IsVisible="{Binding HasSolutions}">
+            <hub:PaneSplitter Grid.Column="1" Key="SolutionConvert" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,150,130" Margin="12,6,12,6">
@@ -79,7 +85,7 @@
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" MaxHeight="140" Text="{Binding Selected.ProjectsText}" />
                             <TextBlock Classes="Section" Text=".SLNX" IsVisible="{Binding HasSlnxText}" />
                         </StackPanel>
-                        <TextBox Classes="Mono" Margin="0,6,0,0" IsReadOnly="True" AcceptsReturn="True" Text="{Binding SlnxText}"
+                        <hub:CodeEditor Margin="0,6,0,0" IsReadOnly="True" Language="Xml" Text="{Binding SlnxText}"
                                  IsVisible="{Binding HasSlnxText}" />
                     </DockPanel>
                 </Panel>

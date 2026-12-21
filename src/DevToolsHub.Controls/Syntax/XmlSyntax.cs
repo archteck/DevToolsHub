@@ -1,4 +1,4 @@
-namespace DevToolsHub.HttpFile.Core.Services.Syntax;
+namespace DevToolsHub.Controls.Syntax;
 
 /// <summary>Colours XML and HTML: comments, tags, attribute names and their values.</summary>
 public static class XmlSyntax

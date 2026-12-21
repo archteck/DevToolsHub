@@ -80,6 +80,11 @@ public static partial class ContentDetector
             return found;
         }
 
+        if (StackTraceParser.Looks(t))
+        {
+            return [new("stack-trace", "a .NET stack trace"), new("text-tools", "text")];
+        }
+
         if (EfLog().IsMatch(t) || t.Contains("sp_executesql", StringComparison.OrdinalIgnoreCase) || SqlStatement().IsMatch(t))
         {
             if (CreateTable().IsMatch(t))

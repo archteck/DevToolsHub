@@ -61,10 +61,10 @@ public sealed partial class SolutionConvertViewModel(IToolHost host, ISolutionMi
 
     partial void OnSelectedChanged(SolutionRowViewModel? value) => _ = LoadSlnxAsync(value);
 
-    protected override async Task ScanCoreAsync(string folder)
+    protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Looking for .sln files under {folder}...";
-        var found = await Task.Run(() => SolutionFiles.Find(folder).Select(SolutionFiles.Read).ToList()).ConfigureAwait(true);
+        var found = await Task.Run(() => SolutionFiles.Find(folder, cancellationToken).Select(SolutionFiles.Read).ToList()).ConfigureAwait(true);
         _root = folder;
         Solutions.Clear();
         foreach (var solution in found.OrderBy(s => s.HasSlnx).ThenBy(s => s.Path, StringComparer.OrdinalIgnoreCase))
