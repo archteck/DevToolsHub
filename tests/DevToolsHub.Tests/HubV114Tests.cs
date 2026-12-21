@@ -145,7 +145,7 @@ public sealed class HubV114Tests : IDisposable
     {
         var repo = Directory.CreateDirectory(Path.Combine(_dir, "ws", "repo")).FullName;
         Write(repo, "App/App.csproj", """<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>""");
-        var vm = new CentralPackagesViewModel(TestHost.Memory());
+        var vm = new CentralPackagesViewModel(TestHost.Memory(), new FakeDotnet());
         vm.Folder = Path.Combine(_dir, "ws");
         await vm.ScanCommand.ExecuteAsync(null);
         vm.Selected = vm.Repositories.Single();

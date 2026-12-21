@@ -90,6 +90,38 @@ public static class TextDiff
         return new DiffResult(lines, added, removed);
     }
 
+    /// <summary>The changed lines with <paramref name="context"/> lines around them, and ⋯ where lines were left out.</summary>
+    public static IReadOnlyList<DiffLine> OnlyChanges(IReadOnlyList<DiffLine> lines, int context = 2)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var keep = new bool[lines.Count];
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Kind != DiffKind.Same)
+            {
+                for (var j = Math.Max(0, i - context); j <= Math.Min(lines.Count - 1, i + context); j++)
+                {
+                    keep[j] = true;
+                }
+            }
+        }
+
+        var list = new List<DiffLine>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (keep[i])
+            {
+                list.Add(lines[i]);
+            }
+            else if (i > 0 && keep[i - 1])
+            {
+                list.Add(new DiffLine(DiffKind.Same, null, null, "⋯"));
+            }
+        }
+
+        return list;
+    }
+
     private const int MaxWordLine = 2000;
     private const int MaxLookAhead = 20;
 

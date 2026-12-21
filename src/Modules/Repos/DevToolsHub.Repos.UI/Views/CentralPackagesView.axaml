@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.CentralPackagesView"
              x:DataType="vm:CentralPackagesViewModel">
     <UserControl.KeyBindings>
@@ -120,7 +121,16 @@
                                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto,6,Auto" IsVisible="{Binding WriteGlobalJson}" Margin="26,0,8,0">
                                         <TextBlock Classes="Label" Text="SDK" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <ComboBox Grid.Column="1" IsEditable="True" HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding SdkSuggestions}"
-                                                  Text="{Binding SdkVersion}" ToolTip.Tip="The SDK version: 11.0.100 builds net11.0 (and older frameworks)" />
+                                                  Text="{Binding SdkVersion}" ToolTip.Tip="The SDK version: 11.0.100 builds net11.0 (and older frameworks)">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:SdkOptionViewModel">
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <TextBlock Text="{Binding Version}" />
+                                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Note}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
                                         <TextBlock Grid.Row="2" Classes="Label" Text="Roll forward" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" FontSize="12" ItemsSource="{Binding RollForwardValues}"
                                                   SelectedItem="{Binding RollForward}" ToolTip.Tip="Which installed SDK may stand in when that exact version isn't there" />
@@ -140,9 +150,11 @@
                                 <ListBox Grid.Row="1" Classes="Plain" MaxHeight="170" ItemsSource="{Binding Changes}" SelectedItem="{Binding SelectedChange}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FileChangeRowViewModel">
-                                            <Grid ColumnDefinitions="*,Auto" Margin="2,0">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="2,0">
                                                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Change.Path}" />
-                                                <Border Grid.Column="1" Classes="Pill"
+                                                <TextBlock Grid.Column="1" Classes="Mono Hint" FontSize="11.5" Text="{Binding CountsText}" Margin="8,0" VerticalAlignment="Center"
+                                                           ToolTip.Tip="Lines added and removed" />
+                                                <Border Grid.Column="2" Classes="Pill"
                                                         Classes.good="{Binding KindClass, Converter={x:Static vm:Converters.IsGood}}"
                                                         Classes.info="{Binding KindClass, Converter={x:Static vm:Converters.IsInfo}}">
                                                     <TextBlock Text="{Binding KindText}" />
@@ -151,11 +163,13 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="4,10,0,6">
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="4,10,0,6">
                                     <TextBlock Classes="Section" Text="{Binding PreviewTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyPreviewCommand}">Copy</Button>
+                                    <CheckBox Grid.Column="1" Margin="8,0,12,0" IsChecked="{Binding ShowWholeFile}" ToolTip.Tip="The new file from start to end, instead of what changes in it">Whole file</CheckBox>
+                                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyPreviewCommand}" ToolTip.Tip="Copies the whole new file">Copy</Button>
                                 </Grid>
-                                <TextBox Grid.Row="3" Classes="Mono" IsReadOnly="True" AcceptsReturn="True" Text="{Binding PreviewText}" />
+                                <TextBox Grid.Row="3" Classes="Mono" IsReadOnly="True" AcceptsReturn="True" Text="{Binding PreviewText}" IsVisible="{Binding ShowWholeFile}" />
+                                <c:DiffView Grid.Row="3" Lines="{Binding PreviewLines}" IsVisible="{Binding !ShowWholeFile}" />
                             </Grid>
                         </Border>
                     </Grid>

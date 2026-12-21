@@ -758,6 +758,42 @@ public static class EditorConfigRules
                 Related = o.Rules,
             });
         }
+
+        AddExamples(rules);
+    }
+
+    /// <summary>
+    /// An example for every rule and option still without one: its own in <see cref="EditorConfigExamples"/>, or, for
+    /// the rule behind a code-style key, the code that key shows for each value.
+    /// </summary>
+    private static void AddExamples(List<EditorConfigRule> rules)
+    {
+        var byKey = rules.ToDictionary(r => r.Key, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < rules.Count; i++)
+        {
+            var rule = rules[i];
+            if (rule.Examples.Count == 0 && (OwnExample(rule) ?? CategoryExample(rule) ?? OptionExample(rule)) is { } code)
+            {
+                rules[i] = rule with { Examples = Ex(("*", code)) };
+            }
+        }
+
+        static string? OwnExample(EditorConfigRule rule)
+        {
+            const string option = "dotnet_code_quality.";
+            return EditorConfigExamples.For(DiagnosticIdOf(rule.Key)
+                ?? (rule.Key.StartsWith(option, StringComparison.Ordinal) ? rule.Key[option.Length..] : rule.Key));
+        }
+
+        static string? CategoryExample(EditorConfigRule rule) =>
+            rule.Key.StartsWith("dotnet_analyzer_diagnostic.category-", StringComparison.Ordinal)
+                ? $"[*.cs]\n# every rule of the category\n{rule.Key} = warning\n# a rule with its own line keeps it\ndotnet_diagnostic.{(rule.Group == "StyleCop" ? "SA1101" : "CA1822")}.severity = none"
+                : null;
+
+        string? OptionExample(EditorConfigRule rule) =>
+            rule.Related.Select(key => byKey.GetValueOrDefault(key)).FirstOrDefault(r => r is { Category: not EditorConfigCategory.AnalyzerOptions, Examples.Count: > 0 }) is { } option
+                ? string.Join("\n\n", option.Examples.Select(e => e.Key == "*" ? e.Value : $"// {option.Key} = {e.Key}\n{e.Value}"))
+                : null;
     }
 }
 

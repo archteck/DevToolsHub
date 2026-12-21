@@ -442,7 +442,9 @@ public sealed partial class EditorConfigNamingViewModel : ObservableObject
 
     partial void OnKindsChanged(string value) => Write($"dotnet_naming_symbols.{Symbols}.applicable_kinds", value);
 
-    partial void OnAccessibilitiesChanged(string value) => Write($"dotnet_naming_symbols.{Symbols}.applicable_accessibilities", value);
+    /// <summary>Empty means any: Visual Studio asks for the key, so it is written as *.</summary>
+    partial void OnAccessibilitiesChanged(string value) =>
+        Write($"dotnet_naming_symbols.{Symbols}.applicable_accessibilities", string.IsNullOrWhiteSpace(value) ? "*" : value);
 
     partial void OnModifiersChanged(string value) => Write($"dotnet_naming_symbols.{Symbols}.required_modifiers", value);
 

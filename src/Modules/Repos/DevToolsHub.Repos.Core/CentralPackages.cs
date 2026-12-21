@@ -57,6 +57,9 @@ public sealed record PropertyChoice(string Name, string Value, bool Move);
 /// <summary>The global.json to write at the repository's root (or the values to change in the one there).</summary>
 public sealed record GlobalJsonChoice(string SdkVersion, string RollForward, bool AllowPrerelease, bool MicrosoftTestingPlatform);
 
+/// <summary>An SDK to offer for global.json: where it comes from, and whether it is on this computer.</summary>
+public sealed record SdkSuggestion(string Version, bool IsInstalled, bool IsInGlobalJson);
+
 /// <summary>A file the migration writes: <see cref="Before"/> is null for a new file.</summary>
 public sealed record FileChange(string Path, string? Before, string After)
 {
@@ -91,13 +94,17 @@ public sealed record CentralPackagesAnalysis(
 /// </summary>
 public static class CentralPackages
 {
+    private const string CentralSwitch = "ManagePackageVersionsCentrally";
+
+    private const string TestingPlatform = "Microsoft.Testing.Platform";
+
     /// <summary>Properties that name one project: never common, even when two projects agree.</summary>
     private static readonly HashSet<string> s_perProject = new(StringComparer.OrdinalIgnoreCase)
     {
         "AssemblyName", "RootNamespace", "OutputType", "ProjectGuid", "UserSecretsId", "PackageId", "ApplicationIcon",
         "ApplicationManifest", "StartupObject", "Description", "Title", "Product", "AssemblyTitle", "DocumentationFile",
         "IsPackable", "IsTestProject", "IsPublishable", "PackageTags", "ToolCommandName", "PackAsTool",
-        "ManagePackageVersionsCentrally",
+        CentralSwitch,
     };
 
     public static CentralPackagesAnalysis Analyse(string root)
@@ -261,13 +268,85 @@ public static class CentralPackages
     }
 
     /// <summary>
-    /// The global.json text: a new file, or the existing one with sdk.version, rollForward and allowPrerelease set
-    /// (and test.runner when asked); its other values stay.
+    /// What a global.json says now. What it leaves out is what .NET does without it when a version is set
+    /// (latestPatch, previews allowed); without a version, the values this app starts a new file with.
+    /// </summary>
+    public static GlobalJsonChoice ReadGlobalJson(string? text)
+    {
+        JsonObject? root = null;
+        try
+        {
+            root = text is null ? null : ParseJson(text) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            // Not valid JSON: start as if there was no file.
+        }
+
+        var sdk = root?["sdk"] as JsonObject;
+        var version = StringOf(sdk?["version"]);
+        var hasVersion = !string.IsNullOrWhiteSpace(version);
+        var rollForward = StringOf(sdk?["rollForward"]);
+        return new GlobalJsonChoice(
+            version ?? string.Empty,
+            RollForwardValues.FirstOrDefault(v => v.Equals(rollForward, StringComparison.OrdinalIgnoreCase)) ?? (hasVersion ? DefaultRollForward : RollForwardValues[0]),
+            sdk?["allowPrerelease"] is JsonValue value && value.TryGetValue<bool>(out var allow) ? allow : hasVersion,
+            IsTestingPlatform(root?["test"]));
+    }
+
+    /// <summary>The rollForward .NET uses when global.json sets a version and no rollForward.</summary>
+    private const string DefaultRollForward = "latestPatch";
+
+    private static string? StringOf(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+
+    private static bool IsTestingPlatform(JsonNode? test) =>
+        test is JsonObject o && string.Equals(StringOf(o["runner"]), TestingPlatform, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The versions in the output of <c>dotnet --list-sdks</c> ("10.0.116 [/usr/lib/dotnet/sdk]"), newest first.</summary>
+    public static IReadOnlyList<string> ParseSdkList(string? output) =>
+        [.. (output ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(l => char.IsAsciiDigit(l[0]) && l.Contains('[', StringComparison.Ordinal))
+            .Select(l => l[..l.IndexOf('[', StringComparison.Ordinal)].Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderDescending(Comparer<string>.Create(CompareVersions))];
+
+    /// <summary>
+    /// The SDKs to offer: the one global.json asks for, the installed ones, and for each supported framework with none
+    /// installed its first SDK (for a repository built elsewhere).
+    /// </summary>
+    public static IReadOnlyList<SdkSuggestion> SdkSuggestions(string? inGlobalJson, IReadOnlyList<string> installed)
+    {
+        ArgumentNullException.ThrowIfNull(installed);
+        var missing = FrameworkSuggestions.Select(SdkFor).OfType<string>().Where(sdk => InstalledSdkFor(sdk, installed) is null);
+        return [.. new[] { inGlobalJson }.OfType<string>().Concat(installed).Concat(missing)
+            .Where(v => v.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderDescending(Comparer<string>.Create(CompareVersions))
+            .Select(v => new SdkSuggestion(v, installed.Contains(v, StringComparer.OrdinalIgnoreCase), string.Equals(v, inGlobalJson, StringComparison.OrdinalIgnoreCase)))];
+    }
+
+    /// <summary>The SDK to start with for a framework: the newest installed one of its version, or the first one released.</summary>
+    public static string? BestSdkFor(string? framework, IReadOnlyList<string> installed) =>
+        SdkFor(framework) is { } first ? InstalledSdkFor(first, installed) ?? first : null;
+
+    /// <summary>The newest installed release (no previews) with the major version of <paramref name="sdk"/>, or null.</summary>
+    private static string? InstalledSdkFor(string sdk, IReadOnlyList<string> installed)
+    {
+        var major = sdk[..(sdk.IndexOf('.', StringComparison.Ordinal) + 1)];
+        return installed.Where(v => v.StartsWith(major, StringComparison.Ordinal) && !v.Contains('-', StringComparison.Ordinal))
+            .OrderDescending(Comparer<string>.Create(CompareVersions)).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The global.json text: a new file, or the existing one with the choice's values. Its other values stay, a value
+    /// it leaves out is only written when it isn't what .NET does anyway, and a file that already says it all isn't touched.
     /// </summary>
     public static string GlobalJson(string? existing, GlobalJsonChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
         var root = (existing is null ? null : ParseJson(existing)) as JsonObject ?? [];
+        var original = root.DeepClone();
+        var hadVersion = !string.IsNullOrWhiteSpace(StringOf(root["sdk"]?["version"]));
         var sdk = root["sdk"] as JsonObject;
         if (sdk is null)
         {
@@ -276,8 +355,16 @@ public static class CentralPackages
         }
 
         sdk["version"] = choice.SdkVersion.Trim();
-        sdk["rollForward"] = choice.RollForward;
-        sdk["allowPrerelease"] = choice.AllowPrerelease;
+        if (!hadVersion || sdk["rollForward"] is not null || choice.RollForward != DefaultRollForward)
+        {
+            sdk["rollForward"] = choice.RollForward;
+        }
+
+        if (!hadVersion || sdk["allowPrerelease"] is not null || !choice.AllowPrerelease)
+        {
+            sdk["allowPrerelease"] = choice.AllowPrerelease;
+        }
+
         if (choice.MicrosoftTestingPlatform)
         {
             var test = root["test"] as JsonObject;
@@ -287,7 +374,20 @@ public static class CentralPackages
                 root["test"] = test;
             }
 
-            test["runner"] = "Microsoft.Testing.Platform";
+            test["runner"] = TestingPlatform;
+        }
+        else if (IsTestingPlatform(root["test"]) && root["test"] is JsonObject test)
+        {
+            test.Remove("runner");
+            if (test.Count == 0)
+            {
+                root.Remove("test");
+            }
+        }
+
+        if (existing is not null && JsonNode.DeepEquals(original, root))
+        {
+            return existing;
         }
 
         var indent = existing is null ? 2 : IndentOfJson(existing);
@@ -342,6 +442,7 @@ public static class CentralPackages
         var versions = analysis.Packages.ToDictionary(p => p.Id, p => p.Version, StringComparer.OrdinalIgnoreCase);
         var choices = properties.Where(c => !string.IsNullOrWhiteSpace(c.Value)).ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
         var changes = new List<FileChange>();
+        var writesPackagesProps = analysis.Packages.Count > 0 || analysis.HasPackagesProps;
 
         foreach (var path in analysis.Projects)
         {
@@ -364,6 +465,12 @@ public static class CentralPackages
                 {
                     reference.SetAttributeValue("VersionOverride", own);
                 }
+            }
+
+            if (writesPackagesProps)
+            {
+                // Only true goes: a project that says false opts out of central versions.
+                RemoveCentralSwitch(doc, onlyTrue: true);
             }
 
             foreach (var group in PlainPropertyGroups(doc).ToList())
@@ -398,16 +505,16 @@ public static class CentralPackages
             }
         }
 
-        if (analysis.Packages.Count > 0 || analysis.HasPackagesProps)
+        if (writesPackagesProps)
         {
             changes.Add(PackagesProps(analysis));
         }
 
         var inBuildProps = analysis.CommonProperties.Where(p => p.IsInBuildProps).Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var toBuildProps = choices.Values.Where(c => c.Move || inBuildProps.Contains(c.Name)).ToList();
-        if (toBuildProps.Count > 0)
+        if (toBuildProps.Count > 0 || (writesPackagesProps && analysis.HasBuildProps))
         {
-            changes.Add(BuildProps(analysis, toBuildProps));
+            changes.Add(BuildProps(analysis, toBuildProps, moveCentralSwitch: writesPackagesProps));
         }
 
         if (globalJson is not null && !string.IsNullOrWhiteSpace(globalJson.SdkVersion))
@@ -522,6 +629,25 @@ public static class CentralPackages
         return properties;
     }
 
+    /// <summary>
+    /// Takes ManagePackageVersionsCentrally out: Directory.Packages.props has it, and is read after Directory.Build.props.
+    /// </summary>
+    private static void RemoveCentralSwitch(XDocument doc, bool onlyTrue)
+    {
+        foreach (var group in PlainPropertyGroups(doc).ToList())
+        {
+            var switches = group.Elements()
+                .Where(e => e.Attribute("Condition") is null && e.Name.LocalName.Equals(CentralSwitch, StringComparison.OrdinalIgnoreCase)
+                            && (!onlyTrue || e.Value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            switches.ForEach(RemoveWithIndent);
+            if (switches.Count > 0 && !group.Elements().Any() && !group.Nodes().OfType<XComment>().Any())
+            {
+                RemoveWithIndent(group);
+            }
+        }
+    }
+
     /// <summary>Removes the node and the line it was on.</summary>
     private static void RemoveWithIndent(XNode node)
     {
@@ -554,10 +680,10 @@ public static class CentralPackages
         var doc = XDocument.Parse(before, LoadOptions.PreserveWhitespace);
         var root = doc.Root!;
         var ns = root.Name.Namespace;
-        if (!Elements(doc, "ManagePackageVersionsCentrally").Any())
+        if (!Elements(doc, CentralSwitch).Any())
         {
             var group = PlainPropertyGroups(doc).FirstOrDefault() ?? AddChild(root, new XElement(ns + "PropertyGroup"), first: true);
-            AddChild(group, new XElement(ns + "ManagePackageVersionsCentrally", "true"));
+            AddChild(group, new XElement(ns + CentralSwitch, "true"));
         }
 
         if (missing.Count > 0)
@@ -572,7 +698,7 @@ public static class CentralPackages
         return new FileChange(path, before, Write(doc, before));
     }
 
-    private static FileChange BuildProps(CentralPackagesAnalysis analysis, IReadOnlyList<PropertyChoice> properties)
+    private static FileChange BuildProps(CentralPackagesAnalysis analysis, IReadOnlyList<PropertyChoice> properties, bool moveCentralSwitch)
     {
         var path = analysis.BuildPropsPath;
         if (!analysis.HasBuildProps)
@@ -590,7 +716,12 @@ public static class CentralPackages
         var before = File.ReadAllText(path);
         var doc = XDocument.Parse(before, LoadOptions.PreserveWhitespace);
         var root = doc.Root!;
-        var group = PlainPropertyGroups(doc).FirstOrDefault() ?? AddChild(root, new XElement(root.Name.Namespace + "PropertyGroup"), first: true);
+        if (moveCentralSwitch)
+        {
+            RemoveCentralSwitch(doc, onlyTrue: false);
+        }
+
+        var group = PlainPropertyGroups(doc).FirstOrDefault();
         foreach (var property in properties)
         {
             // The last plain one is the one MSBuild keeps.
@@ -598,6 +729,7 @@ public static class CentralPackages
                 .LastOrDefault(e => e.Attribute("Condition") is null && !e.HasElements && e.Name.LocalName.Equals(property.Name, StringComparison.OrdinalIgnoreCase));
             if (existing is null)
             {
+                group ??= AddChild(root, new XElement(root.Name.Namespace + "PropertyGroup"), first: true);
                 AddChild(group, new XElement(root.Name.Namespace + property.Name, property.Value.Trim()));
             }
             else if (!string.Equals(existing.Value.Trim(), property.Value.Trim(), StringComparison.Ordinal))
