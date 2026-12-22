@@ -6,4 +6,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Yaml.cs: the hub reads YAML without a package. -->
+    <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
+  </ItemGroup>
 </Project>

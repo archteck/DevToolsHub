@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.AzurePipelinesView"
+             x:DataType="vm:AzurePipelinesViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Look for pipelines (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasFiles}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
+                <TextBlock Classes="Title" Text="Azure Pipelines" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories. For one without a pipeline, pick a few options and get an azure-pipelines.yml that builds, tests and deploys it; for one that has it, see in plain words when it runs and what is old in it." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="220,12,340,12,*" IsVisible="{Binding HasFiles}">
+            <hub:PaneSplitter Grid.Column="3" Key="AzurePipelines" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="12,6,12,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PipelineRowViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                                Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                            <TextBlock Text="{Binding StateText}" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <Panel>
+                    <StackPanel Spacing="10" IsVisible="{Binding !IsFromOptions}">
+                        <TextBlock Classes="Section" Text="WHAT IT DOES" />
+                        <ItemsControl ItemsSource="{Binding Facts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Edit the text on the right, or start over from the options. Nothing is saved until you say so." />
+                        <Button Command="{Binding UseOptionsCommand}" ToolTip.Tip="Replaces the text in the editor, and shows what changes against the file">Write it from the options</Button>
+                    </StackPanel>
+                    <ScrollViewer IsVisible="{Binding IsFromOptions}">
+                        <StackPanel Spacing="8" Margin="0,0,14,0">
+                            <TextBlock Classes="Section" Text="BUILD" />
+                            <TextBlock Classes="Label" Text="Solution or project" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding BuildTargets}" SelectedItem="{Binding BuildTarget}" />
+                            <TextBlock Classes="Label" Text="Runs on" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Agents}" SelectedItem="{Binding Agent}"
+                                      ToolTip.Tip="A machine of Microsoft's, or your own agents. .NET Framework, WPF and Windows Forms need Windows" />
+                            <TextBox Text="{Binding PoolName}" PlaceholderText="Name of the agent pool" IsVisible="{Binding IsOwnPool}" />
+                            <CheckBox IsChecked="{Binding SdkFromGlobalJson}" IsVisible="{Binding HasGlobalJsonSdk}">
+                                <TextBlock Text="Use the SDK of global.json" />
+                            </CheckBox>
+                            <StackPanel Spacing="8" IsVisible="{Binding !SdkFromGlobalJson}">
+                                <TextBlock Classes="Label" Text=".NET SDK" />
+                                <TextBox Text="{Binding SdkVersion}" ToolTip.Tip="11.x takes the newest .NET 11 SDK" />
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding SignInToFeeds}" ToolTip.Tip="For feeds of Azure Artifacts in nuget.config (NuGetAuthenticate)">Sign in to private feeds</CheckBox>
+                            <CheckBox IsChecked="{Binding CachePackages}" IsVisible="{Binding CanCache}" ToolTip.Tip="Uses the packages.lock.json files as the key">Cache the NuGet packages</CheckBox>
+                            <CheckBox IsChecked="{Binding RunTests}" IsVisible="{Binding HasTests}">Run the tests and publish the results</CheckBox>
+                            <CheckBox IsChecked="{Binding CollectCoverage}" IsVisible="{Binding CanCollectCoverage}" IsEnabled="{Binding RunTests}">Publish the code coverage</CheckBox>
+                            <TextBlock Classes="Section" Text="WHEN IT RUNS" Margin="0,10,0,0" />
+                            <TextBlock Classes="Label" Text="On a push to these branches" />
+                            <TextBox Text="{Binding Branches}" PlaceholderText="None: only when started by hand" ToolTip.Tip="Separate them with commas; release/* takes every branch under release" />
+                            <CheckBox IsChecked="{Binding IgnoreDocs}" ToolTip.Tip="A push that only touches docs or .md files doesn't start it">Not for changes in documents</CheckBox>
+                            <CheckBox IsChecked="{Binding PullRequests}" ToolTip.Tip="For GitHub and Bitbucket. With Azure Repos, add a build validation policy to the branch">On pull requests</CheckBox>
+                            <TextBlock Classes="Section" Text="PUBLISH AND DEPLOY" Margin="0,10,0,0" />
+                            <TextBlock Classes="Label" Text="Project to publish" />
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding PublishProjects}" SelectedItem="{Binding PublishProject}"
+                                      ToolTip.Tip="Its zip is kept with the run" />
+                            <TextBlock Classes="Label" Text="Library variable groups for the build" />
+                            <TextBox Text="{Binding VariableGroups}" PlaceholderText="None" ToolTip.Tip="Separate them with commas. Each environment has its own below" />
+                            <ItemsControl ItemsSource="{Binding Environments}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PipelineEnvironmentViewModel">
+                                        <Border Classes="CodeBox" Padding="10" Margin="0,4,0,4">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBox Text="{Binding Name}" PlaceholderText="Environment" ToolTip.Tip="The environment in Azure DevOps: approvals are set there" />
+                                                    <Button Grid.Column="1" Classes="Small Subtle" Margin="6,0,0,0" Content="✕" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:AzurePipelinesViewModel)DataContext).RemoveEnvironmentCommand}" ToolTip.Tip="Take this environment out" />
+                                                </Grid>
+                                                <TextBox Text="{Binding VariableGroup}" PlaceholderText="Library variable group" ToolTip.Tip="Its variables, for this environment only" />
+                                                <TextBox Text="{Binding Branch}" PlaceholderText="Any branch" ToolTip.Tip="Only this branch deploys here" />
+                                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:PipelineEnvironmentViewModel.Targets}" SelectedItem="{Binding Target}" />
+                                                <TextBox Text="{Binding TargetName}" PlaceholderText="{Binding TargetNameHint}" IsVisible="{Binding HasTargetName}" />
+                                                <TextBox Text="{Binding Folder}" PlaceholderText="Folder on the server" IsVisible="{Binding IsService}" />
+                                                <TextBox Text="{Binding ServiceConnection}" PlaceholderText="Azure service connection" IsVisible="{Binding IsAzure}" />
+                                                <CheckBox IsChecked="{Binding FillAppSettings}" ToolTip.Tip="A variable called ConnectionStrings.Default fills ConnectionStrings: Default. The key has to be in the file already">
+                                                    <TextBlock Text="Fill appsettings.json from the variables" TextWrapping="Wrap" />
+                                                </CheckBox>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Command="{Binding AddEnvironmentCommand}" ToolTip.Tip="One deployment stage, after the ones above">Add an environment</Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+            <Border Grid.Column="4" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="Mono" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Border Classes="Pill warn" IsVisible="{Binding IsDirty}" VerticalAlignment="Center"><TextBlock Text="Not saved" /></Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <CheckBox IsChecked="{Binding ShowChanges}" ToolTip.Tip="What changes against the file on disk">Changes</CheckBox>
+                            <Button Classes="Small" Command="{Binding LoadCommand}" ToolTip.Tip="Read the file again, dropping what isn't saved">Reload</Button>
+                            <Button Classes="Small" Command="{Binding CopyCommand}">Copy</Button>
+                            <Button Classes="Small accent" Command="{Binding SaveCommand}" ToolTip.Tip="Write the file (Ctrl+S)">Save</Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,8" IsVisible="{Binding HasWarnings}">
+                        <ScrollViewer MaxHeight="130"><TextBlock Text="{Binding WarningsText}" TextWrapping="Wrap" /></ScrollViewer>
+                    </Border>
+                    <Panel>
+                        <hub:CodeEditor Text="{Binding Text}" Language="Yaml" IsVisible="{Binding !ShowChanges}" />
+                        <c:DiffView Lines="{Binding ChangedLines}" IsVisible="{Binding ShowChanges}" />
+                    </Panel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
