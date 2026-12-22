@@ -28,3 +28,7 @@ MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of text or of a file of any size, HMACs
 ## Test data and lorem ipsum
 
 Made-up rows (ids, GUIDs, names, emails at example.com, phones, companies, addresses, dates, amounts, IBANs and Portuguese NIFs with valid check digits) in English or Portuguese, as JSON, CSV, SQL Server `INSERT` or a C# list, with the column names you choose. And lorem ipsum by paragraphs, sentences or words.
+
+**From your JSON** makes data in the shape of a sample you paste: one object or a list, with objects and lists inside. What each property holds is guessed from its name (English or Portuguese) and its value, and you can pick something else: a name, an address, a date, an IBAN, the sample's own values, the same code with other digits, or leave it out. Lists inside get as many items as you say. Numbers stay numbers of the same size, dates keep the sample's format, and the name and email of an object belong to the same person.
+
+![An order with its customer and lines, made from a sample](images/fake-json.png)

@@ -68,7 +68,8 @@ public static partial class ContentDetector
             return [new("json-logs", "JSON log lines"), new("text-tools", "text")];
         }
 
-        if (t[0] is '{' or '[')
+        var textLog = !oneLine && TextLogFormat.Looks(t);
+        if (t[0] is '{' or '[' && !textLog)
         {
             DetectJson(t, found);
             return found;
@@ -80,9 +81,16 @@ public static partial class ContentDetector
             return found;
         }
 
+        if (textLog)
+        {
+            found.Add(new("json-logs", "a text log"));
+        }
+
         if (StackTraceParser.Looks(t))
         {
-            return [new("stack-trace", "a .NET stack trace"), new("text-tools", "text")];
+            found.Add(new("stack-trace", "a .NET stack trace"));
+            found.Add(new("text-tools", "text"));
+            return found;
         }
 
         if (EfLog().IsMatch(t) || t.Contains("sp_executesql", StringComparison.OrdinalIgnoreCase) || SqlStatement().IsMatch(t))
@@ -94,6 +102,13 @@ public static partial class ContentDetector
 
             found.Add(new("sql-formatter", EfLog().IsMatch(t) ? "an EF Core log" : "SQL"));
             found.Add(new("text-tools", "text"));
+            return found;
+        }
+
+        if (textLog)
+        {
+            found.Add(new("text-tools", "text"));
+            found.Add(new("text-diff", "text"));
             return found;
         }
 
@@ -155,7 +170,9 @@ public static partial class ContentDetector
                 return [new("certificates", "a certificate"), new("hashes", "a file")];
             case ".HTTP" or ".REST":
                 return [new("http-file", "an .http file"), new("text-diff", "a text file")];
-            case ".JSON" when IsText(path) && LogFile(path):
+            case ".LOG" or ".TXT" when LogFile(path, JsonLogs.Looks) || LogFile(path, TextLogFormat.Looks):
+                return [new("json-logs", "a log"), new("text-diff", "a text file")];
+            case ".JSON" when LogFile(path, JsonLogs.Looks):
                 return [new("json-logs", "JSON log lines"), new("text-diff", "a text file")];
             case ".JSON":
                 return name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase)
@@ -225,18 +242,16 @@ public static partial class ContentDetector
         }
     }
 
-    private static bool LogFile(string path)
+    /// <summary>Looks at the start of a log, of any size and also while the app that writes it has it open.</summary>
+    private static bool LogFile(string path, Func<string, bool> looks)
     {
         try
         {
-            using var reader = new StreamReader(path);
-            var head = new StringBuilder();
-            for (var i = 0; i < 5 && reader.ReadLine() is { } line; i++)
-            {
-                head.AppendLine(line);
-            }
-
-            return JsonLogs.Looks(head.ToString());
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            var head = new char[64 * 1024];
+            var read = reader.ReadBlock(head);
+            return looks(new string(head, 0, read));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -299,6 +314,7 @@ public static partial class ContentDetector
         found.Add(new("json-formatter", "JSON"));
         found.Add(new("json-to-csharp", "JSON"));
         found.Add(new("json-yaml", "JSON"));
+        found.Add(new("fake-data", "a sample to make test data from"));
         if (node is JsonObject && !found.Exists(m => m.ToolId == "appsettings"))
         {
             found.Add(new("appsettings", "JSON"));

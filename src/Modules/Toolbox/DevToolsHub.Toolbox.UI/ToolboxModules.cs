@@ -507,13 +507,13 @@ public sealed class FakeDataTool : IToolModule
 
     public string Title => "Test data and lorem ipsum";
 
-    public string Description => "Made-up people, addresses, IBANs and tax numbers as JSON, CSV, SQL INSERT or C#, and lorem ipsum";
+    public string Description => "Made-up people, addresses, IBANs and more as JSON, CSV, SQL INSERT or C#, or like your own JSON, and lorem ipsum";
 
     public ToolGroup Group => ToolGroup.Generate;
 
     public string Badge => "Li";
 
-    public IReadOnlyList<string> Keywords { get; } = ["lorem", "ipsum", "fake", "test data", "dummy", "mock", "seed", "sample", "nif", "iban", "insert"];
+    public IReadOnlyList<string> Keywords { get; } = ["lorem", "ipsum", "fake", "test data", "dummy", "mock", "seed", "sample", "nif", "iban", "insert", "json", "nested"];
 
     public object CreateViewModel(IToolHost host) => new FakeDataViewModel(host);
 }
@@ -539,15 +539,15 @@ public sealed class JsonLogsTool : IToolModule
 {
     public string Id => "json-logs";
 
-    public string Title => "JSON log viewer";
+    public string Title => "Log viewer";
 
-    public string Description => "Serilog and other JSON logs as a table you can filter by level, text and property";
+    public string Description => "Serilog text files and JSON logs as a table you can filter by level, text and property";
 
     public ToolGroup Group => ToolGroup.DotnetProject;
 
     public string Badge => "LOG";
 
-    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter"];
+    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter"];
 
     public object CreateViewModel(IToolHost host) => new JsonLogsViewModel(host);
 }

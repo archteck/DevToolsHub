@@ -63,6 +63,26 @@ public static class ToolExamples
         );
         """;
 
+    public const string FakeJson = """
+        {
+          "id": 1,
+          "reference": "ORD-0042",
+          "status": "Paid",
+          "createdAt": "2026-12-20T09:15:02Z",
+          "customer": {
+            "name": "Jane Doe",
+            "email": "jane.doe@example.com",
+            "birthDate": "1985-04-12",
+            "nif": "123456789",
+            "address": { "street": "1 Maple Street", "postalCode": "1000-001", "city": "Springfield" }
+          },
+          "lines": [
+            { "isbn": "9780000000001", "title": "The Blue Book", "quantity": 2, "price": 12.50 }
+          ],
+          "tags": ["gift", "express"]
+        }
+        """;
+
     public const string JsonLogs = """
         {"@t":"2026-12-20T09:15:02.113Z","@mt":"Starting Bookstore.Api on {Urls}","Urls":"https://localhost:5001","SourceContext":"Bookstore.Api.Program"}
         {"@t":"2026-12-20T09:15:07.420Z","@mt":"Listed {Count} books for page {Page}","Count":20,"Page":1,"SourceContext":"Bookstore.Api.BooksController","RequestId":"0HN1:00000001"}

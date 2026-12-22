@@ -17,7 +17,7 @@ public enum LogLevel
     Unknown,
 }
 
-/// <summary>One log event read from a JSON line.</summary>
+/// <summary>One log event: a JSON line, or a line of a text log and the ones that go with it.</summary>
 public sealed record LogEntry(
     int Line,
     DateTimeOffset? Timestamp,
@@ -28,7 +28,13 @@ public sealed record LogEntry(
     IReadOnlyList<KeyValuePair<string, string>> Properties,
     string Raw)
 {
-    public string Time => Timestamp?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) ?? string.Empty;
+    /// <summary>Read from a plain text log: <see cref="Raw"/> is its lines, not JSON.</summary>
+    public bool IsText { get; init; }
+
+    /// <summary>The log has the time of day and no date (Serilog's console format).</summary>
+    public bool IsTimeOnly { get; init; }
+
+    public string Time => Timestamp?.ToLocalTime().ToString(IsTimeOnly ? "HH:mm:ss.fff" : "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) ?? string.Empty;
 
     public string LevelText => Level switch
     {
@@ -67,7 +73,8 @@ public sealed record LogFilter(IReadOnlySet<LogLevel> Levels, string Text = "", 
 
 /// <summary>
 /// Reads structured logs written as JSON: one object per line (Serilog compact/CLEF, Serilog JSON, the
-/// Microsoft.Extensions.Logging JSON console, NLog/log4net JSON layouts, Seq exports) or a JSON array.
+/// Microsoft.Extensions.Logging JSON console, NLog/log4net JSON layouts, Seq exports) or a JSON array. Plain text
+/// logs go through <see cref="TextLogs"/>.
 /// </summary>
 public static partial class JsonLogs
 {
@@ -82,10 +89,18 @@ public static partial class JsonLogs
     private static readonly string[] s_categoryKeys = ["SourceContext", "Category", "category", "logger", "Logger", "loggerName", "logger_name", "@c"];
     private static readonly string[] s_nestedKeys = ["Properties", "properties", "State", "state", "Scopes", "fields", "@p"];
 
-    public static JsonLogResult Parse(string text)
+    /// <param name="text">The log.</param>
+    /// <param name="format">The format of a plain text log (see <see cref="TextLogFormat.Choose"/>); null for JSON.</param>
+    public static JsonLogResult Parse(string text, TextLogFormat? format = null)
     {
         var entries = new List<LogEntry>();
         var skipped = 0;
+        if (format is not null)
+        {
+            skipped = TextLogs.ParseLines(text, 1, entries, format);
+            return new(entries, skipped, Describe(entries));
+        }
+
         var t = text.TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
         if (t.StartsWith('['))
         {
@@ -178,7 +193,12 @@ public static partial class JsonLogs
     {
         if (entries.Count == 0)
         {
-            return "no JSON events";
+            return "no events";
+        }
+
+        if (entries[0].IsText)
+        {
+            return "text log";
         }
 
         var raw = entries[0].Raw;
@@ -197,17 +217,25 @@ public static partial class JsonLogs
             return false;
         }
 
-        return lines.Take(2).All(l =>
+        return lines.Take(2).All(IsEvent);
+    }
+
+    /// <summary>Is the line one JSON object with a time or a level?</summary>
+    internal static bool IsEvent(string line)
+    {
+        if (!line.StartsWith('{'))
         {
-            try
-            {
-                return JsonNode.Parse(l) is JsonObject o && (s_timeKeys.Any(o.ContainsKey) || s_levelKeys.Any(o.ContainsKey));
-            }
-            catch (JsonException)
-            {
-                return false;
-            }
-        });
+            return false;
+        }
+
+        try
+        {
+            return JsonNode.Parse(line, documentOptions: s_json) is JsonObject o && (s_timeKeys.Any(o.ContainsKey) || s_levelKeys.Any(o.ContainsKey));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static LogEntry Read(JsonObject obj, int line)
@@ -301,14 +329,14 @@ public static partial class JsonLogs
         return null;
     }
 
-    private static string ValueText(JsonNode? node) => node switch
+    internal static string ValueText(JsonNode? node) => node switch
     {
         null => "null",
         JsonValue v when v.GetValueKind() == JsonValueKind.String => v.GetValue<string>(),
         _ => node.ToJsonString(JsonPath.Compact),
     };
 
-    private static LogLevel LevelOf(string? text, bool clef)
+    internal static LogLevel LevelOf(string? text, bool clef)
     {
         if (text is null)
         {
@@ -317,12 +345,12 @@ public static partial class JsonLogs
 
         return text.Trim().ToUpperInvariant() switch
         {
-            "VERBOSE" or "TRACE" or "TRC" or "VRB" or "0" or "FINEST" or "FINER" => LogLevel.Trace,
-            "DEBUG" or "DBG" or "1" or "FINE" => LogLevel.Debug,
-            "INFORMATION" or "INFO" or "INF" or "2" or "NOTICE" => LogLevel.Information,
-            "WARNING" or "WARN" or "WRN" or "3" => LogLevel.Warning,
-            "ERROR" or "ERR" or "4" or "SEVERE" => LogLevel.Error,
-            "FATAL" or "CRITICAL" or "FTL" or "CRIT" or "5" or "EMERGENCY" or "ALERT" => LogLevel.Fatal,
+            "VERBOSE" or "TRACE" or "TRC" or "VRB" or "VERB" or "TRCE" or "V" or "VB" or "0" or "FINEST" or "FINER" => LogLevel.Trace,
+            "DEBUG" or "DBG" or "DBUG" or "D" or "DE" or "1" or "FINE" => LogLevel.Debug,
+            "INFORMATION" or "INFO" or "INF" or "I" or "IN" or "2" or "NOTICE" => LogLevel.Information,
+            "WARNING" or "WARN" or "WRN" or "W" or "WN" or "3" => LogLevel.Warning,
+            "ERROR" or "ERR" or "EROR" or "FAIL" or "E" or "ER" or "4" or "SEVERE" => LogLevel.Error,
+            "FATAL" or "CRITICAL" or "FTL" or "FATL" or "CRIT" or "CRT" or "F" or "FA" or "5" or "EMERGENCY" or "ALERT" => LogLevel.Fatal,
             _ => LogLevel.Unknown,
         };
     }
@@ -452,6 +480,11 @@ public static partial class JsonLogs
             {
                 sb.Append(key.PadRight(width)).Append("  ").AppendLine(value);
             }
+        }
+
+        if (entry.IsText)
+        {
+            return sb.ToString().TrimEnd(); // Its lines say nothing that isn't above.
         }
 
         try
