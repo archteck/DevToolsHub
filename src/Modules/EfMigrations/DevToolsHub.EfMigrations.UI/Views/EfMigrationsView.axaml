@@ -5,6 +5,20 @@
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.EfMigrations.UI.Views.EfMigrationsView"
              x:DataType="vm:EfMigrationsViewModel">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RiskTemplate" x:DataType="vm:RiskItemViewModel">
+            <Grid ColumnDefinitions="120,*,Auto" Margin="0,0,0,10">
+                <Border Classes="Pill" VerticalAlignment="Top" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarning}" Classes.info="{Binding IsInfo}">
+                    <TextBlock Text="{Binding KindText}" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="1">
+                    <SelectableTextBlock Classes="Mono" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Subject}" />
+                    <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Detail}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Classes="Hint" Margin="12,0,0,0" Text="{Binding LineText}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
     <UserControl.KeyBindings>
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
         <KeyBinding Gesture="F6" Command="{Binding CheckDatabaseCommand}" />
@@ -214,11 +228,17 @@
                         <ListBox Classes="Plain" Margin="6" ItemsSource="{Binding Migrations}" SelectedItem="{Binding SelectedMigration}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:MigrationRowViewModel">
-                                    <Grid ColumnDefinitions="140,*,Auto" ToolTip.Tip="{Binding Id}">
+                                    <Grid ColumnDefinitions="140,*,Auto,Auto" ToolTip.Tip="{Binding Id}">
                                         <TextBlock Classes="Hint Mono" VerticalAlignment="Center" Text="{Binding DateText}" />
                                         <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold"
                                                    Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                        <Border Grid.Column="2" Classes="Pill" Classes.applied="{Binding IsApplied}"
+                                        <Border Grid.Column="2" Classes="Pill" Margin="0,0,8,0" IsVisible="{Binding HasWorst}"
+                                                Classes.bad="{Binding Worst.IsBad, FallbackValue=False}" Classes.warn="{Binding Worst.IsWarning, FallbackValue=False}"
+                                                Classes.info="{Binding Worst.IsInfo, FallbackValue=False}"
+                                                ToolTip.Tip="The first thing to look at if you apply it: see the Risks tab">
+                                            <TextBlock Text="{Binding Worst.KindText, FallbackValue=''}" />
+                                        </Border>
+                                        <Border Grid.Column="3" Classes="Pill" Classes.applied="{Binding IsApplied}"
                                                 Classes.pending="{Binding IsPending}">
                                             <TextBlock Text="{Binding StatusText}" />
                                         </Border>
@@ -291,6 +311,10 @@
                                 <Button Margin="0,0,6,4" Click="CopyScript_OnClick" IsEnabled="{Binding HasScript}">Copy</Button>
                                 <Button Margin="0,0,6,4" Click="SaveScript_OnClick" IsEnabled="{Binding HasScript}">Save as...</Button>
                             </WrapPanel>
+                            <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,8"
+                                    IsVisible="{Binding ScriptRisks, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding ScriptRisks}" />
+                            </Border>
                             <Panel>
                                 <TextBlock Classes="Hint" Margin="4" TextWrapping="Wrap" IsVisible="{Binding !HasScript}"
                                            Text="Generate the SQL that the migrations run, to review it or hand it to whoever deploys the database." />
@@ -298,6 +322,16 @@
                                          Language="Sql" Text="{Binding ScriptText}" IsVisible="{Binding HasScript}" />
                             </Panel>
                         </DockPanel>
+                    </TabItem>
+                    <TabItem Header="{Binding RisksHeader}">
+                        <ScrollViewer>
+                            <StackPanel Spacing="8" Margin="0,0,12,0">
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding RisksSummary}" />
+                                <ItemsControl ItemsSource="{Binding ApplyRisks}" ItemTemplate="{StaticResource RiskTemplate}" />
+                                <TextBlock Classes="Section" Text="IF YOU REVERT IT" Margin="0,8,0,0" IsVisible="{Binding HasRevertRisks}" />
+                                <ItemsControl ItemsSource="{Binding RevertRisks}" ItemTemplate="{StaticResource RiskTemplate}" />
+                            </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
                 </TabControl>
             </Border>

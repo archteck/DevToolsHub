@@ -13,7 +13,7 @@ DevToolsHub stands on these open-source projects. Thank you to their authors.
 | [AvaloniaEdit](https://github.com/AvaloniaUI/AvaloniaEdit) | The text editor of the `.http` files tool | MIT |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | View models: observable properties and commands | MIT |
 | [Microsoft.OpenApi](https://github.com/microsoft/OpenAPI.NET) (and its YAML reader) | Reading OpenAPI descriptions in the `.http` files and API client tools | MIT |
-| [Roslyn](https://github.com/dotnet/roslyn) (Microsoft.CodeAnalysis.CSharp) | Reading C# in the endpoint map | MIT |
+| [Roslyn](https://github.com/dotnet/roslyn) (Microsoft.CodeAnalysis.CSharp) | Reading C# in the endpoint map and in EF Core migrations | MIT |
 | [Microsoft.Data.SqlClient](https://github.com/dotnet/SqlClient) | The SQL Server connection test | MIT |
 | [Entity Framework Core](https://github.com/dotnet/efcore) and [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) | The test coverage history, and reading the old apps' databases once | MIT |
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | The native SQLite library under Microsoft.Data.Sqlite | Apache 2.0 |
