@@ -22,6 +22,7 @@ internal static class ModuleCatalog
         new EfMigrationsModule(),
         new HttpFileModule(),
         new DotnetEnvModule(),
+        new DotnetUpdatesModule(),
         new SecretsModule(),
         new PackagesModule(),
         new CollectorModule(),

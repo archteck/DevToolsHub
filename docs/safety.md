@@ -9,7 +9,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | When | Where | What is sent |
 |---|---|---|
 | The app starts, or you check for updates | `api.github.com`; the download comes from `github.com` | The app's name and version, as in any GitHub request |
-| NuGet packages, .NET upgrade | The feeds of your `NuGet.Config` | Package names, and your login for that feed over HTTPS |
+| NuGet packages, .NET upgrade, .NET tools and templates | The feeds of your `NuGet.Config` | Package names, and your login for that feed over HTTPS |
 | `.http` files: Send, or an OpenAPI address | The address in your request | Your request |
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
@@ -34,6 +34,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 | .sln to .slnx | The old `.sln`, once the `.slnx` exists | Asks |
 | API client generator: Refresh | Everything in the output folder | Asks, and lists files Kiota didn't write |
 | EF Core migrations | Migration files, or the database schema on update and revert | Asks |
+| .NET tools and templates | The version of the global tools and `dotnet new` templates you update; nothing is uninstalled for good | Waits for you to press Update |
 | Tools that edit files | The file or files on screen | Waits for you to press Save, Write or Update |
 
 A program or script is never opened from the app, because opening it would run it.

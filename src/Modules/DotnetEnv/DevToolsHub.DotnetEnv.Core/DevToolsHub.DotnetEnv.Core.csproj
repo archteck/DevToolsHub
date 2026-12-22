@@ -9,5 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+    <!-- The feeds of NuGet.Config, for the newest version of each tool and template package. -->
+    <ProjectReference Include="..\..\Packages\DevToolsHub.Packages.Core\DevToolsHub.Packages.Core.csproj" />
   </ItemGroup>
 </Project>
