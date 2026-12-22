@@ -19,13 +19,13 @@ public sealed class GitReposTool : IToolModule
 
     public string Title => "Git repositories";
 
-    public string Description => "Branches, uncommitted changes, ahead and behind of every repository in the workspace; switch branch and pull them all";
+    public string Description => "Branches, changes, ahead and behind of every repository in the workspace; switch, pull, and see what each commit did";
 
     public ToolGroup Group => ToolGroup.Repositories;
 
     public string Badge => "GIT";
 
-    public IReadOnlyList<string> Keywords { get; } = ["git", "repository", "repo", "branch", "pull", "fetch", "status", "changes", "commit"];
+    public IReadOnlyList<string> Keywords { get; } = ["git", "repository", "repo", "branch", "pull", "fetch", "status", "changes", "commit", "history", "log", "diff"];
 
     public object CreateViewModel(IToolHost host) => new GitReposViewModel(host, new GitRepositories(new GitRunner()));
 }

@@ -129,8 +129,9 @@ public static class TextDiff
     /// Pairs each block of removed lines with the added lines right after it, line by line, and marks
     /// the words that changed, so a changed value in a long line stands out.
     /// </summary>
-    private static void MarkWords(List<DiffLine> lines)
+    public static void MarkWords(IList<DiffLine> lines)
     {
+        ArgumentNullException.ThrowIfNull(lines);
         var i = 0;
         while (i < lines.Count)
         {
