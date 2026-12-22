@@ -122,6 +122,6 @@ public static class EndpointMap
         _ => "Other",
     };
 
-    private static string Csv(string value) =>
+    internal static string Csv(string value) =>
         value.IndexOfAny([',', '"', '\n', '\r', ';']) >= 0 ? "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : value;
 }
