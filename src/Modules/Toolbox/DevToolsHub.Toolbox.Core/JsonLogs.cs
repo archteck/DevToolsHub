@@ -69,7 +69,11 @@ public sealed record LogEntry(
 public sealed record JsonLogResult(IReadOnlyList<LogEntry> Entries, int SkippedLines, string Format);
 
 /// <summary>A filter on log entries: levels, text anywhere, and "Property=value" terms.</summary>
-public sealed record LogFilter(IReadOnlySet<LogLevel> Levels, string Text = "", bool OnlyExceptions = false);
+public sealed record LogFilter(IReadOnlySet<LogLevel> Levels, string Text = "", bool OnlyExceptions = false)
+{
+    /// <summary>The words of <see cref="Text"/>, split once and not again for every event.</summary>
+    public IReadOnlyList<string> Terms { get; } = [.. JsonLogs.SplitTerms(Text)];
+}
 
 /// <summary>
 /// Reads structured logs written as JSON: one object per line (Serilog compact/CLEF, Serilog JSON, the
@@ -391,7 +395,7 @@ public static partial class JsonLogs
             return false;
         }
 
-        foreach (var term in SplitTerms(filter.Text))
+        foreach (var term in filter.Terms)
         {
             var negate = term.StartsWith('-') && term.Length > 1;
             var t = negate ? term[1..] : term;

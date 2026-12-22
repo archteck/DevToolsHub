@@ -709,7 +709,14 @@ public sealed partial class AppSettingsViewModel : SmallToolViewModel, IDisposab
         UpdateCycle();
     }
 
-    public void Dispose() => ReleaseShortcuts();
+    /// <summary>Raised when the tool is closed: its copy window closes with it.</summary>
+    public event EventHandler? Closed;
+
+    public void Dispose()
+    {
+        ReleaseShortcuts();
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>JSON is the base file; key=value lines, a .env or the Azure list go to Back to JSON.</summary>
     protected override bool HasCustomExample => true;

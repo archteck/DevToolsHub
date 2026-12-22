@@ -19,7 +19,7 @@ public sealed partial class HashRow(HashValue value, bool matches) : ObservableO
     public bool IsWeak => value.Algorithm is HashAlgorithmKind.Md5 or HashAlgorithmKind.Sha1;
 }
 
-public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
+public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(host), IDisposable, IAcceptsFiles
 {
     private CancellationTokenSource? _fileRun;
     private IReadOnlyList<HashValue> _values = [];
@@ -127,6 +127,9 @@ public sealed partial class HashViewModel(IToolHost host) : SmallToolViewModel(h
 
         Show(Text.Length == 0 && HmacKey.Length == 0 ? [] : Hashing.ComputeText(Text, HmacKey));
     }
+
+    /// <summary>The tool was closed: a big file still being read isn't read to its end.</summary>
+    public void Dispose() => _fileRun?.Cancel();
 
     private async Task HashFileAsync()
     {

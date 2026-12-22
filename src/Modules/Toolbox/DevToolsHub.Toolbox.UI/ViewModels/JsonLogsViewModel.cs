@@ -44,7 +44,7 @@ public sealed partial class LevelToggle(JsonLogsViewModel owner, LogLevel level)
     partial void OnIsCheckedChanged(bool value) => owner.Refilter();
 }
 
-public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFiles
+public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable, IAcceptsFiles
 {
     private const long MaxFile = 200L * 1024 * 1024;
     private const long LargeFileTail = 50L * 1024 * 1024;
@@ -63,6 +63,10 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     private LogEntry? _beforePartial;
     private string _partialText = string.Empty;
     private CancellationTokenSource? _following;
+    private int _load;
+    private int _limit;
+    private int _dropped;
+    private bool _disposed;
 
     public JsonLogsViewModel(IToolHost host)
         : base(host)
@@ -81,6 +85,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
 
     /// <summary>How often a followed file is read.</summary>
     internal TimeSpan FollowInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Following a log for days must not fill the memory: past this many events (or as many as the file had when it
+    /// was opened, if more), the oldest leave the list.
+    /// </summary>
+    internal int MaxFollowedEvents { get; set; } = 200_000;
 
     public IReadOnlyList<LevelToggle> Levels { get; }
 
@@ -150,7 +160,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     partial void OnFollowChanged(bool value)
     {
         StopFollowing();
-        if (value && _tail is not null)
+        if (value && !_disposed && _tail is not null)
         {
             _ = FollowLoopAsync();
         }
@@ -182,13 +192,18 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
             // Logs are often still being written: the file is opened without locking the writer out.
             // A file too big to open whole shows its last part, the part worth following.
             var read = await Task.Run(() => length > MaxFile ? tail.ReadLast(LargeFileTail) : tail.ReadFromStart()).ConfigureAwait(true);
+            if (_disposed)
+            {
+                return;
+            }
+
             StopFollowing();
             _tail = tail;
             _pasted = null;
             _note = length > MaxFile ? $" · last {LargeFileTail / 1024 / 1024} MB of {length / 1024 / 1024:N0} MB" : string.Empty;
             await LoadReadAsync(read, Path.GetFileName(paths[0]), replace: true).ConfigureAwait(true);
-            CanFollow = true;
-            if (Follow)
+            CanFollow = !_disposed;
+            if (Follow && !_disposed)
             {
                 _ = FollowLoopAsync();
             }
@@ -265,6 +280,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
 
     private void Load(JsonLogResult result, string source)
     {
+        _load++;
+        _dropped = 0;
         _all.Clear();
         _all.AddRange(result.Entries);
         _skipped = result.SkippedLines;
@@ -279,8 +296,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     /// <summary>Puts the lines of a read in the list: after what is there, or instead of it.</summary>
     private async Task<int> LoadReadAsync(TailRead read, string source, bool replace)
     {
+        // What is shown and may change: the last event can get more lines, and an unfinished one is taken back.
+        List<LogEntry> tail = replace ? [] : [.. _all.TakeLast(2)];
         if (replace)
         {
+            _load++;
+            _dropped = 0;
             _all.Clear();
             _skipped = 0;
             _textFormat = null;
@@ -295,6 +316,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
                 _all.Add(_beforePartial);
             }
         }
+
+        var load = _load;
 
         // Parsed away from the UI thread into a list of its own. It starts with the last event, so lines that
         // are no JSON (a stack trace) can still join it.
@@ -323,6 +346,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
                 ? JsonLogs.ParseLines(text, firstLine, list)
                 : TextLogs.ParseLines(text, firstLine, list, textFormat);
         }).ConfigureAwait(true);
+        if (load != _load)
+        {
+            // Another log was opened, or this one closed, while these lines were read.
+            return 0;
+        }
+
         _textFormat = format;
 
         var before = _all.Count;
@@ -338,8 +367,26 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         _beforePartial = beforePartial;
         _partialText = read.Partial;
         _format = JsonLogs.Describe(_all);
-        Refresh();
-        return _all.Count - before;
+        var added = _all.Count - before;
+        if (replace)
+        {
+            _limit = Math.Max(MaxFollowedEvents, _all.Count);
+            Refresh();
+        }
+        else if (_all.Count > _limit)
+        {
+            // A tenth more than needed, so this doesn't happen again at every read.
+            var drop = _all.Count - _limit + (_limit / 10);
+            _all.RemoveRange(0, drop);
+            _dropped += drop;
+            Refresh();
+        }
+        else
+        {
+            Refresh(tail, Math.Max(0, before - 1));
+        }
+
+        return added;
     }
 
     /// <summary>Reads what was added to the followed file; returns how many events came in.</summary>
@@ -370,6 +417,11 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
             case TailChange.Restarted:
                 _note = string.Empty;
                 var again = await Task.Run(() => tail.ReadFromStart(MaxFile)).ConfigureAwait(true);
+                if (!ReferenceEquals(tail, _tail))
+                {
+                    return 0;
+                }
+
                 var count = await LoadReadAsync(again, Source, replace: true).ConfigureAwait(true);
                 Host.Notifier.ShowInfo($"{Source} started over (truncated or replaced): read again.");
                 EntriesAppended?.Invoke(this, EventArgs.Empty);
@@ -385,6 +437,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
 
     private async Task FollowLoopAsync()
     {
+        StopFollowing();
         var cancel = new CancellationTokenSource();
         _following = cancel;
         try
@@ -425,21 +478,61 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         _following = null;
     }
 
-    private void Refresh()
+    /// <summary>The tool was closed: nothing reads the file any more, and the events can go.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _load++;
+        StopFollowing();
+        _tail = null;
+        _pasted = null;
+        _all.Clear();
+        Entries = [];
+        Selected = null;
+    }
+
+    /// <summary>
+    /// Shows the list again. After following read more, <paramref name="tail"/> has the old events that may have
+    /// changed and <paramref name="from"/> is where the new ones start: only those are filtered.
+    /// </summary>
+    private void Refresh(IReadOnlyList<LogEntry>? tail = null, int from = 0)
     {
         HasLog = _all.Count > 0;
-        foreach (var level in Levels)
-        {
-            level.Count = 0;
-        }
 
+        // Counted first and shown once: this runs every second while following, over every event.
+        var counts = new int[Levels.Count];
+        DateTimeOffset? first = null;
+        DateTimeOffset? last = null;
         foreach (var entry in _all)
         {
-            Levels[(int)entry.Level].Count++;
+            counts[(int)entry.Level]++;
+            if (entry.Timestamp is { } time)
+            {
+                first = first is null || time < first ? time : first;
+                last = last is null || time > last ? time : last;
+            }
         }
 
-        VisibleLevels = [.. Levels.Where(l => l.Count > 0)];
-        Refilter();
+        for (var i = 0; i < counts.Length; i++)
+        {
+            Levels[i].Count = counts[i];
+        }
+
+        var visible = Levels.Where(l => l.Count > 0).ToList();
+        if (!visible.SequenceEqual(VisibleLevels))
+        {
+            VisibleLevels = visible;
+        }
+
+        if (tail is null)
+        {
+            Refilter();
+        }
+        else
+        {
+            AppendFiltered(tail, from);
+        }
+
         ShowTemplate = _textFormat is not null || (_all.Count == 0 && Source.Length > 0);
         TemplateNote = _textFormat switch
         {
@@ -455,22 +548,46 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         }
         else if (_all.Count > 0)
         {
-            var first = _all.Where(e => e.Timestamp is not null).Select(e => e.Timestamp!.Value).DefaultIfEmpty().Min();
-            var last = _all.Where(e => e.Timestamp is not null).Select(e => e.Timestamp!.Value).DefaultIfEmpty().Max();
-            var span = first == default ? string.Empty
-                : _all[0].IsTimeOnly ? $" · {first.ToLocalTime():HH:mm:ss} → {last.ToLocalTime():HH:mm:ss}"
-                : $" · {first.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.ToLocalTime():HH:mm:ss}";
-            Summary = $"{_all.Count:N0} events · {_format}{span}{_note}" + (_skipped > 0 ? $" · {_skipped:N0} lines skipped" : string.Empty);
+            var span = first is null || last is null ? string.Empty
+                : _all[0].IsTimeOnly ? $" · {first.Value.ToLocalTime():HH:mm:ss} → {last.Value.ToLocalTime():HH:mm:ss}"
+                : $" · {first.Value.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.Value.ToLocalTime():HH:mm:ss}";
+            Summary = $"{_all.Count:N0} events · {_format}{span}{_note}" + (_dropped > 0 ? $" · the oldest {_dropped:N0} left the list" : string.Empty) + (_skipped > 0 ? $" · {_skipped:N0} lines skipped" : string.Empty);
         }
     }
 
     internal void Refilter()
     {
-        var levels = Levels.Where(l => l.IsChecked).Select(l => l.Level).ToHashSet();
-        var filter = new LogFilter(levels, Search, OnlyExceptions);
+        var filter = CurrentFilter();
+        Show([.. _all.Where(e => JsonLogs.Matches(e, filter))]);
+    }
+
+    /// <summary>The list as it was, without <paramref name="tail"/>, and then the events from <paramref name="from"/> on that fit the filter.</summary>
+    private void AppendFiltered(IReadOnlyList<LogEntry> tail, int from)
+    {
+        var keep = Entries.Count;
+        while (keep > 0 && tail.Any(e => ReferenceEquals(e, Entries[keep - 1])))
+        {
+            keep--;
+        }
+
+        // Of the old last events, the ones still in the log come back from it.
+        var start = Math.Min(from, _all.Count);
+        while (start > 0 && tail.Any(e => ReferenceEquals(e, _all[start - 1])))
+        {
+            start--;
+        }
+
+        var filter = CurrentFilter();
+        Show([.. Entries.Take(keep), .. _all.Skip(start).Where(e => JsonLogs.Matches(e, filter))]);
+    }
+
+    private LogFilter CurrentFilter() => new(Levels.Where(l => l.IsChecked).Select(l => l.Level).ToHashSet(), Search, OnlyExceptions);
+
+    private void Show(List<LogEntry> entries)
+    {
         var previous = Selected;
-        Entries = [.. _all.Where(e => JsonLogs.Matches(e, filter))];
-        Selected = previous is not null && Entries.Contains(previous) ? previous : null;
+        Entries = entries;
+        Selected = previous is not null && entries.Exists(e => ReferenceEquals(e, previous)) ? previous : null;
         OnPropertyChanged(nameof(ShownText));
     }
 
