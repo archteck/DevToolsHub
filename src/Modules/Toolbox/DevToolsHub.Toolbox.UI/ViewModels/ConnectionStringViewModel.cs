@@ -10,7 +10,7 @@ public sealed record ConnectionPartRow(string Name, string Shown, string? Note, 
 
 public sealed record ConnectionOutput(string Title, string Text);
 
-public sealed partial class ConnectionStringViewModel(IToolHost host) : SmallToolViewModel(host)
+public sealed partial class ConnectionStringViewModel(IToolHost host) : SmallToolViewModel(host), IDisposable
 {
     private ConnectionStringInfo _info = SqlConnectionString.Parse(null);
 
@@ -101,6 +101,9 @@ public sealed partial class ConnectionStringViewModel(IToolHost host) : SmallToo
 
     [RelayCommand]
     private void StopTest() => _test?.Cancel();
+
+    /// <summary>The tool was closed: a test still waiting for the server stops.</summary>
+    public void Dispose() => _test?.Cancel();
 
     partial void OnInputChanged(string value)
     {

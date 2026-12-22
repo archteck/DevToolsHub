@@ -9,7 +9,7 @@ using DevToolsHub.Kiota.Core.Models;
 
 namespace DevToolsHub.Kiota.UI.ViewModels;
 
-public partial class KiotaViewModel : ViewModelBase
+public partial class KiotaViewModel : ViewModelBase, IDisposable
 {
     private readonly IKiotaService _kiotaService;
     private readonly ISettingsService _settingsService;
@@ -588,6 +588,13 @@ public partial class KiotaViewModel : ViewModelBase
         ErrorMessage = string.Empty;
         StatusMessage = "Cancellation requested...";
         _operationCancellationSource.Cancel();
+    }
+
+    /// <summary>The tool was closed: a kiota that still runs is stopped.</summary>
+    public void Dispose()
+    {
+        _operationCancellationSource?.Cancel();
+        GC.SuppressFinalize(this);
     }
 
     private async Task<bool> RunBusyOperationAsync(string pendingStatus, Func<CancellationToken, Task<OperationResult>> operation)

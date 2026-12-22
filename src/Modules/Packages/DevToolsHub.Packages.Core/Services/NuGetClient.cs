@@ -80,6 +80,8 @@ public sealed class NuGetClient : IPackageSource, IDisposable
     private readonly ConcurrentDictionary<string, Task<PackageInfo?>> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Lazy<Task<FeedEndpoints>>> _endpoints = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(6);
+    private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationToken _stopping;
     private readonly IFeedCredentialProvider? _provider;
 
     // Logins from the credential provider, per feed URL: in memory only, kept across Refresh.
@@ -89,6 +91,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
     public NuGetClient(HttpMessageHandler? handler = null, IFeedCredentialProvider? credentialProvider = null)
     {
         _provider = credentialProvider;
+        _stopping = _stop.Token;
         _http = handler is null
             ? new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
             : new HttpClient(handler);
@@ -462,7 +465,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
     /// <summary>One GET. Returns the JSON, or the status when it was 401/403/404.</summary>
     private async Task<(JsonDocument? Doc, HttpStatusCode Code)> SendAsync(Uri url, FeedSource feed, FeedCredentials? credentials)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync(_stopping);
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -474,7 +477,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
                 request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials.BasicValue);
             }
 
-            using var response = await _http.SendAsync(request);
+            using var response = await _http.SendAsync(request, _stopping);
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
                 return (null, response.StatusCode);
@@ -490,10 +493,12 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         }
     }
 
+    /// <summary>Stops the requests still waiting. The gate has no handle to free, and those requests still release it.</summary>
     public void Dispose()
     {
+        _stop.Cancel();
         _http.Dispose();
-        _gate.Dispose();
+        _stop.Dispose();
     }
 }
 

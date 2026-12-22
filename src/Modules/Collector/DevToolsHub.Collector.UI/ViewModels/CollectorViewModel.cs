@@ -23,7 +23,8 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private SolutionModel? _currentSolution;
     public void Dispose()
     {
-        EndCancelableOperation();
+        // Cancelling stops the test run; the operation then lets go of its token by itself.
+        _operationCts?.Cancel();
         GC.SuppressFinalize(this);
     }
 

@@ -19,7 +19,7 @@ public enum PackageFilter
     MixedVersions,
 }
 
-public sealed partial class PackagesViewModel : ViewModelBase
+public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
 {
     private readonly IToolHost _host;
     private readonly SettingsStore _settingsStore;
@@ -235,6 +235,16 @@ public sealed partial class PackagesViewModel : ViewModelBase
     }
 
     private CancellationTokenSource? _scan;
+    private bool _disposed;
+
+    /// <summary>The tool was closed: the scan stops, and so do the requests to the feeds.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _generation++;
+        _scan?.Cancel();
+        (_source as IDisposable)?.Dispose();
+    }
 
     /// <summary>Stops the scan, or the wait for the feeds: the packages not checked yet are checked at the next scan.</summary>
     [RelayCommand]
@@ -776,7 +786,7 @@ public sealed partial class PackagesViewModel : ViewModelBase
     /// <summary>Messages also show in the hub's status toast.</summary>
     partial void OnStatusMessageChanged(string value)
     {
-        if (value.Length > 0 && value != "Ready.")
+        if (value.Length > 0 && value != "Ready." && !_disposed)
         {
             _host.Notifier.ShowInfo(value);
         }

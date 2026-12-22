@@ -667,13 +667,14 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
             return;
         }
 
-        _sendCts = new CancellationTokenSource();
+        using var sending = new CancellationTokenSource();
+        _sendCts = sending;
         IsSending = true;
         IsBusy = true;
         StatusMessage = $"Sending {prepared.Method} {RequestPreparer.Mask(prepared.Url, prepared.SecretValues)}...";
         try
         {
-            var response = await _sender.SendAsync(prepared, CurrentSendOptions(), _sendCts.Token);
+            var response = await _sender.SendAsync(prepared, CurrentSendOptions(), sending.Token);
             _exchanges.Record(FilePath, block.Name, new Exchange(prepared, response, null, DateTimeOffset.Now));
             ShowResponse(response);
             StatusMessage = $"{prepared.Method} {RequestPreparer.Mask(prepared.Url, prepared.SecretValues)}: {response.StatusCode} {response.ReasonPhrase}.";
@@ -695,17 +696,12 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         {
             IsSending = false;
             IsBusy = false;
-            _sendCts.Dispose();
             _sendCts = null;
         }
     }
 
-    public void Dispose()
-    {
-        _sendCts?.Cancel();
-        _sendCts?.Dispose();
-        _sendCts = null;
-    }
+    /// <summary>The tool was closed: a request still waiting stops, and lets go of its token by itself.</summary>
+    public void Dispose() => _sendCts?.Cancel();
 
     private bool CanCancel() => IsSending;
 
