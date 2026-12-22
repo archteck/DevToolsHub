@@ -16,7 +16,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 
 A test fails when any other part of the app gains the means to open a connection.
 
-Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages, and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
+Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities, and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
 
 ## What is kept
 
@@ -41,7 +41,7 @@ A program or script is never opened from the app, because opening it would run i
 
 ## What it can't promise
 
-- **Building runs code.** EF Core migrations and Test coverage build your projects, and a build runs whatever the project says. Don't use them on a repository you don't trust.
+- **Building runs code.** EF Core migrations, Test coverage and Ready for a PR build your projects, and a build runs whatever the project says. Don't use them on a repository you don't trust.
 - **Copied repositories.** A folder with a `.git` that came in a zip from someone else can name programs in its git config. The app turns off the one that plain status checks would run, but a fetch, pull or switch may run others. A repository you cloned yourself doesn't have this problem.
 - **Updates are as safe as the GitHub account.** The updater only takes files of this repository's releases and checks their SHA-256, which GitHub publishes next to them. The files aren't signed, so someone who took over the account could publish a bad one.
 - **Hiding secrets in the logs is a guess** by name and shape, not a guarantee.

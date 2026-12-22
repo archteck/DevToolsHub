@@ -5,6 +5,7 @@
 Tools that look at every git repository under the workspace folder at once.
 
 - [Git repositories](#git-repositories)
+- [Ready for a PR](#ready-for-a-pr)
 - [Forgotten secrets](#forgotten-secrets)
 - [Project inventory](#project-inventory)
 - [.gitignore](#gitignore)
@@ -31,6 +32,22 @@ Select a repository to see its branches below: the local ones and the ones witho
 - The history only reads. Diff programs set up in your git configuration aren't run, and a very long diff is cut after its first 5,000 lines.
 
 ![The commits of a branch, and what one of them changed](images/git-history.png)
+
+## Ready for a PR
+
+Finds here what the pull request build would find later. Pick a repository and its solution, press **Check** (F5), and it runs one after the other:
+
+- **Build**: `dotnet build` of everything, in Debug or Release. Warnings show but don't count as something to fix.
+- **Tests**: `dotnet test`, on VSTest or Microsoft.Testing.Platform, whichever `global.json` says. Each failed test shows its message and the line where it failed.
+- **Formatting**: `dotnet format --verify-no-changes`. It lists the files that don't follow the `.editorconfig` and gives you the command that formats them.
+- **Vulnerable packages**: `dotnet list package --vulnerable`, with the packages that come with others and a link to each advisory.
+- **Forgotten secrets**: the search below, only in the files that go in the pull request. The ones git ignores don't count.
+
+Untick what you don't want; it stays unticked. The end says what is left to fix, and **Open** goes to the line in your editor (the one picked in Stack trace). What couldn't be checked shows as *Not checked* and never as ready: no test project, a broken build, an old-style .NET Framework project that `dotnet` can't build.
+
+It checks the code as it is on disk, with what you haven't committed yet, and doesn't fix, commit or push anything. Only `bin` and `obj` change, as in any build; a package lock file that is out of date is an error instead of being rewritten, and if your tests write to files of the repository, it lists them. A build runs what the projects say: only check repositories you trust.
+
+![What is left to fix in a repository before its pull request](images/pr-check.png)
 
 ## Forgotten secrets
 

@@ -9,5 +9,7 @@
   <ItemGroup>
     <!-- The YAML reader and the cron expressions, for dependabot.yml and azure-pipelines.yml. -->
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
+    <!-- dotnet with its output line by line, to check a repository before a pull request. -->
+    <ProjectReference Include="..\..\DotnetEnv\DevToolsHub.DotnetEnv.Core\DevToolsHub.DotnetEnv.Core.csproj" />
   </ItemGroup>
 </Project>
