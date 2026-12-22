@@ -22,6 +22,8 @@ internal sealed class HubUiService(IToolHost host) : IUiService
 
     public Task CopyToClipboardAsync(string text) => host.Clipboard.SetTextAsync(text);
 
+    public Task<bool> ConfirmAsync(string title, string message, string confirm) => host.Dialogs.ConfirmAsync(title, message, confirm);
+
     public async Task<EndpointSelection?> PickEndpointsAsync(IReadOnlyList<EndpointNode> tree, EndpointSelection current)
     {
         if (Owner?.Invoke() is not { } owner)

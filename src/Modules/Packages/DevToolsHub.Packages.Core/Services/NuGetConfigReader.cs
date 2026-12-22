@@ -96,6 +96,8 @@ public sealed class FeedSet
 /// down to the project's folder (closer ones win; &lt;clear /&gt; drops what came before), with
 /// disabledPackageSources, packageSourceCredentials (ClearTextPassword, %ENV% values, and on Windows the
 /// encrypted Password) and packageSourceMapping. Credentials stay in memory only.
+/// Stricter than NuGet in one thing: a login or an environment variable of this machine never goes to a server that
+/// only the repository's NuGet.Config names.
 /// </summary>
 public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string, string?>? environment = null)
 {
@@ -169,9 +171,10 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
     private FeedSet Read(List<string> files)
     {
         // Every source declared, in order; a <clear/> in a later (closer) file forgets the earlier ones.
-        var sources = new List<(string Name, string Url, string BaseDir)>();
+        var sources = new List<(string Name, string Url, string File)>();
         var disabled = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        var credentials = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        var credentials = new Dictionary<string, (Dictionary<string, string> Values, string File)>(StringComparer.OrdinalIgnoreCase);
+        var ownHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var mapping = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         // NuGet creates the user config with nuget.org in it when there is none: start from the same place.
         if (!File.Exists(_userConfigPath))
@@ -197,7 +200,6 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
                 continue;
             }
 
-            var baseDir = Path.GetDirectoryName(file)!;
             foreach (var element in root.Elements("packageSources").Elements())
             {
                 if (element.Name.LocalName == "clear")
@@ -209,7 +211,11 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
                 if (element.Name.LocalName == "add" && Attr(element, "key") is { } name && Attr(element, "value") is { } url)
                 {
                     sources.RemoveAll(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
-                    sources.Add((name, url, baseDir));
+                    sources.Add((name, url, file));
+                    if (file == _userConfigPath && HostOf(Expand(url)) is { } host)
+                    {
+                        ownHosts.Add(host);
+                    }
                 }
             }
 
@@ -237,7 +243,7 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
                     }
                 }
 
-                credentials[name] = values;
+                credentials[name] = (values, file);
             }
 
             foreach (var element in root.Elements("packageSourceMapping").Elements())
@@ -254,7 +260,7 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
         }
 
         var feeds = new List<FeedSource>();
-        foreach (var (name, url, baseDir) in sources)
+        foreach (var (name, url, file) in sources)
         {
             if (disabled.TryGetValue(name, out var off) && off)
             {
@@ -262,12 +268,30 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
             }
 
             var location = Expand(url);
-            if (!location.Contains("://", StringComparison.Ordinal) && baseDir.Length > 0 && !Path.IsPathRooted(location))
+            if (!location.Contains("://", StringComparison.Ordinal) && file.Length > 0 && !Path.IsPathRooted(location))
             {
-                location = Path.GetFullPath(Path.Combine(baseDir, location));
+                location = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, location));
             }
 
-            var (creds, problem) = CredentialsFor(name, credentials.GetValueOrDefault(name));
+            var isWeb = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || HostOf(location) is not null;
+            var trusted = !isWeb || file == _userConfigPath || IsTrusted(location, ownHosts);
+            if (!trusted && location != url)
+            {
+                // Shown as written, so the value of the variable isn't on screen either.
+                feeds.Add(new FeedSource(name, url, null, $"its address in {file} uses an environment variable of this machine, and the server isn't one of yours. {HowToTrust}"));
+                continue;
+            }
+
+            var declared = credentials.TryGetValue(name, out var found) ? found : default;
+            var (creds, problem, fromMachine) = CredentialsFor(name, declared.Values);
+            if (creds is not null && !trusted && (fromMachine || declared.File != file))
+            {
+                feeds.Add(new FeedSource(name, location, null,
+                    $"your login for {name} wasn't sent: {file} points it at {HostOf(location)}, which isn't one of your servers. {HowToTrust}"));
+                continue;
+            }
+
             feeds.Add(new FeedSource(name, location, creds, problem));
         }
 
@@ -279,7 +303,21 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
         };
     }
 
-    private (FeedCredentials? Credentials, string? Problem) CredentialsFor(string source, Dictionary<string, string>? values)
+    private const string HowToTrust = "If you trust it, add it to your own NuGet.Config: dotnet nuget add source <address> --name <name>";
+
+    private static string? HostOf(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri.Host : null;
+
+    /// <summary>A server in the user's own NuGet.Config, or one whose owner can't be the repository's author.</summary>
+    private static bool IsTrusted(string url, HashSet<string> ownHosts) =>
+        HostOf(url) is { } host
+        && (ownHosts.Contains(host)
+            || host.Equals("api.nuget.org", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("nuget.pkg.github.com", StringComparison.OrdinalIgnoreCase)
+            || AzureArtifactsCredentialProvider.IsAzureArtifacts(new Uri(url)));
+
+    /// <summary>FromMachine: the login needs something the config file itself doesn't have (an environment variable).</summary>
+    private (FeedCredentials? Credentials, string? Problem, bool FromMachine) CredentialsFor(string source, Dictionary<string, string>? values)
     {
         // Like NuGet: NuGetPackageSourceCredentials_<name>="Username=...;Password=..." wins over the config.
         var fromEnv = _environment($"NuGetPackageSourceCredentials_{source}");
@@ -291,39 +329,40 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
                 .ToDictionary(p => p[0].Trim(), p => p[1], StringComparer.OrdinalIgnoreCase);
             if (parts.TryGetValue("Password", out var envPassword))
             {
-                return (new FeedCredentials(parts.GetValueOrDefault("Username") ?? "user", envPassword), null);
+                return (new FeedCredentials(parts.GetValueOrDefault("Username") ?? "user", envPassword), null, true);
             }
         }
 
         if (values is null)
         {
-            return (null, null);
+            return (null, null, false);
         }
 
         var username = values.TryGetValue("Username", out var u) ? Expand(u) : "user";
+        var fromMachine = u is not null && username != u;
         if (values.TryGetValue("ClearTextPassword", out var clear))
         {
-            return (new FeedCredentials(username, Expand(clear)), null);
+            return (new FeedCredentials(username, Expand(clear)), null, fromMachine || Expand(clear) != clear);
         }
 
         if (values.TryGetValue("Password", out var encrypted))
         {
             if (!OperatingSystem.IsWindows())
             {
-                return (null, "The password in NuGet.Config is encrypted, which only works on Windows. Use ClearTextPassword (e.g. %MY_FEED_PAT%) instead.");
+                return (null, "The password in NuGet.Config is encrypted, which only works on Windows. Use ClearTextPassword (e.g. %MY_FEED_PAT%) instead.", false);
             }
 
             try
             {
-                return (new FeedCredentials(username, WindowsDataProtection.UnprotectNuGetPassword(encrypted)), null);
+                return (new FeedCredentials(username, WindowsDataProtection.UnprotectNuGetPassword(encrypted)), null, fromMachine);
             }
             catch (Exception ex) when (ex is FormatException or InvalidOperationException)
             {
-                return (null, "The encrypted password in NuGet.Config couldn't be read (it only works for the Windows user that saved it).");
+                return (null, "The encrypted password in NuGet.Config couldn't be read (it only works for the Windows user that saved it).", false);
             }
         }
 
-        return (null, null);
+        return (null, null, false);
     }
 
     /// <summary>Replaces %NAME% with environment variables, as NuGet does for config values.</summary>

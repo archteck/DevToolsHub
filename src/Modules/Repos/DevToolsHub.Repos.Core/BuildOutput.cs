@@ -30,7 +30,8 @@ public sealed class BuildOutput(IGitRunner git)
             foreach (var path in Candidates(home))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (await HasTrackedFilesAsync(path, cancellationToken).ConfigureAwait(false))
+                if (await HasTrackedFilesAsync(path, cancellationToken).ConfigureAwait(false)
+                    || await Task.Run(() => HasRepository(path), cancellationToken).ConfigureAwait(false))
                 {
                     kept.Add(path);
                     continue;
@@ -67,6 +68,11 @@ public sealed class BuildOutput(IGitRunner git)
             return "git keeps files in it";
         }
 
+        if (await Task.Run(() => HasRepository(folder.Path), cancellationToken).ConfigureAwait(false))
+        {
+            return "it has a git repository of its own inside";
+        }
+
         try
         {
             await Task.Run(() => Directory.Delete(folder.Path, recursive: true), cancellationToken).ConfigureAwait(false);
@@ -100,6 +106,13 @@ public sealed class BuildOutput(IGitRunner git)
 
         var result = await git.RunAsync(Path.GetDirectoryName(path)!, ["ls-files", "--", Path.GetFileName(path)], TimeSpan.FromSeconds(20), cancellationToken).ConfigureAwait(false);
         return result is not { Success: true } || result.Output.Trim().Length > 0;
+    }
+
+    /// <summary>True when a repository was cloned inside the folder: the one around it doesn't list those files.</summary>
+    private static bool HasRepository(string path)
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return Directory.EnumerateFileSystemEntries(path, ".git", options).Any();
     }
 
     private static BuildFolder Measure(string path, string project, CancellationToken cancellationToken)
