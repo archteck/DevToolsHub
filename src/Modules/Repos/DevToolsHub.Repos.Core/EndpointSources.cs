@@ -87,7 +87,7 @@ internal sealed partial class EndpointProject
     public static MethodDeclarationSyntax? Main(SourceFile file) => file.Root.DescendantNodes(n => n is not BlockSyntax).OfType<MethodDeclarationSyntax>()
         .FirstOrDefault(m => m.Identifier.ValueText == "Main" && m.Modifiers.Any(SyntaxKind.StaticKeyword));
 
-    [GeneratedRegex(@"\bMain\s*\(|CreateBuilder|CreateSlimBuilder|CreateEmptyBuilder|CreateDefault|CreateHostBuilder|WebApplication\b|WebHostBuilder")]
+    [GeneratedRegex(@"\bMain\s*\(|CreateBuilder|CreateSlimBuilder|CreateEmptyBuilder|CreateApplicationBuilder|CreateEmptyApplicationBuilder|CreateDefault|CreateHostBuilder|WebApplication\b|WebHostBuilder|new ServiceCollection\b|new HostBuilder\b")]
     private static partial Regex EntryPattern { get; }
 
     /// <summary>The project and every one it references, also through others.</summary>

@@ -10,7 +10,7 @@ public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
-        new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool()];
+        new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -334,4 +334,22 @@ public sealed class EndpointMapTool : IToolModule
         ["endpoints", "routes", "routing", "authorize", "authorization", "allowanonymous", "requireauthorization", "minimal api", "controller", "blazor", "razor pages", "signalr", "security", "asp.net core"];
 
     public object CreateViewModel(IToolHost host) => new EndpointMapViewModel(host);
+}
+
+public sealed class InjectionCheckTool : IToolModule
+{
+    public string Id => "dependency-injection";
+
+    public string Title => "Dependency injection";
+
+    public string Description => "Services nobody registered and scoped services kept by singletons, before they fail while the app runs";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "DI";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["dependency injection", "di", "ioc", "services", "addscoped", "addsingleton", "addtransient", "lifetime", "captive dependency", "scoped", "singleton", "unable to resolve service", "hosted service", "worker", "windows service"];
+
+    public object CreateViewModel(IToolHost host) => new InjectionCheckViewModel(host);
 }

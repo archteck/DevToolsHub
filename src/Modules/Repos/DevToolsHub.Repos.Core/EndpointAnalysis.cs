@@ -270,16 +270,15 @@ internal sealed partial class EndpointAnalysis
         }
     }
 
-    private IEnumerable<SourceType> ControllerCandidates(string name)
-    {
-        // A controller's name ends in Controller, or it (or a base) has [Controller] or [ApiController].
-        var named = name.EndsWith("Controller", StringComparison.OrdinalIgnoreCase);
-        return _index.All(name).Where(t => t.Declarations[0] is ClassDeclarationSyntax { Parent: not TypeDeclarationSyntax } or RecordDeclarationSyntax { Parent: not TypeDeclarationSyntax }
-            && t.Has(SyntaxKind.PublicKeyword) && !t.Has(SyntaxKind.AbstractKeyword) && !t.Has(SyntaxKind.StaticKeyword) && t.Declarations[0].TypeParameterList is null
-            && _index.Bases(t, out _, out _) is var bases
-            && !bases.SelectMany(b => b.Attributes).Any(a => AuthReader.Name(a) == "NonController")
-            && (named || bases.SelectMany(b => b.Attributes).Any(a => AuthReader.Name(a) is "ApiController" or "Controller")));
-    }
+    private IEnumerable<SourceType> ControllerCandidates(string name) => _index.All(name).Where(t => IsController(t, _index));
+
+    /// <summary>What ASP.NET Core takes for a controller: its name ends in Controller, or it (or a base) has [Controller] or [ApiController].</summary>
+    internal static bool IsController(SourceType type, SourceIndex index) =>
+        type.Declarations[0] is ClassDeclarationSyntax { Parent: not TypeDeclarationSyntax } or RecordDeclarationSyntax { Parent: not TypeDeclarationSyntax }
+        && type.Has(SyntaxKind.PublicKeyword) && !type.Has(SyntaxKind.AbstractKeyword) && !type.Has(SyntaxKind.StaticKeyword) && type.Declarations[0].TypeParameterList is null
+        && index.Bases(type, out _, out _) is var bases
+        && !bases.SelectMany(b => b.Attributes).Any(a => AuthReader.Name(a) == "NonController")
+        && (type.Name.EndsWith("Controller", StringComparison.OrdinalIgnoreCase) || bases.SelectMany(b => b.Attributes).Any(a => AuthReader.Name(a) is "ApiController" or "Controller"));
 
     private void AddController(SourceType type, List<Mapping> maps)
     {

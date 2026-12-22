@@ -38,3 +38,4 @@ What each version brought, and what comes next. Every version is on the [release
 32. **Will it break the clients** (1.31.0): compare two versions of an OpenAPI description and see what breaks the clients of the old one, what may break them, and what is only new. No new packages.
 33. **Set in production too** (1.32.0): the settings matrix also reads the code: which settings it uses, which of them no file has for an environment, which ones nothing reads any more, and the names to copy to the Library. No new packages.
 34. **Before you apply it** (1.34.0): EF Core migrations says which migrations delete data, change values, can fail or block a table with rows, in the list, before an update and next to the SQL script. No new packages.
+35. **Before it fails while it runs** (1.35.0): the services your apps ask for and nobody registered, and the scoped ones that singletons and Windows services keep, with what usually solves each. No new packages.

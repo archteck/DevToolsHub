@@ -20,6 +20,7 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [.NET Framework migration](#net-framework-migration)
 - [nuget.config](#nugetconfig)
 - [Azure Pipelines](#azure-pipelines)
+- [Dependency injection](#dependency-injection)
 - [SQL table to C#](#sql-table-to-c)
 - [Log viewer](#log-viewer)
 - [appsettings ↔ flat keys](#appsettings--flat-keys)
@@ -222,6 +223,25 @@ For a repository that already has a pipeline, it says in plain words when it run
 Nothing is sent anywhere. The environments, variable groups and service connections are made in Azure DevOps, with the names you wrote here.
 
 ![A pipeline with a staging environment](images/azure-pipelines.png)
+
+## Dependency injection
+
+What the constructors of each app ask for, compared with what its start registers, for the mistakes that only show up while the app runs. It covers web apps, Windows services and other workers, Blazor and console apps under the workspace folder, with the projects they reference. It only reads the source: nothing is built, run or changed.
+
+| State | Means |
+|---|---|
+| **Not registered** | Something asks for it and nothing registers it ("Unable to resolve service for type..."). It says who asks, and what is close: a class that implements it, a method that registers it and that nobody calls, a registration with another key |
+| **Scoped in singleton** | A scoped service, such as a `DbContext`, kept by a singleton, a hosted service or a middleware, also through transient ones. In Development .NET refuses it; in production one object is shared by every request |
+| **Can't tell** | The code doesn't settle it: it is only registered inside an `if`, or it may be registered by a package, by reflection or by another container |
+| **Registered** | With its lifetime, where it is registered and who asks for it |
+
+It follows `Program.cs` or `Startup`, your own extension methods and modules, `AddDbContext` and its factories, typed `HttpClient`s, keyed and open generic services, and `ServiceDescriptor`. What asks for services: registered classes, hosted services, controllers, minimal API handlers, Razor Pages, `@inject`, SignalR hubs, gRPC services, middleware, filters, MediatR handlers, and `GetRequiredService`.
+
+Pick a service to see why and what usually solves it, and **Open** to go to the line, in the editor picked in the [stack trace](#stack-trace) tool. Filter by state, app or text, and export the list as CSV.
+
+An app that scans its assemblies for services (Scrutor, reflection) or uses another container (Autofac) shows **can't tell** where others show **not registered**: the list below the services says which call it was. Code under `#if` is read as in a Release build, `GetService` isn't checked because it may give null on purpose, and .NET Framework projects aren't read.
+
+![Services nobody registered and scoped ones in singletons, with what solves them](images/dependency-injection.png)
 
 ## SQL table to C#
 
