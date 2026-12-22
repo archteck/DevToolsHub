@@ -6,4 +6,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The YAML reader and the cron expressions, for dependabot.yml. -->
+    <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
+  </ItemGroup>
 </Project>
