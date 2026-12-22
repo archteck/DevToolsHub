@@ -1,6 +1,8 @@
 using DevToolsHub.Abstractions;
 using DevToolsHub.Repos.Core;
 using DevToolsHub.Repos.UI.ViewModels;
+using DevToolsHub.Services;
+using NSubstitute;
 
 namespace DevToolsHub.Tests;
 
@@ -185,5 +187,90 @@ public sealed class GitBranchesTests : IAsyncLifetime
         Assert.Equal("feature/open", row.Branch);
         Assert.Equal("feature/open", Assert.Single(vm.Branches, b => b.IsCurrent).Name);
         Assert.False(row.HasNote);
+    }
+
+    /// <summary>The real git, with every command written down.</summary>
+    private sealed class RecordingGit : IGitRunner
+    {
+        private readonly GitRunner _git = new();
+
+        public List<IReadOnlyList<string>> Commands { get; } = [];
+
+        public Task<GitResult?> RunAsync(string repository, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default)
+        {
+            lock (Commands)
+            {
+                Commands.Add(arguments);
+            }
+
+            return _git.RunAsync(repository, arguments, timeout, cancellationToken);
+        }
+    }
+
+    private async Task<string> RefsAsync(string folder) =>
+        (await _git.RunAsync(folder, ["for-each-ref"], s_timeout, TestContext.Current.CancellationToken))!.Output;
+
+    [Fact]
+    public async Task Deletes_only_after_asking_and_never_on_the_remote()
+    {
+        var remote = Path.Combine(_root, "remote.git");
+        await GitAsync(Clone, "push", "-u", "origin", "merged");
+        var before = await RefsAsync(remote);
+        Assert.Contains("refs/heads/merged", before, StringComparison.Ordinal);
+
+        var git = new RecordingGit();
+        var dialogs = Substitute.For<IDialogService>();
+        var memory = TestHost.Memory();
+        var host = new ToolHost(new HubSettingsStore(Path.Combine(_root, "settings.json")), dialogs, memory.Clipboard, memory.Notifier, memory.Shortcuts);
+        host.Workspace.SetFolder(Path.Combine(_root, "work"));
+        using var vm = new GitReposViewModel(host, new GitRepositories(git));
+        await vm.StartAsync();
+        bool Deletes(IReadOnlyList<string> c) => c.Any(a => a is "-d" or "-D" or "--delete");
+
+        // Cancelled, then closed without an answer.
+        foreach (var answer in new[] { 1, -1 })
+        {
+            dialogs.ChooseAsync(default!, default!, default!).ReturnsForAnyArgs(answer);
+            await vm.DeleteBranchCommand.ExecuteAsync(vm.Branches.Single(b => b.Name == "merged"));
+            Assert.Contains(vm.Branches, b => b.Name == "merged");
+            Assert.DoesNotContain(git.Commands, Deletes);
+        }
+
+        dialogs.ChooseAsync(default!, default!, default!).ReturnsForAnyArgs(0);
+        await vm.DeleteBranchCommand.ExecuteAsync(vm.Branches.Single(b => b.Name == "merged"));
+        Assert.DoesNotContain(vm.Branches, b => b.Name == "merged");
+        Assert.Equal(["branch", "-d", "--", "merged"], Assert.Single(git.Commands, Deletes));
+        await dialogs.ReceivedWithAnyArgs(3).ChooseAsync(default!, default!, default!);
+
+        await vm.FetchAllCommand.ExecuteAsync(null);
+        await vm.PullAllCommand.ExecuteAsync(null);
+        await vm.SwitchBranchCommand.ExecuteAsync(vm.Branches.Single(b => b.Name == "feature/open"));
+        await vm.ShowHistoryCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(git.Commands, c => c.Any(a => a is "push" or "send-pack" or "update-ref"));
+        Assert.Equal(before, await RefsAsync(remote));
+    }
+
+    [Fact]
+    public async Task Fetch_keeps_local_tags_and_branches_whatever_the_configuration_says()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await GitAsync(Clone, "tag", "only-here");
+        await GitAsync(Clone, "config", "fetch.pruneTags", "true");
+        await GitAsync(Clone, "push", "origin", "--delete", "feature/remote-only");
+        await GitAsync(Clone, "update-ref", "refs/remotes/origin/feature/remote-only", "main");
+        Assert.True((await _repositories.FetchAsync(Clone, token))!.Success);
+        var refs = await RefsAsync(Clone);
+        Assert.Contains("refs/tags/only-here", refs, StringComparison.Ordinal);
+        Assert.DoesNotContain("origin/feature/remote-only", refs, StringComparison.Ordinal);
+
+        await GitAsync(Clone, "config", "--add", "remote.origin.fetch", "+refs/tags/*:refs/tags/*");
+        Assert.True((await _repositories.FetchAsync(Clone, token))!.Success);
+        Assert.Equal(refs, await RefsAsync(Clone));
+
+        await GitAsync(Clone, "config", "--add", "remote.origin.fetch", "+refs/*:refs/*");
+        var mirror = await _repositories.FetchAsync(Clone, token);
+        Assert.False(mirror!.Success);
+        Assert.Contains("mirror", mirror.FirstLine, StringComparison.Ordinal);
+        Assert.Equal(refs, await RefsAsync(Clone));
     }
 }

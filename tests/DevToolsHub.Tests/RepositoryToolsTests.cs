@@ -117,7 +117,7 @@ public sealed class GitStatusTests
         outcome = await repos.PullAsync("/r", behind, TestContext.Current.CancellationToken);
         Assert.True(outcome.Pulled);
         Assert.Equal("Pulled 3 commits.", outcome.Message);
-        Assert.Equal("pull --ff-only --quiet", Assert.Single(git.Calls).Command);
+        Assert.Equal("pull --ff-only --no-prune --quiet", Assert.Single(git.Calls, c => !c.Command.StartsWith("config", StringComparison.Ordinal)).Command);
     }
 }
 
