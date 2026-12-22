@@ -172,27 +172,8 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
     }
 
     [RelayCommand]
-    private async Task OpenCodeAsync(EndpointRowViewModel? row)
-    {
-        if (row is null)
-        {
-            return;
-        }
-
-        // The editor picked in the stack trace tool, or the first one installed.
-        var saved = Host.Settings.Load(StackTraceViewModel.SettingsId, StackTraceJsonContext.Default.StackTraceToolSettings)?.Editor;
-        var editors = await Task.Run(_findEditors).ConfigureAwait(true);
-        var editor = saved is null ? editors.Count > 0 ? editors[0] : null : editors.FirstOrDefault(e => e.Name == saved);
-        var (path, line) = (row.Endpoint.File, row.Endpoint.Line);
-        if (!(editor?.Open(path, line) ?? await Host.Dialogs.OpenInSystemAsync(path).ConfigureAwait(true)))
-        {
-            Host.Notifier.ShowError($"Couldn't open {path}.");
-        }
-        else if (editor is null)
-        {
-            Host.Notifier.ShowInfo($"Opened {Path.GetFileName(path)}: go to line {line}.");
-        }
-    }
+    private Task OpenCodeAsync(EndpointRowViewModel? row) =>
+        row is null ? Task.CompletedTask : OpenAtLineAsync(row.Endpoint.File, row.Endpoint.Line, _findEditors);
 
     [RelayCommand]
     private async Task CopyCsvAsync()

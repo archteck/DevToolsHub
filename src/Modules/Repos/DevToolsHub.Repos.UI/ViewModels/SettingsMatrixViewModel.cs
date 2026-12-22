@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Repos.Core;
+using DevToolsHub.Secrets.Core.Services;
 using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Repos.UI.ViewModels;
@@ -24,12 +25,15 @@ public sealed class MatrixCellViewModel(string key, SettingCell cell, bool showS
         SettingCellState.Missing => "missing",
         SettingCellState.NeedsValue => string.IsNullOrEmpty(cell.Value) ? "needs a value" : cell.Value,
         SettingCellState.None => "–",
+        SettingCellState.NotInFiles => "not in the files",
+        SettingCellState.ThisMachine => "only this machine",
+        SettingCellState.FromBase when cell.Value is null => "from the Library",
         _ => SettingsMatrixViewModel.Show(key, cell, showSecrets),
     };
 
     public bool IsProblem { get; } = cell.IsProblem;
 
-    public bool IsQuiet { get; } = cell.State is SettingCellState.FromBase or SettingCellState.None or SettingCellState.Repeated;
+    public bool IsQuiet { get; } = cell.State is SettingCellState.FromBase or SettingCellState.None or SettingCellState.Repeated or SettingCellState.ThisMachine;
 
     public string Tip { get; } = cell.State switch
     {
@@ -39,21 +43,80 @@ public sealed class MatrixCellViewModel(string key, SettingCell cell, bool showS
         SettingCellState.Repeated => "The same value the base file has: this line changes nothing.",
         SettingCellState.Unused => "In the Library, but no file has this key or a token with this name.",
         SettingCellState.None => "Not set here.",
+        SettingCellState.NotInFiles => "The code reads it, and no file or Library here sets it. An environment variable, a key vault or the server itself may: this app can't see those.",
+        SettingCellState.ThisMachine => "It comes from your user secrets or launchSettings.json: the other environments need their own.",
         _ => "Set here.",
     };
 }
 
-public sealed class MatrixRowViewModel(SettingRow row, bool showSecrets)
+/// <summary>A place where the code reads the selected setting.</summary>
+public sealed class SettingReadViewModel(SettingRead read, string root)
+{
+    public SettingRead Read { get; } = read;
+
+    public string Place { get; } = $"{(root.Length == 0 ? read.File : FolderWalker.Relative(root, read.File))}:{read.Line}";
+
+    public string Reason => Read.Reason;
+
+    public bool CanOpen { get; } = File.Exists(read.File);
+}
+
+/// <param name="use">What the code says about the key; null when it wasn't read.</param>
+public sealed class MatrixRowViewModel(SettingRow row, bool showSecrets, SettingUseInfo? use = null, string root = "")
 {
     public string Key => row.Key;
+
+    public bool IsUnread => use?.Use == SettingUse.NotFound;
+
+    public string CodeText { get; } = CodeOf(use);
+
+    /// <summary>Not a mistake by itself, so not in the colour of one.</summary>
+    public string CodeClass { get; } = use?.Use switch
+    {
+        SettingUse.NotFound => "warn",
+        SettingUse.Unknown => "muted",
+        _ => string.Empty,
+    };
+
+    public bool IsCodePlain => CodeClass.Length == 0;
+
+    public string CodeTip { get; } = use?.Use switch
+    {
+        null => "The code of this project wasn't read.",
+        SettingUse.Read => $"Read in {SolutionRowViewModel.Plural(use.Reads.Count, "place")}: select the row to see where.",
+        _ => use.Reason,
+    };
+
+    public string UseReason => use?.Use == SettingUse.Read ? string.Empty : CodeTip;
+
+    public bool HasUseReason => UseReason.Length > 0;
+
+    public IReadOnlyList<SettingReadViewModel> Reads { get; } = [.. (use?.Reads ?? []).Take(50).Select(r => new SettingReadViewModel(r, root))];
+
+    internal static string CodeOf(SettingUseInfo? use) => use?.Use switch
+    {
+        null => "–",
+        SettingUse.DotNet => ".NET",
+        SettingUse.Unknown => "can't tell",
+        SettingUse.NotFound => "not read",
+        _ => use.Reads.Max(r => r.Need) switch
+        {
+            SettingNeed.Required => "required",
+            SettingNeed.Optional => "optional",
+            _ => "read",
+        },
+    };
 
     public bool HasProblem => row.HasProblem;
 
     public IReadOnlyList<MatrixCellViewModel> Cells { get; } = [.. row.Cells.Select(c => new MatrixCellViewModel(row.Key, c, showSecrets))];
 }
 
-/// <summary>Every appsettings file of a project side by side, with the Azure DevOps Library pasted next to them.</summary>
-public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceToolViewModel(host), IHasExample
+/// <summary>
+/// Every appsettings file of a project side by side, with what its code reads and the Azure DevOps Library pasted next
+/// to them.
+/// </summary>
+public sealed partial class SettingsMatrixViewModel : WorkspaceToolViewModel, IHasExample
 {
     private const string BaseFile = "appsettings.json";
 
@@ -62,6 +125,32 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
     private List<SettingsFile> _files = [];
     private string _source = string.Empty;
     private SettingsMatrixResult _matrix = new([], []);
+    private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
+    private readonly string? _secretsRoot;
+    private CancellationTokenSource? _reading;
+    private CodeSettings? _code;
+    private IReadOnlySet<string> _thisMachine = new HashSet<string>();
+    private string _codeRoot = string.Empty;
+
+    /// <param name="secretsRoot">The folder of the user secrets; the current user's by default.</param>
+    public SettingsMatrixViewModel(IToolHost host, Func<IReadOnlyList<CodeOpener>>? findEditors = null, string? secretsRoot = null)
+        : base(host)
+    {
+        _findEditors = findEditors ?? CodeOpener.Find;
+        _secretsRoot = secretsRoot ?? SecretsRoot();
+    }
+
+    private static string? SecretsRoot()
+    {
+        try
+        {
+            return UserSecretsPaths.ForCurrentUser().Root;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
 
     public ObservableCollection<SettingsProjectViewModel> Projects { get; } = [];
 
@@ -82,7 +171,31 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
     private bool _onlyProblems;
 
     [ObservableProperty]
+    private bool _onlyUnread;
+
+    [ObservableProperty]
     private bool _onlyDifferent;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelectedRow))]
+    private MatrixRowViewModel? _selectedRow;
+
+    [ObservableProperty]
+    private bool _isReadingCode;
+
+    /// <summary>Why there is nothing about the code, when there isn't.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCodeStatus))]
+    private string _codeStatus = string.Empty;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNotices), nameof(NoticesTitle))]
+    private IReadOnlyList<string> _notices = [];
+
+    public bool HasSelectedRow => SelectedRow is not null;
+
+    public bool HasCodeStatus => CodeStatus.Length > 0;
+
+    public bool HasNotices => Notices.Count > 0;
+
+    public string NoticesTitle => Notices.Count == 1 ? "1 thing to know about how the code was read" : $"{Notices.Count} things to know about how the code was read";
 
     [ObservableProperty]
     private bool _showSecrets;
@@ -109,10 +222,88 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
         if (value is not null)
         {
             LoadFiles(value.Path);
+            CodeReading = ReadCodeAsync(value.Path);
         }
     }
 
+    /// <summary>The code being read for the selected project.</summary>
+    internal Task CodeReading { get; private set; } = Task.CompletedTask;
+
+    private async Task ReadCodeAsync(string path)
+    {
+        _reading?.Cancel();
+        using var reading = new CancellationTokenSource();
+        _reading = reading;
+        SetCode(null, new HashSet<string>(), "Reading the code...");
+        IsReadingCode = true;
+        try
+        {
+            var (code, local, status) = await Task.Run(() =>
+            {
+                if (CodeSettings.ProjectOf(path) is not { } project)
+                {
+                    return (null, new HashSet<string>(), "No C# project next to these files: only the files are compared.");
+                }
+
+                var read = CodeSettings.Scan(project, reading.Token);
+                return (read, CodeSettings.ThisMachine(project, _secretsRoot), read is null ? "An old-style .NET Framework project: its code isn't read, only the files are compared." : string.Empty);
+            }, reading.Token).ConfigureAwait(true);
+            if (_reading == reading)
+            {
+                _codeRoot = Folder ?? string.Empty;
+                SetCode(code, local, status);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another project was picked, or the tool was closed.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (_reading == reading)
+            {
+                SetCode(null, new HashSet<string>(), "Couldn't read the code: " + ex.Message);
+            }
+        }
+        finally
+        {
+            if (_reading == reading)
+            {
+                _reading = null;
+                IsReadingCode = false;
+            }
+        }
+    }
+
+    private void StopReading()
+    {
+        _reading?.Cancel();
+        _reading = null;
+        IsReadingCode = false;
+    }
+
+    private void SetCode(CodeSettings? code, IReadOnlySet<string> thisMachine, string status)
+    {
+        _code = code;
+        _thisMachine = thisMachine;
+        CodeStatus = status;
+        Notices = code?.Notices ?? [];
+        Build();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            StopReading();
+        }
+
+        base.Dispose(disposing);
+    }
+
     partial void OnOnlyProblemsChanged(bool value) => Filter();
+
+    partial void OnOnlyUnreadChanged(bool value) => Filter();
 
     partial void OnOnlyDifferentChanged(bool value) => Filter();
 
@@ -205,7 +396,9 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
 
     private void Build()
     {
-        _matrix = HasError ? new([], []) : SettingsMatrix.Build(_base, _files, _libraries.GetValueOrDefault(_source) ?? []);
+        _matrix = HasError ? new([], []) : SettingsMatrix.Build(_base, _files, _libraries.GetValueOrDefault(_source) ?? [],
+            _code?.Settings, _thisMachine, _code is null ? null : key => _code.Of(key).Use != SettingUse.NotFound);
+        _uses = _code is null ? [] : _matrix.Rows.Select(r => r.Key).Distinct(StringComparer.Ordinal).ToDictionary(k => k, k => UseOf(_code, k), StringComparer.Ordinal);
         Columns.Clear();
         foreach (var column in _matrix.Columns)
         {
@@ -217,24 +410,37 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
         Filter();
     }
 
+    private Dictionary<string, SettingUseInfo> _uses = [];
+
+    // A variable of the Library may write the key as A.B or A__B.
+    private static SettingUseInfo UseOf(CodeSettings code, string key) =>
+        code.Of(key) is { Use: not SettingUse.NotFound } use ? use : code.Of(SettingsMatrix.AsKey(key));
+
+    private bool IsUnread(SettingRow row) => _uses.GetValueOrDefault(row.Key)?.Use == SettingUse.NotFound;
+
     private IEnumerable<SettingRow> Filtered()
     {
         var text = FilterText.Trim();
-        return _matrix.Rows.Where(r => (!OnlyProblems || r.HasProblem) && (!OnlyDifferent || r.Differs || r.HasProblem)
+        return _matrix.Rows.Where(r => ((!OnlyProblems && !OnlyUnread) || (OnlyProblems && r.HasProblem) || (OnlyUnread && IsUnread(r))) && (!OnlyDifferent || r.Differs || r.HasProblem)
                                        && (text.Length == 0 || r.Key.Contains(text, StringComparison.OrdinalIgnoreCase)));
     }
 
     private void Filter()
     {
+        var selected = SelectedRow?.Key;
         Rows.Clear();
         foreach (var row in Filtered())
         {
-            Rows.Add(new MatrixRowViewModel(row, ShowSecrets));
+            Rows.Add(new MatrixRowViewModel(row, ShowSecrets, _uses.GetValueOrDefault(row.Key), _codeRoot));
         }
+
+        SelectedRow = selected is null ? null : Rows.FirstOrDefault(r => r.Key == selected);
+        var unread = _matrix.Rows.Count(IsUnread);
 
         var problems = _matrix.Rows.Count(r => r.HasProblem);
         MatrixSummary = HasError ? string.Empty
             : $"{SolutionRowViewModel.Plural(_matrix.Rows.Count, "setting")} · " + (problems == 0 ? "nothing missing" : $"{problems} to look at")
+              + (unread > 0 ? $" · {unread} the code doesn't read" : string.Empty)
               + (Rows.Count < _matrix.Rows.Count ? $" · {Rows.Count} shown" : string.Empty);
     }
 
@@ -301,12 +507,68 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
     private async Task CopyCsvAsync()
     {
         var rows = Filtered().ToList();
-        await Host.Clipboard.SetTextAsync(SettingsMatrix.ToCsv(_matrix.Columns, rows, (key, cell) => cell.State == SettingCellState.Missing ? "(missing)" : Show(key, cell, ShowSecrets))).ConfigureAwait(true);
+        var columns = _code is null ? _matrix.Columns : [.. _matrix.Columns.Prepend("Code")];
+        // The code's own cell is the only one with a text and nothing to say about the setting.
+        var shown = _code is null ? rows : rows.Select(r => r with { Cells = [new(SettingCellState.None, MatrixRowViewModel.CodeOf(_uses.GetValueOrDefault(r.Key))), .. r.Cells] });
+        await Host.Clipboard.SetTextAsync(SettingsMatrix.ToCsv(columns, shown, (key, cell) => cell.State switch
+        {
+            SettingCellState.Missing => "(missing)",
+            SettingCellState.NotInFiles => "(not in the files)",
+            SettingCellState.ThisMachine => "(only this machine)",
+            SettingCellState.None => cell.Value ?? string.Empty,
+            _ => Show(key, cell, ShowSecrets),
+        })).ConfigureAwait(true);
         Host.Notifier.ShowInfo($"Copied {SolutionRowViewModel.Plural(rows.Count, "setting")} as CSV.");
+    }
+
+    [RelayCommand]
+    private Task OpenCodeAsync(SettingReadViewModel? read) =>
+        read is not { CanOpen: true } ? Task.CompletedTask : OpenAtLineAsync(read.Read.File, read.Read.Line, _findEditors);
+
+    /// <summary>The names an environment still needs, for its Library; never a value.</summary>
+    [RelayCommand]
+    private async Task CopyVariablesAsync(SettingsKeyStyle style)
+    {
+        if (LibraryEnvironment is not { } environment)
+        {
+            return;
+        }
+
+        var names = SettingsMatrix.VariablesToAdd(_matrix, environment, style);
+        if (names.Count == 0)
+        {
+            Host.Notifier.ShowInfo($"Nothing here is missing for {environment}.");
+            return;
+        }
+
+        await Host.Clipboard.SetTextAsync(string.Concat(names.Select(n => n + "=" + Environment.NewLine))).ConfigureAwait(true);
+        var absent = SettingsMatrix.KeysToAdd(_matrix, environment).Count;
+        Host.Notifier.ShowInfo($"Copied {SolutionRowViewModel.Plural(names.Count, "variable")} for {environment}, without values."
+            + (absent > 0 && style == SettingsKeyStyle.Dot ? $" {absent} {(absent == 1 ? "isn't" : "aren't")} in any file, and File Transform only fills what is: copy the JSON too." : string.Empty));
+    }
+
+    [RelayCommand]
+    private async Task CopyMissingJsonAsync()
+    {
+        if (LibraryEnvironment is not { } environment)
+        {
+            return;
+        }
+
+        var keys = SettingsMatrix.KeysToAdd(_matrix, environment);
+        if (keys.Count == 0)
+        {
+            Host.Notifier.ShowInfo($"The files have every setting {environment} needs, as far as this can tell.");
+            return;
+        }
+
+        await Host.Clipboard.SetTextAsync(SettingsFlattener.Unflatten(string.Join('\n', keys.Select(k => k + "="))).Text).ConfigureAwait(true);
+        Host.Notifier.ShowInfo($"Copied {SolutionRowViewModel.Plural(keys.Count, "setting")} as JSON, without values, to add to the files of {environment}.");
     }
 
     public void LoadExample()
     {
+        StopReading();
         Selected = null;
         _libraries.Remove("example");
         Load("example", """
@@ -320,6 +582,16 @@ public sealed partial class SettingsMatrixViewModel(IToolHost host) : WorkspaceT
                 ("Production", """{ "ConnectionStrings": { "Bookstore": "#{BookstoreDb}#" }, "Bookstore": { "PageSize": 50 }, "Logging": { "LogLevel": { "Default": "Warning" } } }"""),
                 ("Staging", """{ "ConnectionStrings": { "Bookstore": "Server=staging.example.com;Database=Bookstore" }, "Bookstore": { "PageSize": 20, "Cache": { "Minutes": 5 } } }"""),
             ]);
+        const string Options = "BookstoreOptions.cs";
+        _codeRoot = string.Empty;
+        SetCode(CodeSettings.FromReads(
+        [
+            new("ConnectionStrings:Bookstore", false, SettingNeed.Required, "The code throws without it", "Program.cs", 8),
+            new("Bookstore:PageSize", false, SettingNeed.Expected, "BookstoreOptions.PageSize (int): zero without a value", Options, 7),
+            new("Bookstore:ApiKey", false, SettingNeed.Required, "BookstoreOptions.ApiKey (string): marked [Required]", Options, 10),
+            new("Bookstore:Cache:Minutes", false, SettingNeed.Optional, "CacheOptions.Minutes (int): it has a default", Options, 20),
+            new("Bookstore:Mail:Host", false, SettingNeed.Expected, "MailOptions.Host (string): empty without a value", Options, 26),
+        ]), new HashSet<string>(), string.Empty);
         LibraryEnvironment = "Production";
         AddLibrary("BookstoreDb\tServer=sql.example.com;Database=Bookstore\nBookstore.Currrency\tUSD");
     }

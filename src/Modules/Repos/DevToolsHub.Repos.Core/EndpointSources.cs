@@ -70,9 +70,13 @@ internal sealed partial class EndpointProject
 
     public bool IsTest => _info.IsTestProject;
 
+    public bool IsSdkStyle => _info.SdkStyle;
+
     public List<string> Notices { get; } = [];
 
     public IReadOnlyCollection<SourceFile> Files => _files.Values;
+
+    public IEnumerable<string> Packages => _info.Packages.Select(p => p.Id);
 
     public bool HasPackage(string start) => _info.Packages.Any(p => p.Id.StartsWith(start, StringComparison.OrdinalIgnoreCase));
 
@@ -145,6 +149,31 @@ internal sealed partial class EndpointProject
 
         legacy = old;
         return projects;
+    }
+
+    /// <summary>One project and every one it references, also through others, without looking at the rest of the workspace.</summary>
+    public static IReadOnlyList<EndpointProject> Load(string path, CancellationToken cancellationToken)
+    {
+        var projects = new List<EndpointProject>();
+        var pending = new Queue<string>([System.IO.Path.GetFullPath(path)]);
+        var seen = new HashSet<string>(pending, StringComparer.OrdinalIgnoreCase);
+        while (pending.TryDequeue(out var next))
+        {
+            var project = new EndpointProject(next);
+            var folders = Walk(project.Folder, ".csproj", null, cancellationToken).Select(p => System.IO.Path.GetDirectoryName(p)!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var file in Walk(project.Folder, null, folders, cancellationToken))
+            {
+                project._files[file] = new SourceFile(file, project);
+            }
+
+            projects.Add(project);
+            foreach (var reference in project._references.Where(r => r.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) && File.Exists(r) && seen.Add(r)))
+            {
+                pending.Enqueue(reference);
+            }
+        }
+
+        return projects[0].Closure(projects);
     }
 
     // Not FolderWalker: that skips folders such as "Packages" or "dist", and an endpoint left out would go unnoticed.
