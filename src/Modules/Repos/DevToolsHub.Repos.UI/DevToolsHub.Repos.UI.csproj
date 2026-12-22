@@ -15,6 +15,8 @@
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Controls\DevToolsHub.Controls.csproj" />
     <ProjectReference Include="..\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
+    <!-- The feeds of nuget.config, to find the newest versions in an upgrade. -->
+    <ProjectReference Include="..\..\Packages\DevToolsHub.Packages.Core\DevToolsHub.Packages.Core.csproj" />
     <!-- The diff (TextDiff and DiffView) that Compare texts uses too. -->
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.UI\DevToolsHub.Toolbox.UI.csproj" />
   </ItemGroup>

@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Repos.Core"
+             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.NuGetConfigView"
+             x:DataType="vm:NuGetConfigViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Look for repositories (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
+                <TextBlock Classes="Title" Text="nuget.config" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to see where each one gets its packages. Say which packages may come from each source, so nobody can slip in one with the name of yours, and make new versions wait a few days before they are used." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
+            <hub:PaneSplitter Grid.Column="3" Key="NuGetConfig" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="12,6,12,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NuGetConfigRowViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                                Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                            <TextBlock Text="{Binding StateText}" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Classes="Section" Text="SOURCES" VerticalAlignment="Center" />
+                            <Border Classes="Pill warn" IsVisible="{Binding IsDirty}" VerticalAlignment="Center"><TextBlock Text="Not saved" /></Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding OpenDocsCommand}" ToolTip.Tip="Microsoft's page about nuget.config">Docs</Button>
+                            <Button Classes="Small" Command="{Binding LoadCommand}" ToolTip.Tip="Read the file again, dropping what isn't saved">Reload</Button>
+                            <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write nuget.config (Ctrl+S)">Save</Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></Border>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" IsVisible="{Binding HasNoFile}">
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="This repository has no nuget.config, so it restores from whatever each computer has set up." IsVisible="{Binding !Sources.Count}" />
+                        <Button Classes="accent" Command="{Binding CreateFileCommand}" IsVisible="{Binding !Sources.Count}" ToolTip.Tip="With nuget.org only: add your own sources to it">Create one</Button>
+                    </StackPanel>
+                    <ScrollViewer>
+                        <StackPanel Spacing="8" Margin="0,0,14,0">
+                            <WrapPanel Classes="Toolbar" IsVisible="{Binding Sources.Count}">
+                                <Button Classes="Small" Command="{Binding AddSourceCommand}">Add a source</Button>
+                                <Button Classes="Small" Command="{Binding MakeSaferCommand}" ToolTip.Tip="Only these sources, * on nuget.org, and new versions of nuget.org wait 72 hours">Make it safer</Button>
+                            </WrapPanel>
+                            <CheckBox IsChecked="{Binding OnlyTheseSources}" IsVisible="{Binding Sources.Count}" ToolTip.Tip="&lt;clear /&gt;: without it, the sources set up on each computer are added">
+                                <TextBlock Text="Only these sources, not the ones of each computer" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <ItemsControl ItemsSource="{Binding Sources}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:NuGetSourceViewModel">
+                                        <Border Classes="CodeBox" Padding="10" Margin="0,0,0,8">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                                    <TextBox Text="{Binding Name}" PlaceholderText="Name" />
+                                                    <CheckBox Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding IsEnabled}">Enabled</CheckBox>
+                                                    <Button Grid.Column="2" Classes="Small Subtle" Margin="6,0,0,0" Content="✕" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:NuGetConfigViewModel)DataContext).RemoveSourceCommand}" ToolTip.Tip="Remove the source, its login and its packages" />
+                                                </Grid>
+                                                <TextBox Classes="Mono" Text="{Binding Url}" PlaceholderText="https://.../index.json, or a folder" />
+                                                <CheckBox IsChecked="{Binding AllowInsecure}" IsVisible="{Binding IsHttp}">Allow http for this source</CheckBox>
+                                                <TextBlock Classes="Label" Text="Packages that may come from here" />
+                                                <TextBox Classes="Mono" Text="{Binding Patterns}" AcceptsReturn="True" MinHeight="52" MaxHeight="140" PlaceholderText="MyCompany.*"
+                                                         ToolTip.Tip="One per line: a whole name, or a prefix ending in *. The longest match wins; * alone takes all the others" />
+                                                <Grid ColumnDefinitions="*,130">
+                                                    <TextBlock Classes="Label" Text="Hours a new version waits" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                    <NumericUpDown Grid.Column="1" Value="{Binding WaitHours}" Minimum="0" Maximum="8760" Increment="24" FormatString="0"
+                                                                   ToolTip.Tip="NuGet doesn't pick a version by itself before this (minPublishAgeHours, .NET SDK 11 and later). 0 for none" />
+                                                </Grid>
+                                                <TextBlock Classes="Hint" Text="{Binding LoginText}" IsVisible="{Binding HasLogin}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="4" Classes="Card" Padding="14,12">
+                <TabControl Classes="Pages">
+                    <TabItem Header="Check">
+                        <Grid RowDefinitions="Auto,Auto,*" Margin="0,10,0,0">
+                            <ItemsControl ItemsSource="{Binding Findings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="core:NuGetFinding">
+                                        <Grid ColumnDefinitions="64,*" Margin="0,0,0,8">
+                                            <Border Classes="Pill" Classes.bad="{Binding IsProblem}" Classes.info="{Binding !IsProblem}" VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Panel>
+                                                    <TextBlock Text="Fix" IsVisible="{Binding IsProblem}" />
+                                                    <TextBlock Text="Tip" IsVisible="{Binding !IsProblem}" />
+                                                </Panel>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Grid.Row="1" Classes="Section" Text="{Binding PackagesTitle}" Margin="0,8,0,6" />
+                            <ListBox Grid.Row="2" Classes="Plain" ItemsSource="{Binding Origins}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PackageOriginViewModel">
+                                        <Grid ColumnDefinitions="*,Auto,Auto">
+                                            <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Id}" />
+                                            <TextBlock Grid.Column="1" Classes="Hint" FontSize="11.5" Text="{Binding RuleText}" Margin="8,0" VerticalAlignment="Center" />
+                                            <Border Classes="Pill" Grid.Column="2"
+                                                Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                            <TextBlock Text="{Binding SourceText}" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Changes">
+                        <c:DiffView Lines="{Binding ChangedLines}" Margin="0,10,0,0" />
+                    </TabItem>
+                    <TabItem Header="Whole file">
+                        <hub:CodeEditor Text="{Binding After, Mode=OneWay}" Language="Xml" IsReadOnly="True" Margin="0,10,0,0" />
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

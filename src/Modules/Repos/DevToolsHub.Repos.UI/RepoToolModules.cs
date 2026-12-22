@@ -1,4 +1,5 @@
 using DevToolsHub.Abstractions;
+using DevToolsHub.Packages.Core.Services;
 using DevToolsHub.Repos.Core;
 using DevToolsHub.Repos.UI.ViewModels;
 
@@ -8,7 +9,8 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool()];
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
+        new DotnetUpgradeTool(), new NuGetConfigTool(), new AzurePipelinesTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -203,6 +205,61 @@ public sealed class BuildOutputTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["clean", "bin", "obj", "disk", "space", "delete", "build", "output"];
 
     public object CreateViewModel(IToolHost host) => new BuildOutputViewModel(host, new BuildOutput(new GitRunner()));
+}
+
+public sealed class DotnetUpgradeTool : IToolModule
+{
+    public string Id => "dotnet-upgrade";
+
+    public string Title => ".NET upgrade";
+
+    public string Description => "What to change to move a repository to a newer .NET, written for you, and the breaking changes that touch your code";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "UP";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["upgrade", "migrate", "net8", "net11", "target framework", "breaking changes", "end of support", "global.json", "dotnet-ef", "version"];
+
+    public object CreateViewModel(IToolHost host) =>
+        new DotnetUpgradeViewModel(host, new DotnetCli(), new NuGetClient(credentialProvider: new AzureArtifactsCredentialProvider()), TimeProvider.System);
+}
+
+public sealed class NuGetConfigTool : IToolModule
+{
+    public string Id => "nuget-config";
+
+    public string Title => "nuget.config";
+
+    public string Description => "Package sources of each repository, which packages may come from each one, and how long new versions wait";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "SRC";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["nuget.config", "nuget", "feed", "source", "package source mapping", "packagesourcemapping", "dependency confusion", "supply chain", "azure artifacts", "minpublishagehours", "security"];
+
+    public object CreateViewModel(IToolHost host) => new NuGetConfigViewModel(host);
+}
+
+public sealed class AzurePipelinesTool : IToolModule
+{
+    public string Id => "azure-pipelines";
+
+    public string Title => "Azure Pipelines";
+
+    public string Description => "Create an azure-pipelines.yml for build, tests and deployment, and read what the ones you have do";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "YML";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["azure-pipelines.yml", "azure devops", "pipeline", "yaml", "ci", "cd", "build", "deploy", "library", "variable group", "iis", "windows service", "app service"];
+
+    public object CreateViewModel(IToolHost host) => new AzurePipelinesViewModel(host);
 }
 
 public sealed class DependabotTool : IToolModule

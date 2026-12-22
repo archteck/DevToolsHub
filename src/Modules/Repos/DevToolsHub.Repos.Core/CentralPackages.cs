@@ -649,7 +649,7 @@ public static class CentralPackages
     }
 
     /// <summary>Removes the node and the line it was on.</summary>
-    private static void RemoveWithIndent(XNode node)
+    internal static void RemoveWithIndent(XNode node)
     {
         if (node.PreviousNode is XText { Value: var space } text && string.IsNullOrWhiteSpace(space))
         {
@@ -742,7 +742,7 @@ public static class CentralPackages
     }
 
     /// <summary>Adds a child on its own line, indented like its siblings (two spaces deeper than the parent).</summary>
-    private static XElement AddChild(XElement parent, XElement child, bool first = false)
+    internal static XElement AddChild(XElement parent, XElement child, bool first = false)
     {
         var parentIndent = IndentOf(parent);
         var unit = parentIndent.Contains('\t', StringComparison.Ordinal) ? "\t" : "  ";
@@ -765,7 +765,7 @@ public static class CentralPackages
         return child;
     }
 
-    private static string IndentOf(XElement element)
+    internal static string IndentOf(XElement element)
     {
         if (element.PreviousNode is XText { Value: var space } && string.IsNullOrWhiteSpace(space))
         {
@@ -777,7 +777,7 @@ public static class CentralPackages
     }
 
     /// <summary>The document as text, keeping the original's declaration, line endings and last newline.</summary>
-    private static string Write(XDocument doc, string original)
+    internal static string Write(XDocument doc, string original)
     {
         var settings = new XmlWriterSettings
         {
