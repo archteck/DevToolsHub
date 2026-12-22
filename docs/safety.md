@@ -1,0 +1,47 @@
+# Safety and privacy
+
+[← DevToolsHub](../README.md)
+
+## What goes on the network
+
+The app has no telemetry, no account and no server of its own. These are all the connections it makes:
+
+| When | Where | What is sent |
+|---|---|---|
+| The app starts, or you check for updates | `api.github.com`; the download comes from `github.com` | The app's name and version, as in any GitHub request |
+| NuGet packages, .NET upgrade, .NET tools and templates | The feeds of your `NuGet.Config` | Package names, and your login for that feed over HTTPS |
+| `.http` files: Send, or an OpenAPI address | The address in your request | Your request |
+| SQL connection strings: Test | Your SQL Server | Your login |
+| Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
+
+A test fails when any other part of the app gains the means to open a connection.
+
+Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages, and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
+
+## What is kept
+
+- The settings hold folders and choices, never passwords, tokens or connection strings. Feed logins and connection strings stay in memory.
+- The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
+
+## What can be deleted or changed
+
+| Tool | What | Before it does |
+|---|---|---|
+| Git repositories | Local branches already merged, with `git branch -d`; never a remote one | Asks |
+| Clean bin and obj | `bin` and `obj` next to a project, for good; never one with files git keeps or a repository inside | Asks |
+| .NET SDKs | A version's folder in your own user folder; the rest goes through the system's uninstaller | Asks |
+| User secrets | A store no scanned project uses | Asks |
+| .sln to .slnx | The old `.sln`, once the `.slnx` exists | Asks |
+| API client generator: Refresh | Everything in the output folder | Asks, and lists files Kiota didn't write |
+| EF Core migrations | Migration files, or the database schema on update and revert | Asks |
+| .NET tools and templates | The version of the global tools and `dotnet new` templates you update; nothing is uninstalled for good | Waits for you to press Update |
+| Tools that edit files | The file or files on screen | Waits for you to press Save, Write or Update |
+
+A program or script is never opened from the app, because opening it would run it.
+
+## What it can't promise
+
+- **Building runs code.** EF Core migrations and Test coverage build your projects, and a build runs whatever the project says. Don't use them on a repository you don't trust.
+- **Copied repositories.** A folder with a `.git` that came in a zip from someone else can name programs in its git config. The app turns off the one that plain status checks would run, but a fetch, pull or switch may run others. A repository you cloned yourself doesn't have this problem.
+- **Updates are as safe as the GitHub account.** The updater only takes files of this repository's releases and checks their SHA-256, which GitHub publishes next to them. The files aren't signed, so someone who took over the account could publish a bad one.
+- **Hiding secrets in the logs is a guess** by name and shape, not a guarantee.

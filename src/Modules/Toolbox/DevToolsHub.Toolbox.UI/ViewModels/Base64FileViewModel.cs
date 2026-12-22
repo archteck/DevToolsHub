@@ -286,6 +286,12 @@ public sealed partial class Base64FileViewModel(IToolHost host) : ObservableObje
         }
 
         var path = SavedPath;
+        if (ProgramFiles.IsProgram(path ?? DecodedType.Extension))
+        {
+            host.Notifier.ShowError("This is a program, so it isn't opened from here: opening it would run it. You can still save it.");
+            return;
+        }
+
         if (path is null || !File.Exists(path))
         {
             try

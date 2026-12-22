@@ -2,7 +2,7 @@
 
 One desktop app (Avalonia, .NET 11) for the tools a .NET developer reaches for every day. It brings together the ArchTeck apps (user secrets, NuGet packages, EF Core migrations, `.http` files, .NET SDKs, test coverage and Kiota) as modules of one window, next to small utilities such as Base64 and a password generator.
 
-Everything runs on your machine: no account, no telemetry, no keys. The app only goes on the network when a tool needs it (your `.http` requests, NuGet feeds, OpenAPI descriptions for Kiota) and to look for a new release on GitHub.
+Everything runs on your machine: no account, no telemetry, no keys. The app only goes on the network when a tool needs it (your `.http` requests, NuGet feeds, OpenAPI descriptions for Kiota) and to look for a new release on GitHub: [what goes on the network, what is deleted, and what it can't promise](docs/safety.md).
 
 ![The home page, with every group of tools](docs/images/home.png)
 
@@ -33,6 +33,7 @@ Start with [Using the app](docs/using-the-app.md): paste anything, drop a file a
 ## More
 
 - [Using the app](docs/using-the-app.md): shortcuts, where settings are kept, the `--run` command line
+- [Safety and privacy](docs/safety.md): what goes on the network, what is kept, what can be deleted
 - [How it's built](docs/architecture.md): the projects, the module contract, building and testing
 - [Versions and plan](docs/roadmap.md): what each version brought and the next ideas
 - [Acknowledgements](docs/acknowledgements.md): the open-source projects it stands on

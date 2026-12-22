@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Kiota.Core.Interfaces;
 using DevToolsHub.Kiota.Core.Models;
+using DevToolsHub.Kiota.Core.Services;
 
 namespace DevToolsHub.Kiota.UI.ViewModels;
 
@@ -567,6 +568,14 @@ public partial class KiotaViewModel : ViewModelBase
         if (!IsDestinationValid)
         {
             ErrorMessage = DestinationValidationError;
+            return;
+        }
+
+        // Kiota empties the folder first (--clean-output), whatever is in it.
+        var contents = await Task.Run(() => OutputFolder.Read(DestinationFolder));
+        if (contents.Files > 0 && !await _uiService.ConfirmAsync("Refresh this client?", contents.Warning(DestinationFolder), "Delete and regenerate"))
+        {
+            StatusMessage = "Refresh cancelled: nothing was changed.";
             return;
         }
 

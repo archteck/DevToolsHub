@@ -37,7 +37,6 @@ public static partial class ReportGeneratorService
         Log.Information("Building solution {SolutionPath}", solutionPath);
         //build da slnx
         var buildResult = await BuildSolutionAsync(solutionPath!, solutionDir, cancellationToken);
-        Log.Debug("Build result for {SolutionPath}: {BuildResult}", solutionPath, buildResult);
         if (!buildResult.StartsWith("Build succeeded", StringComparison.OrdinalIgnoreCase))
         {
             Log.Error("Build failed for {SolutionPath}", solutionPath);
@@ -140,13 +139,11 @@ public static partial class ReportGeneratorService
             if (result.ExitCode == 0)
             {
                 Log.Information("Build succeeded for {SolutionPath}", solutionPath);
-                Log.Debug("Build stdout: {Stdout}", result.StdOut);
                 return $"Build succeeded:\n{result.StdOut}";
             }
 
             Log.Error("Build failed for {SolutionPath} with exit code {ExitCode}", solutionPath, result.ExitCode);
-            Log.Debug("Build stdout: {Stdout}", result.StdOut);
-            Log.Debug("Build stderr: {Stderr}", result.StdErr);
+            Log.Debug("Build errors: {Errors}", GetFailureDetails(result));
             return $"Build failed:\n{GetFailureDetails(result)}";
         }
         catch (OperationCanceledException)
@@ -182,13 +179,11 @@ public static partial class ReportGeneratorService
             {
                 Log.Error("dotnet test failed for {ProjectPath} with exit code {ExitCode}", projectPath,
                     testResult.ExitCode);
-                Log.Debug("dotnet test stdout: {Stdout}", testResult.StdOut);
-                Log.Debug("dotnet test stderr: {Stderr}", testResult.StdErr);
                 return (false, null, $"Tests failed:\n{GetFailureDetails(testResult)}", null);
             }
 
             var output = testResult.StdOut;
-            Log.Debug("dotnet test stdout for {ProjectPath}: {Stdout}", projectPath, output);
+            // What the tests print stays out of the log: it is the user's data. The tool shows it when a run fails.
 
             string? coberturaPath;
             if (plan.Tool == CoverageTool.CoverletMsBuild)

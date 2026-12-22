@@ -102,6 +102,21 @@ public sealed class KiotaViewModelTests
     }
 
     [Fact]
+    public async Task RefreshAsksBeforeKiotaEmptiesTheFolder()
+    {
+        var services = new TestServices();
+        services.Ui.Confirms = false;
+        var vm = CreateViewModel(services);
+        vm.DestinationFolder = CreateTempDirectory();
+        await File.WriteAllTextAsync(Path.Combine(vm.DestinationFolder, "mine.cs"), "class Mine { }", TestContext.Current.CancellationToken);
+
+        await vm.RefreshClientCommand.ExecuteAsync(null);
+
+        Assert.Contains("mine.cs", Assert.Single(services.Ui.Questions), StringComparison.Ordinal);
+        Assert.Equal("Refresh cancelled: nothing was changed.", vm.StatusMessage);
+    }
+
+    [Fact]
     public async Task CancelCurrentOperationCancelsInFlightRefreshOperation()
     {
         var services = new TestServices
@@ -536,6 +551,15 @@ public sealed class KiotaViewModelTests
         {
             LastClipboardText = text;
             return Task.CompletedTask;
+        }
+
+        public bool Confirms { get; set; } = true;
+        public List<string> Questions { get; } = [];
+
+        public Task<bool> ConfirmAsync(string title, string message, string confirm)
+        {
+            Questions.Add(message);
+            return Task.FromResult(Confirms);
         }
 
         public EndpointSelection? PickerResult { get; set; }

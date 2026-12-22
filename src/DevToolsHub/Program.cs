@@ -16,6 +16,7 @@ internal sealed class Program
             return Services.GlobalShortcuts.SendCommand(args[1]);
         }
 
+        Services.ProcessDefaults.Apply();
         try
         {
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
