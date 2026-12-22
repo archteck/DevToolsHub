@@ -181,13 +181,14 @@ public sealed class SettingsMatrixTool : IToolModule
 
     public string Title => "Settings matrix";
 
-    public string Description => "Every appsettings file of a project side by side with the Azure DevOps Library: what each environment lacks";
+    public string Description => "Every appsettings file of a project next to what its code reads and the Azure DevOps Library: what each environment lacks, and what nothing uses";
 
     public ToolGroup Group => ToolGroup.DotnetProject;
 
     public string Badge => "ENV";
 
-    public IReadOnlyList<string> Keywords { get; } = ["appsettings", "environment", "library", "variable group", "missing", "compare", "azure devops", "configuration", "matrix"];
+    public IReadOnlyList<string> Keywords { get; } = ["appsettings", "environment", "library", "variable group", "missing", "unused", "compare", "azure devops", "configuration", "matrix",
+         "ioptions", "iconfiguration", "getconnectionstring", "production"];
 
     public object CreateViewModel(IToolHost host) => new SettingsMatrixViewModel(host);
 }

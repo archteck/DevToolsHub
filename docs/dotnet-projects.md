@@ -150,7 +150,22 @@ Every `appsettings.json` and `appsettings.<Environment>.json` of a project side 
 
 **Paste Library** adds the variables of an Azure DevOps Library group for the environment you pick: the JSON of `az pipelines variable-group show`, rows copied from the grid, or `key=value` lines. The tokens they fill in stop being marked, and a variable that no file reads shows up, usually a typo. The variables stay in memory only. Filter by key, to the ones **To look at**, or to the ones that are **Different** between environments. Passwords and keys are hidden until **Show secrets**, and **Copy CSV** takes the table to Excel.
 
-![Settings of every environment side by side, with an Azure DevOps Library](images/settings-matrix.png)
+The **Code** column says what the project's code, and the projects it references, does with each setting. It follows `IConfiguration`, `GetConnectionString`, and the classes sections are bound to (`Configure<T>`, `AddOptions<T>`, `Get<T>`, `Bind`), also through your own methods. Nothing is built or run.
+
+| Code | Means |
+|---|---|
+| **required** | The code throws without it: `?? throw`, `GetRequiredSection`, `[Required]`, a record's parameter with no default |
+| **read** | The code uses it. Without a value it gets null, zero or empty, or it checks first |
+| **optional** | The code has a default, or the value may be absent |
+| **.NET** | ASP.NET Core, the host or a package reads it by itself: `Logging`, `AllowedHosts`, `Kestrel`... |
+| **can't tell** | Something may read it: a key put together when the app runs, the whole configuration given to a package, the name in a text of the code |
+| **not read** | No code found that reads it: left over, or a typo |
+
+A setting the code reads and no file has gets its own row. **Not in the files** doesn't say that it is missing on the server: environment variables, a key vault and the server's own settings can't be seen from here. **Only this machine** means that your user secrets or `launchSettings.json` set it for Development, so the other environments need their own; only the names are read from there. Select a row to see where the code reads it, and **Open code** to go to the line.
+
+**Copy what's missing** gives the names the picked environment needs, never a value: as variables for the Library, or as JSON for its `appsettings` file. The File Transform task of Azure Pipelines only fills keys that a file already has, so a setting that is in no file needs both.
+
+![Settings of every environment side by side, with what the code reads](images/settings-matrix.png)
 
 ## Stack trace
 

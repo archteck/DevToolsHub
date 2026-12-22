@@ -28,11 +28,39 @@ public enum SettingCellState
 
     /// <summary>In the Library, but no file has the key or a token with that name: nothing reads it.</summary>
     Unused,
+
+    /// <summary>The code reads it, and no file or Library here sets it.</summary>
+    NotInFiles,
+
+    /// <summary>Only this machine sets it: user secrets or launchSettings.json.</summary>
+    ThisMachine,
+}
+
+/// <summary>What happens to the code when a setting has no value. In the order of what matters most.</summary>
+public enum SettingNeed
+{
+    /// <summary>The code has its own default, or says the value may be absent.</summary>
+    Optional,
+
+    /// <summary>The code looks at the value before it uses it, or can't be followed that far.</summary>
+    Unknown,
+
+    /// <summary>The code gets null, zero or empty, and doesn't look prepared for it.</summary>
+    Expected,
+
+    /// <summary>The code throws without it.</summary>
+    Required,
+}
+
+/// <summary>A setting the code reads, by its full key.</summary>
+public sealed record CodeSetting(string Key, SettingNeed Need)
+{
+    public bool IsNeeded => Need is SettingNeed.Expected or SettingNeed.Required;
 }
 
 public sealed record SettingCell(SettingCellState State, string? Value)
 {
-    public bool IsProblem => State is SettingCellState.Missing or SettingCellState.NeedsValue or SettingCellState.Unused;
+    public bool IsProblem => State is SettingCellState.Missing or SettingCellState.NeedsValue or SettingCellState.Unused or SettingCellState.NotInFiles;
 }
 
 /// <summary>One key with a cell per column.</summary>
@@ -60,7 +88,11 @@ public static partial class SettingsMatrix
 {
     public const string Secret = "(secret)";
 
-    public static SettingsMatrixResult Build(IReadOnlyList<SettingEntry> baseFile, IReadOnlyList<SettingsFile> environments, IReadOnlyList<SettingsLibrary> libraries)
+    /// <param name="code">What the code reads: the settings no file has get a row of their own.</param>
+    /// <param name="mayRead">Whether the code may read a key, for the Library's variables no file has.</param>
+    /// <param name="thisMachine">The keys this machine sets for Development, outside the files.</param>
+    public static SettingsMatrixResult Build(IReadOnlyList<SettingEntry> baseFile, IReadOnlyList<SettingsFile> environments, IReadOnlyList<SettingsLibrary> libraries,
+        IReadOnlyList<CodeSetting>? code = null, IReadOnlyCollection<string>? thisMachine = null, Func<string, bool>? mayRead = null)
     {
         ArgumentNullException.ThrowIfNull(baseFile);
         ArgumentNullException.ThrowIfNull(environments);
@@ -82,6 +114,22 @@ public static partial class SettingsMatrix
             }
         }
 
+        // A section counts as set when a file has anything in it.
+        var needs = new Dictionary<string, SettingNeed>(StringComparer.OrdinalIgnoreCase);
+        var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var setting in code ?? [])
+        {
+            needs[setting.Key] = needs.TryGetValue(setting.Key, out var need) && need > setting.Need ? need : setting.Need;
+            if (!seen.Contains(setting.Key) && !keys.Exists(k => k.StartsWith(setting.Key + ":", StringComparison.OrdinalIgnoreCase)) && added.Add(setting.Key))
+            {
+                // Next to the rest of its section, when there is one.
+                var section = setting.Key.Split(':')[0] + ":";
+                var last = keys.FindLastIndex(k => k.StartsWith(section, StringComparison.OrdinalIgnoreCase));
+                keys.Insert(last < 0 ? keys.Count : last + 1, setting.Key);
+            }
+        }
+
+        var local = new HashSet<string>(thisMachine ?? [], StringComparer.OrdinalIgnoreCase);
         var rows = new List<SettingRow>(keys.Count);
         foreach (var key in keys)
         {
@@ -99,6 +147,21 @@ public static partial class SettingsMatrix
                 }
             }
 
+            if (added.Contains(key))
+            {
+                var needed = needs[key] is SettingNeed.Expected or SettingNeed.Required;
+                var empty = new SettingCell(needed ? SettingCellState.NotInFiles : SettingCellState.None, null);
+                // Without environment files the base file is the one that lacks it.
+                rows.Add(new SettingRow(key,
+                [
+                    files.Count == 0 && filled.Count == 0 ? empty : new(SettingCellState.None, null),
+                    .. files.Select(f => filled.Contains(f.Name) ? new(SettingCellState.FromBase, null) : IsLocal(f.Name, key) ? new(SettingCellState.ThisMachine, null) : empty),
+                    .. libraryCells,
+                ]));
+                continue;
+            }
+
+            var required = needs.GetValueOrDefault(key) == SettingNeed.Required;
             var cells = new List<SettingCell>(columns.Count)
             {
                 // The base file may leave a value to the environments: that is only a gap where nobody fills it.
@@ -107,7 +170,8 @@ public static partial class SettingsMatrix
             foreach (var (name, values) in files)
             {
                 var hasLibrary = groups.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                cells.Add(FileCell(key, values, inBase, baseValue, filled.Contains(name), hasLibrary));
+                var cell = FileCell(key, values, inBase, baseValue, filled.Contains(name), hasLibrary || required);
+                cells.Add(cell.IsProblem && IsLocal(name, key) ? new(SettingCellState.ThisMachine, null) : cell);
             }
 
             cells.AddRange(libraryCells);
@@ -125,12 +189,68 @@ public static partial class SettingsMatrix
         {
             var cells = Enumerable.Repeat(new SettingCell(SettingCellState.None, null), 1 + files.Count).ToList();
             cells.AddRange(groups.Select(g => g.Values.TryGetValue(Loose(key), out var v) && !g.Used.Contains(Loose(key))
-                ? new SettingCell(SettingCellState.Unused, v.Value)
+                ? new SettingCell(mayRead?.Invoke(AsKey(key)) == true ? SettingCellState.Set : SettingCellState.Unused, v.Value)
                 : new SettingCell(SettingCellState.None, null)));
             rows.Add(new SettingRow(key, cells));
         }
 
         return new SettingsMatrixResult(columns, rows);
+
+        bool IsLocal(string environment, string key) =>
+            environment.Equals("Development", StringComparison.OrdinalIgnoreCase)
+            && (local.Contains(key) || (added.Contains(key) && local.Any(l => l.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))));
+    }
+
+    /// <summary>
+    /// The variables an environment still needs in its Library, by name only: the token where a file has one, the key
+    /// (in <paramref name="style"/>) where nothing does.
+    /// </summary>
+    public static IReadOnlyList<string> VariablesToAdd(SettingsMatrixResult matrix, string environment, SettingsKeyStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+        return
+        [
+            .. Lacking(matrix, environment).SelectMany(m => m.Cell.Value is { } value && Tokens(value) is { Count: > 0 } tokens
+                    ? tokens.Select(t => t.Name) : [SettingsFlattener.KeyFor(m.Key, style)])
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
+    }
+
+    /// <summary>The keys no file has for an environment: a Library only fills the ones that are in a file.</summary>
+    public static IReadOnlyList<string> KeysToAdd(SettingsMatrixResult matrix, string environment)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+        return [.. Lacking(matrix, environment).Where(m => m.Cell.State is SettingCellState.NotInFiles or SettingCellState.Missing).Select(m => m.Key)];
+    }
+
+    private static IEnumerable<(string Key, SettingCell Cell)> Lacking(SettingsMatrixResult matrix, string environment)
+    {
+        // Without a file of its own the environment runs on the base one.
+        var file = Math.Max(0, IndexOf(matrix, environment));
+        var library = IndexOf(matrix, environment + " Library");
+        foreach (var row in matrix.Rows)
+        {
+            // The Library's cell only has the tokens it doesn't fill.
+            var own = row.Cells[file];
+            var cell = library >= 0 && (!own.IsProblem || row.Cells[library] is { State: SettingCellState.NeedsValue, Value: not null }) ? row.Cells[library] : own;
+            if (cell.State is SettingCellState.NotInFiles or SettingCellState.Missing or SettingCellState.NeedsValue)
+            {
+                yield return (row.Key, cell);
+            }
+        }
+    }
+
+    private static int IndexOf(SettingsMatrixResult matrix, string column)
+    {
+        for (var i = 0; i < matrix.Columns.Count; i++)
+        {
+            if (matrix.Columns[i].Equals(column, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static SettingCell FileCell(string key, Dictionary<string, string> values, bool inBase, string? baseValue, bool filled, bool hasLibrary)
@@ -195,7 +315,14 @@ public static partial class SettingsMatrix
 
     // "A:B", "A__B" and "A.B" are the same setting in a Library.
     private static string Loose(string key) =>
-        key.Replace("__", ":", StringComparison.Ordinal).Replace('.', ':').ToUpperInvariant();
+        AsKey(key).ToUpperInvariant();
+
+    /// <summary>The key a variable's name stands for: "A__B" and "A.B" are "A:B".</summary>
+    public static string AsKey(string variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable.Replace("__", ":", StringComparison.Ordinal).Replace('.', ':');
+    }
 
     private static Dictionary<string, string> Index(IReadOnlyList<SettingEntry> entries)
     {
