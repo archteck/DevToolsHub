@@ -13,7 +13,9 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     public const int OutputTab = 0;
     public const int CodeTab = 1;
     public const int ScriptTab = 2;
+    public const int RisksTab = 3;
     private const int MaxLogLines = 5000;
+    private const int MaxRisksInQuestion = 6;
 
     private readonly IToolHost _host;
     private readonly SettingsStore _settingsStore;
@@ -28,6 +30,8 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     private bool _opening;
 
     private bool _initialized;
+    private bool _isSqlServer = true;
+    private CancellationTokenSource? _readingRisks;
 
     public EfMigrationsViewModel(IToolHost host, IEfRunner runner, Action<Action>? post = null, string? legacySettingsPath = null)
     {
@@ -54,6 +58,12 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     public ObservableCollection<ScriptPoint> ScriptToPoints { get; } = [];
 
     public ObservableCollection<OutputLineViewModel> Log { get; } = [];
+
+    /// <summary>What applying the selected migration can do to the data.</summary>
+    public ObservableCollection<RiskItemViewModel> ApplyRisks { get; } = [];
+
+    /// <summary>What reverting the selected migration can do to the data.</summary>
+    public ObservableCollection<RiskItemViewModel> RevertRisks { get; } = [];
 
     /// <summary>Set by the view: asks a yes/no question (title, message, confirm button) and returns true on yes.</summary>
     public Func<string, string, string, Task<bool>>? Confirm { get; set; }
@@ -85,6 +95,10 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private string? _migrationCodePath;
     [ObservableProperty] private int _selectedTab;
 
+    // Risks
+    [ObservableProperty] private string _risksSummary = string.Empty;
+    [ObservableProperty] private string _risksHeader = "Risks";
+
     // dotnet-ef
     [ObservableProperty] private string _toolText = string.Empty;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanRun))]
@@ -104,6 +118,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _idempotent = true;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasScript))]
     private string _scriptText = string.Empty;
+    [ObservableProperty] private string? _scriptRisks;
 
     public bool HasContext => OpenContext is not null;
 
@@ -115,6 +130,13 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     public bool HasScript => ScriptText.Length > 0;
 
     public bool HasMigrations => Migrations.Count > 0;
+
+    public bool HasApplyRisks => ApplyRisks.Count > 0;
+
+    public bool HasRevertRisks => RevertRisks.Count > 0;
+
+    /// <summary>The reading of the migrations that is going on, if any.</summary>
+    internal Task RisksRead { get; private set; } = Task.CompletedTask;
 
     public bool HasFrameworks => Frameworks.Count > 0;
 
@@ -305,6 +327,8 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         Frameworks.Clear();
         MigrationCode = string.Empty;
         MigrationCodePath = null;
+        _readingRisks?.Cancel();
+        ShowRisks(null);
         OnPropertyChanged(nameof(HasMigrations));
     }
 
@@ -332,6 +356,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             SelectedMigration = null;
             MigrationCode = string.Empty;
             MigrationCodePath = null;
+            ShowRisks(null);
 
             var details = new List<string> { project.Name };
             if (project.EfVersion is { } v)
@@ -360,6 +385,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             {
                 Connection = null;
                 ScriptText = string.Empty;
+                ScriptRisks = null;
             }
 
             RebuildScriptPoints();
@@ -372,7 +398,132 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             _opening = false;
         }
 
+        RisksRead = ReadRisksAsync(item.Context);
         await CheckToolAsync(force: false);
+    }
+
+    // ---------------------------------------------------------------- risks
+
+    /// <summary>Reads what every migration does, away from the UI: a context can have hundreds.</summary>
+    private async Task ReadRisksAsync(DbContextInfo context)
+    {
+        _readingRisks?.Cancel();
+        using var reading = new CancellationTokenSource();
+        _readingRisks = reading;
+        var token = reading.Token;
+        var rows = Migrations.ToList();
+        try
+        {
+            var (sqlServer, risks) = await Task.Run(() =>
+            {
+                var isSqlServer = MigrationAnalyzer.IsSqlServer(context);
+                var read = new List<MigrationRisks>();
+                foreach (var row in rows)
+                {
+                    token.ThrowIfCancellationRequested();
+                    read.Add(MigrationAnalyzer.Read(row.Migration, isSqlServer));
+                }
+
+                return (isSqlServer, read);
+            }, token);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _isSqlServer = sqlServer;
+            for (var i = 0; i < rows.Count; i++)
+            {
+                rows[i].Risks = risks[i];
+            }
+
+            ShowRisks(SelectedMigration);
+        }
+        catch (OperationCanceledException)
+        {
+            // Another context was opened, or the tool closed.
+        }
+        finally
+        {
+            if (ReferenceEquals(_readingRisks, reading))
+            {
+                _readingRisks = null;
+            }
+        }
+    }
+
+    private void ShowRisks(MigrationRowViewModel? row)
+    {
+        ApplyRisks.Clear();
+        RevertRisks.Clear();
+        if (row?.Risks is { } risks)
+        {
+            foreach (var risk in risks.Up.OrderBy(r => r.Kind))
+            {
+                ApplyRisks.Add(new RiskItemViewModel(risk));
+            }
+
+            foreach (var risk in risks.Down.OrderBy(r => r.Kind))
+            {
+                RevertRisks.Add(new RiskItemViewModel(risk));
+            }
+        }
+
+        RisksHeader = ApplyRisks.Count == 0 ? "Risks" : $"Risks ({ApplyRisks.Count})";
+        var where = _isSqlServer ? string.Empty : " For databases other than SQL Server, only what deletes or overwrites data is checked, not what blocks tables.";
+        RisksSummary = row is null
+            ? "Pick a migration above to see what it can do to a database that already has data."
+            : row.Risks is null
+                ? "Reading the migration..."
+                : (ApplyRisks.Count == 0
+                    ? $"Nothing found in {row.Name} that deletes or changes data{(_isSqlServer ? " or blocks a table" : string.Empty)}."
+                    : $"What {row.Name} does to tables that already have rows. How long a table stays blocked depends on how many it has.") + where;
+        OnPropertyChanged(nameof(HasApplyRisks));
+        OnPropertyChanged(nameof(HasRevertRisks));
+    }
+
+    /// <summary>The migrations an update goes through, in the order they run. Empty when the database wasn't checked.</summary>
+    private (IReadOnlyList<MigrationFile> Migrations, bool Down) PlanOf(string? migration)
+    {
+        if (Migrations.All(m => m.IsUnknown))
+        {
+            return ([], false);
+        }
+
+        var target = migration switch
+        {
+            null => Migrations.Count - 1,
+            "0" => -1,
+            _ => Migrations.ToList().FindIndex(m => m.Id == migration),
+        };
+        var reverted = Migrations.Skip(target + 1).Where(m => m.IsApplied).Reverse().Select(m => m.Migration).ToList();
+        return reverted.Count > 0
+            ? (reverted, true)
+            : (Migrations.Take(target + 1).Where(m => !m.IsApplied).Select(m => m.Migration).ToList(), false);
+    }
+
+    /// <summary>Reads the files again: they may have been edited since the list was made.</summary>
+    private Task<IReadOnlyList<PlannedRisk>> ReadPlanAsync(IReadOnlyList<MigrationFile> migrations, bool down)
+    {
+        var context = OpenContext!.Context;
+        return Task.Run(() => MigrationAnalyzer.ReadPlan(migrations, down, MigrationAnalyzer.IsSqlServer(context)));
+    }
+
+    /// <summary>"1 × deletes data, 2 × may fail".</summary>
+    private static string Count(IReadOnlyList<PlannedRisk> risks) =>
+        string.Join(", ", risks.GroupBy(r => r.Risk.Kind).OrderBy(g => g.Key).Select(g => $"{g.Count()} × {RiskItemViewModel.Label(g.Key).ToLowerInvariant()}"));
+
+    /// <summary>The worst risks of an update, for the question before it.</summary>
+    private static string Describe(IReadOnlyList<PlannedRisk> risks)
+    {
+        var lines = risks.OrderBy(r => r.Risk.Kind).Take(MaxRisksInQuestion)
+            .Select(r => $"•  {RiskItemViewModel.Label(r.Risk.Kind)}: {r.Risk.Subject} ({r.Migration.Name})").ToList();
+        if (risks.Count > lines.Count)
+        {
+            lines.Add($"•  and {risks.Count - lines.Count} more");
+        }
+
+        return $"Before you go on, if these tables have data:\n{string.Join("\n", lines)}\n\nThe Risks tab says what happens in each migration.";
     }
 
     partial void OnSelectedStartupChanged(EfProject? value)
@@ -461,6 +612,14 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             MigrationCode = $"Couldn't read {path}: {ex.Message}";
             MigrationCodePath = null;
         }
+
+        // Once read, read again with the code: it may have been edited since.
+        if (value.Risks is not null && MigrationCodePath is not null && value.Migration.CodePath is not null)
+        {
+            value.Risks = MigrationAnalyzer.Read(MigrationCode, _isSqlServer);
+        }
+
+        ShowRisks(value);
     }
 
     private void RebuildScriptPoints()
@@ -735,8 +894,12 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         }
 
         SelectedMigration = Migrations.FirstOrDefault(m => m.Name == name) ?? Migrations.LastOrDefault();
-        StatusMessage = $"Added migration {name}. Look at its code before you apply it.";
-        SelectedTab = CodeTab;
+        await RisksRead;
+        var risky = SelectedMigration?.Worst is not null;
+        StatusMessage = risky
+            ? $"Added migration {name}. See what it does to the data before you apply it."
+            : $"Added migration {name}. Look at its code before you apply it.";
+        SelectedTab = risky ? RisksTab : CodeTab;
     }
 
     [RelayCommand]
@@ -753,6 +916,11 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             : last.IsUnknown
                 ? $"Remove {last.Name}? Its files are deleted and the model snapshot goes back one step. If the database already has it, dotnet ef refuses: check the database first to revert it too."
                 : $"Remove {last.Name}? Its files are deleted and the model snapshot goes back one step.";
+        if (force && await ReadPlanAsync([last.Migration], down: true) is { Count: > 0 } risks)
+        {
+            message += "\n\n" + Describe(risks);
+        }
+
         if (!await AskAsync("Remove migration", message, force ? "Revert and remove" : "Remove"))
         {
             return;
@@ -784,7 +952,9 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        if (!await AskAsync("Update database", UpdateMessage(item, migration), migration == "0" ? "Revert all" : "Update database"))
+        var (plan, down) = PlanOf(migration);
+        var risks = plan.Count == 0 ? [] : await ReadPlanAsync(plan, down);
+        if (!await AskAsync("Update database", UpdateMessage(item, migration, risks), migration == "0" ? "Revert all" : "Update database"))
         {
             return;
         }
@@ -798,7 +968,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>What an update will do, as far as the app knows.</summary>
-    internal string UpdateMessage(ContextItemViewModel item, string? migration)
+    internal string UpdateMessage(ContextItemViewModel item, string? migration, IReadOnlyList<PlannedRisk> risks)
     {
         var where = string.IsNullOrWhiteSpace(EnvironmentName) ? string.Empty : $" ({EnvironmentName.Trim()} environment)";
         var connection = string.IsNullOrWhiteSpace(Connection) ? "the connection string the app configures" : "the connection string you typed";
@@ -835,6 +1005,15 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
                 : $"Apply {applied.Count} migration(s): {string.Join(", ", applied)}?";
         }
 
+        if (risks.Count > 0)
+        {
+            what += "\n\n" + Describe(risks);
+        }
+        else if (!known && migration != "0" && Migrations.Count(m => m.HasWorst) is > 0 and var risky)
+        {
+            what += $"\n\n{risky} of these migrations can delete or change data, fail or block tables. Check the database first (F6) to see which ones would run.";
+        }
+
         return $"{what}\n\nThe database is the one {SelectedStartup?.Name} connects to{where}, with {connection}.";
     }
 
@@ -854,6 +1033,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
             var result = await RunAsync(EfCommandBuilder.Script(target, ScriptFrom?.Value, ScriptTo?.Value, Idempotent, file));
             if (result.Succeeded && File.Exists(file))
             {
+                ScriptRisks = await ScriptRisksAsync();
                 ScriptText = await File.ReadAllTextAsync(file);
                 SelectedTab = ScriptTab;
                 StatusMessage = $"SQL script ready ({ScriptText.Split('\n').Length} lines). Save it or copy it from the SQL tab.";
@@ -870,6 +1050,18 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
                 // A temp file left behind is harmless.
             }
         }
+    }
+
+    /// <summary>What the script between the two points does to the data, in one line; null when nothing was found.</summary>
+    private async Task<string?> ScriptRisksAsync()
+    {
+        var rows = Migrations.ToList();
+        var from = ScriptFrom?.Value is { } f && f != "0" ? rows.FindIndex(m => m.Id == f) : -1;
+        var to = ScriptTo?.Value is { } t ? rows.FindIndex(m => m.Id == t) : rows.Count - 1;
+        var down = to < from;
+        var plan = down ? rows.Skip(to + 1).Take(from - to).Reverse() : rows.Skip(from + 1).Take(to - from);
+        var risks = await ReadPlanAsync(plan.Select(m => m.Migration).ToList(), down);
+        return risks.Count == 0 ? null : $"In this script: {Count(risks)}. In {string.Join(", ", risks.Select(r => r.Migration.Name).Distinct())}: pick the migration and see the Risks tab.";
     }
 
     /// <summary>Asks whether the model changed since the last migration (EF Core 8 and later).</summary>
@@ -924,7 +1116,11 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     /// <summary>Stops a running command (the window is closing).</summary>
     public void CancelRunning() => _running?.Cancel();
 
-    public void Dispose() => CancelRunning();
+    public void Dispose()
+    {
+        CancelRunning();
+        _readingRisks?.Cancel();
+    }
 
     /// <summary>Messages also show in the hub's status toast.</summary>
     partial void OnStatusMessageChanged(string value)

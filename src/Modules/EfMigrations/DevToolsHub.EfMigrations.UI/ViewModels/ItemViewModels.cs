@@ -62,7 +62,7 @@ public sealed partial class MigrationRowViewModel(MigrationFile migration) : Vie
     public string DateText => Migration.CreatedUtc is { } when ? when.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsApplied), nameof(IsPending), nameof(IsUnknown))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(IsApplied), nameof(IsPending), nameof(IsUnknown), nameof(Worst), nameof(HasWorst))]
     private MigrationState _state;
 
     public string StatusText => State switch
@@ -77,6 +77,43 @@ public sealed partial class MigrationRowViewModel(MigrationFile migration) : Vie
     public bool IsPending => State == MigrationState.Pending;
 
     public bool IsUnknown => State == MigrationState.Unknown;
+
+    /// <summary>What to look at in its code; null until it's read.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Worst), nameof(HasWorst))]
+    private MigrationRisks? _risks;
+
+    /// <summary>The worst thing applying it does. Once applied it is done, so there is nothing to warn about.</summary>
+    public RiskItemViewModel? Worst => !IsApplied && Risks?.Up.MinBy(r => r.Kind) is { } risk ? new RiskItemViewModel(risk) : null;
+
+    public bool HasWorst => Worst is not null;
+}
+
+/// <summary>One thing to look at in a migration.</summary>
+public sealed class RiskItemViewModel(MigrationRisk risk)
+{
+    public string KindText { get; } = Label(risk.Kind);
+
+    public string Subject { get; } = risk.Subject;
+
+    public string Detail { get; } = risk.Detail;
+
+    public string LineText { get; } = risk.Line > 0 ? $"line {risk.Line}" : string.Empty;
+
+    public bool IsBad => risk.Kind == RiskKind.DeletesData;
+
+    public bool IsWarning => risk.Kind is RiskKind.ChangesData or RiskKind.MayFail;
+
+    public bool IsInfo => risk.Kind == RiskKind.Blocks;
+
+    public static string Label(RiskKind kind) => kind switch
+    {
+        RiskKind.DeletesData => "Deletes data",
+        RiskKind.ChangesData => "Changes data",
+        RiskKind.MayFail => "May fail",
+        RiskKind.Blocks => "Blocks a table",
+        _ => "Can't tell",
+    };
 }
 
 /// <summary>A line in the output log.</summary>

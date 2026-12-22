@@ -31,6 +31,18 @@ Finds every `DbContext` in your repositories and lists its migrations from the s
 
 ![EF Core migrations](images/ef-migrations.png)
 
+The **Risks** tab says what a migration does to a database that already has data, and the list shows the worst of it until the migration is applied:
+
+| | |
+|---|---|
+| **Deletes data** | Drops a table or a column, ends a temporal table's history, deletes rows |
+| **Changes data** | Rounds, cuts or overwrites values: fewer decimals, a date without its time, NULLs that get the default |
+| **May fail** | A shorter column, a new required column, unique index or foreign key that the rows may not meet |
+| **Blocks a table** | SQL Server goes through every row, or builds an index, while nobody can use or write to the table |
+| **Can't tell** | SQL put together while it runs, procedures, your own extension methods: read those |
+
+The question before an update names the risks of the migrations that will run, once you have checked the database, and a generated script says what it does too. It reads the C# of the migrations, and the SQL inside `migrationBuilder.Sql`, without a build. It doesn't know how many rows a table has. A table created by the same update is empty, so nothing is said about it. The checks of types and locks are for SQL Server; for other databases it only reports what deletes or overwrites data, and what it can't tell.
+
 ## User secrets
 
 Lists the projects with a `UserSecretsId` and the secret stores no project uses any more. Shows the secrets hidden by default, edits, adds and removes them, copies them as JSON or environment variables, and adds a `UserSecretsId` to a project. Was the SecretsUI app.
