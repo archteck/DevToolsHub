@@ -17,6 +17,8 @@
     <ProjectReference Include="..\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
     <!-- The feeds of nuget.config, to find the newest versions in an upgrade. -->
     <ProjectReference Include="..\..\Packages\DevToolsHub.Packages.Core\DevToolsHub.Packages.Core.csproj" />
+    <!-- Where .NET keeps the user secrets, for the settings matrix. -->
+    <ProjectReference Include="..\..\Secrets\DevToolsHub.Secrets.Core\DevToolsHub.Secrets.Core.csproj" />
     <!-- The diff (TextDiff and DiffView) that Compare texts uses too. -->
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.UI\DevToolsHub.Toolbox.UI.csproj" />
   </ItemGroup>
