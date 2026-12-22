@@ -27,6 +27,7 @@ internal static class ModuleCatalog
         new PackagesModule(),
         new CollectorModule(),
         new KiotaModule(),
+        new OpenApiCompareModule(),
         .. RepoToolModules.All,
         .. ToolboxModules.All,
     ];
