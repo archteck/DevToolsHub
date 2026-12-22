@@ -34,7 +34,7 @@
                 <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one and the .NET to move it to. You see every file that has to change before it is written, and the breaking changes that touch the code and packages you use, with the lines they are on." />
             </StackPanel>
         </Border>
-        <Grid ColumnDefinitions="220,12,*,12,*" IsVisible="{Binding HasRepositories}">
+        <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
             <hub:PaneSplitter Grid.Column="3" Key="DotnetUpgrade" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>

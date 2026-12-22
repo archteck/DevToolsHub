@@ -9,6 +9,7 @@ Tools that look at every git repository under the workspace folder at once.
 - [Project inventory](#project-inventory)
 - [.gitignore](#gitignore)
 - [Clean bin and obj](#clean-bin-and-obj)
+- [Dependabot](#dependabot)
 
 ## Git repositories
 
@@ -39,3 +40,15 @@ The `.gitignore` of every repository of the workspace, in an editor. **dotnet ne
 The `bin` and `obj` folders of every project of the workspace, with their size and when they were last built, the biggest first. Tick the ones to delete, all of them, or the ones **Not built for a month**. Only folders next to a project file are listed, never a link, and never one with files git tracks. They are deleted for good after a confirmation, and the next build makes them again; a folder in use by a running app is reported.
 
 ![The bin and obj folders of the workspace, with their size](images/clean-output.png)
+
+## Dependabot
+
+Dependabot is the part of GitHub that looks for new versions of what a repository uses and opens pull requests with them. This tool creates and edits its file, `.github/dependabot.yml`, in every repository of the workspace, without knowing its syntax.
+
+It finds what each repository has (NuGet, the SDK of `global.json`, GitHub Actions, npm, Docker, submodules, dev containers) and the folders to start from. **Create it for me** writes a file for all of it, or tick only what you want. For each one: how often, the day, time and time zone, one pull request with everything or one for each package, how many can be open, how many days a new version waits before it is offered, whether major versions are skipped, and packages never to update; labels, assignees, target branch and commit prefix are under **More options**.
+
+**When it runs** has a calendar with the days it runs, the next runs with what each one checks, in your time zone, and a button to the page on GitHub with the last runs. When the file has no time, GitHub picks one, and it shows as *any time*.
+
+The **dependabot.yml** tab has the text, to read or edit: the options follow it. An option changes only its own lines, so comments, private registries and groups written by hand stay. It warns about what would stop the file from working: a folder with no solution or project in it, a time without quotes, the same folder twice, a repository that isn't on GitHub. Nothing is sent anywhere: commit and push the file for GitHub to use it.
+
+![The options of dependabot.yml and a calendar of when it runs](images/dependabot.png)

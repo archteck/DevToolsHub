@@ -15,6 +15,9 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [.editorconfig](#editorconfig)
 - [Settings matrix](#settings-matrix)
 - [Stack trace](#stack-trace)
+- [.NET upgrade](#net-upgrade)
+- [nuget.config](#nugetconfig)
+- [Azure Pipelines](#azure-pipelines)
 - [SQL table to C#](#sql-table-to-c)
 - [Log viewer](#log-viewer)
 - [appsettings ↔ flat keys](#appsettings--flat-keys)
@@ -134,6 +137,36 @@ Paste a .NET exception from a log, the event viewer or a yellow error page. The 
 A line with a file and line number opens it in Visual Studio, VS Code or Rider, whichever is installed. A path from a build server is looked up in the workspace folder by its last folders and name.
 
 ![An exception without the async noise, with links to the code](images/stack-trace.png)
+
+## .NET upgrade
+
+What to change to move a repository to a newer .NET, such as `net8.0` to `net11.0`. Each repository shows the versions it is on and whether Microsoft still supports them.
+
+**Done for you** lists what the tool writes, each part with a tick: the target framework of the projects and of `Directory.Build.props`, the SDK of `global.json`, the Microsoft packages that follow the .NET version (EF Core, ASP.NET Core, Extensions), `dotnet-ef` in the tool manifest, the SDK version in pipelines and workflows, and the .NET images of Dockerfiles. **Find the newest** asks your feeds for the last patch. Every file shows as a diff first; all of them are written or none, with Undo.
+
+**By hand** has the breaking changes from .NET 8 to 11 that touch this repository: the tool looks for the packages and the code each one is about, links to the lines, and to Microsoft's page. It is a short list of the ones that matter most in web apps, services and EF Core, and the complete lists are one click away. **Copy as a checklist** gives it all as Markdown for a work item.
+
+![The files that change and the breaking changes that touch the code](images/dotnet-upgrade.png)
+
+## nuget.config
+
+The package sources of each repository, and which packages may come from each one. With a private feed and nuget.org side by side, anyone can publish a package with the name of one of yours on nuget.org; saying that `MyCompany.*` only comes from your feed closes that door.
+
+**Check** says what to fix and shows where each package of the repository would come from, as you type. **Make it safer** ignores the sources set up on each computer, sends everything else to nuget.org, and makes new versions of nuget.org wait 72 hours (.NET SDK 11 and later), the time a bad one usually takes to be found. It also warns about `http` sources and passwords in plain text, without showing them.
+
+Only what you edit changes in the file: comments and other sections stay. For a repository without one, **Create one** starts it.
+
+![Two sources, and where each package comes from](images/nuget-config.png)
+
+## Azure Pipelines
+
+Writes an `azure-pipelines.yml` from a few options, starting from what the repository has: its solution, `global.json`, tests, code coverage and the project to publish. Pick when it runs, the agent, and the environments to deploy to: an IIS website, a Windows service, an Azure App Service, or steps of your own. Each environment has its own stage, its Library variable group and the branch that may deploy to it, and its variables can fill `appsettings.json` (`ConnectionStrings.Default` for `ConnectionStrings: Default`).
+
+For a repository that already has a pipeline, it says in plain words when it runs, where and what it uses, and warns about what is old or unsafe: hosted images that no longer exist, old tasks, passwords written in the file. The text is yours to edit; **Changes** shows it against the file, and nothing is saved until you say so.
+
+Nothing is sent anywhere. The environments, variable groups and service connections are made in Azure DevOps, with the names you wrote here.
+
+![A pipeline with a staging environment](images/azure-pipelines.png)
 
 ## SQL table to C#
 

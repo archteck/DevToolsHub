@@ -35,7 +35,7 @@
                 <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to see where each one gets its packages. Say which packages may come from each source, so nobody can slip in one with the name of yours, and make new versions wait a few days before they are used." />
             </StackPanel>
         </Border>
-        <Grid ColumnDefinitions="220,12,*,12,*" IsVisible="{Binding HasRepositories}">
+        <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
             <hub:PaneSplitter Grid.Column="3" Key="NuGetConfig" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>

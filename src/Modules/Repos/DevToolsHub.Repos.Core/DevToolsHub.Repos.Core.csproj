@@ -7,7 +7,7 @@
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Yaml.cs: the hub reads YAML without a package. -->
+    <!-- The YAML reader and the cron expressions, for dependabot.yml and azure-pipelines.yml. -->
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
   </ItemGroup>
 </Project>

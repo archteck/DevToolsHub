@@ -9,7 +9,7 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(),
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new NuGetConfigTool(), new AzurePipelinesTool()];
 }
 
@@ -260,4 +260,22 @@ public sealed class AzurePipelinesTool : IToolModule
         ["azure-pipelines.yml", "azure devops", "pipeline", "yaml", "ci", "cd", "build", "deploy", "library", "variable group", "iis", "windows service", "app service"];
 
     public object CreateViewModel(IToolHost host) => new AzurePipelinesViewModel(host);
+}
+
+public sealed class DependabotTool : IToolModule
+{
+    public string Id => "dependabot";
+
+    public string Title => "Dependabot";
+
+    public string Description => "Create and edit the dependabot.yml of each repository with plain options, and see on a calendar when it runs";
+
+    public ToolGroup Group => ToolGroup.Repositories;
+
+    public string Badge => "DEP";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["dependabot", "dependabot.yml", "github", "update packages", "nuget", "github actions", "schedule", "calendar", "pull requests", "yaml"];
+
+    public object CreateViewModel(IToolHost host) => new DependabotViewModel(host, new GitRunner(), TimeProvider.System);
 }

@@ -1,0 +1,274 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.DependabotView"
+             x:DataType="vm:DependabotViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Look for git repositories (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="Dependabot" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Dependabot is the part of GitHub that looks for new versions of your packages, SDK and actions, and opens pull requests with them. Scan the folder that holds your repositories to choose what it checks in each one, and see on a calendar when it runs." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="200,12,*,12,350" IsVisible="{Binding HasRepositories}">
+            <hub:PaneSplitter Grid.Column="1" Key="Dependabot" ResizeDirection="Columns" Background="Transparent" />
+            <hub:PaneSplitter Grid.Column="3" Key="Dependabot2" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="REPOSITORIES" Margin="8,4,8,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:DependabotRepoViewModel">
+                                <StackPanel Margin="4,3" Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    <Border Classes="Pill" HorizontalAlignment="Left"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Classes="Title" Text="{Binding Selected.Name}" VerticalAlignment="Center" />
+                            <Border Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Small" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasSelection}"
+                                    ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
+                            <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}"
+                                    ToolTip.Tip="Write .github/dependabot.yml (Ctrl+S)">Save</Button>
+                        </StackPanel>
+                    </Grid>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasHostWarning}">
+                        <TextBlock Text="{Binding HostWarning}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
+                        <StackPanel Spacing="4">
+                            <TextBlock TextWrapping="Wrap" Text="The file can&apos;t be read: fix it in the dependabot.yml tab, on the right." />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Error}" />
+                        </StackPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasProblems}">
+                        <TextBlock Text="{Binding Problems}" TextWrapping="Wrap" />
+                    </Border>
+                    <ScrollViewer>
+                        <StackPanel Margin="0,0,14,0">
+                            <StackPanel Spacing="8" Margin="0,0,0,14" IsVisible="{Binding IsEmpty}">
+                                <TextBlock TextWrapping="Wrap" Text="This repository has no dependabot.yml. Create one for everything found here, checked every Monday at 09:00 with one pull request each, or tick only what you want." />
+                                <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding CreateCommand}" IsVisible="{Binding HasSources}">Create it for me</Button>
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSources}"
+                                           Text="Nothing Dependabot updates was found here: no .NET project, global.json, GitHub Actions workflow, package.json, Dockerfile or submodule." />
+                            </StackPanel>
+                            <TextBlock Classes="Section" Text="WHAT IT CHECKS" />
+                            <ListBox Classes="Plain" ItemsSource="{Binding Updates}" SelectedItem="{Binding SelectedUpdate}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DependabotUpdateViewModel">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <CheckBox MinWidth="0" Margin="0,0,10,0" IsChecked="{Binding IsOn, Mode=OneWay}"
+                                                      AutomationProperties.Name="{Binding Title}"
+                                                      Command="{Binding $parent[ListBox].((vm:DependabotViewModel)DataContext).ToggleCommand}" CommandParameter="{Binding}" />
+                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                    <TextBlock Classes="Hint" Text="{Binding FoldersText}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock Classes="Hint" Text="{Binding ScheduleText}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <!-- A list of one, so each check gets its own boxes: reused ones would write the options of one check into the next. -->
+                            <ItemsControl ItemsSource="{Binding Options}" Margin="0,14,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DependabotUpdateViewModel">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Classes="Title" Text="{Binding Title}" />
+                                            <Border Classes="Banner" IsVisible="{Binding !HasOwnSchedule}" Margin="0">
+                                                <TextBlock Text="{Binding GroupScheduleText}" TextWrapping="Wrap" />
+                                            </Border>
+                                            <StackPanel IsVisible="{Binding HasOwnSchedule}">
+                                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                                        <TextBlock Grid.Row="0" Classes="Hint" Text="How often" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Intervals}" SelectedItem="{Binding Interval}"
+                                                  ToolTip.Tip="How often GitHub looks for new versions" />
+                                        <TextBlock Grid.Row="1" Classes="Hint" Text="On" VerticalAlignment="Center" IsVisible="{Binding IsWeekly}" />
+                                        <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Days}" SelectedItem="{Binding Day}" IsVisible="{Binding IsWeekly}"
+                                                  ToolTip.Tip="The day of the week" />
+                                        <TextBlock Grid.Row="2" Classes="Hint" Text="At" VerticalAlignment="Center" IsVisible="{Binding HasTime}" />
+                                        <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Times}" SelectedItem="{Binding Time}" IsVisible="{Binding HasTime}"
+                                                  ToolTip.Tip="Without a time GitHub picks one, different for each repository" />
+                                        <TextBlock Grid.Row="3" Classes="Hint" Text="Cron" VerticalAlignment="Center" IsVisible="{Binding IsCron}" />
+                                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding Cron}" PlaceholderText="0 9 * * 1" IsVisible="{Binding IsCron}"
+                                                 ToolTip.Tip="Minute, hour, day, month, weekday: 0 9 * * 1 is every Monday at 09:00" />
+                                        <TextBlock Grid.Row="4" Classes="Hint" Text="Time zone" VerticalAlignment="Center" IsVisible="{Binding UsesZone}" />
+                                        <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding TimeZones}" SelectedItem="{Binding TimeZone}" IsVisible="{Binding UsesZone}"
+                                                  ToolTip.Tip="The clock the time is in (daylight saving is followed)" />
+                                    </Grid>
+                                            </StackPanel>
+                                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto">
+                                        <TextBlock Grid.Row="0" Classes="Hint" Text="Pull requests" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Groupings}" SelectedItem="{Binding Grouping}"
+                                                  ToolTip.Tip="One pull request with everything is one build and one review; one for each package is easier to undo" />
+                                        <TextBlock Grid.Row="1" Classes="Hint" Text="Open at most" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Limits}" SelectedItem="{Binding Limit}"
+                                                  ToolTip.Tip="Dependabot stops opening pull requests while this many are open" />
+                                        <TextBlock Grid.Row="2" Classes="Hint" Text="New versions wait" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,3" ItemsSource="{Binding Cooldowns}" SelectedItem="{Binding Cooldown}"
+                                                  ToolTip.Tip="How long after a version comes out before Dependabot offers it. A few days leave time for a bad or hacked version to be found. Security fixes don&apos;t wait." />
+                                    </Grid>
+                                            <CheckBox IsChecked="{Binding SkipMajors}" ToolTip.Tip="Only minor and patch updates: 8.1 to 8.2, never 8.x to 9.0">Skip major versions (the ones that can break things)</CheckBox>
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding WarnsAboutMajors}"
+                                                       Text="Almost every action is used by its major version (checkout@v7), so without majors there is little left to update." />
+                                            <TextBlock Classes="Hint" Text="Never update these" />
+                                            <TextBox Text="{Binding Ignored}" PlaceholderText="Package names: Contoso.*, Fabrikam" ToolTip.Tip="With commas; * matches any text" />
+                                            <Expander Header="More options" HorizontalAlignment="Stretch" Margin="0,6,0,0">
+                                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                                        <TextBlock Grid.Row="0" Classes="Hint" Text="Folders" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Text="{Binding Folders}" PlaceholderText="/"
+                                                 ToolTip.Tip="Where the solution, global.json or Dockerfile is, from the root: / is the root. Several, with commas." />
+                                        <TextBlock Grid.Row="1" Classes="Hint" Text="Labels" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding Labels}" PlaceholderText="dependencies"
+                                                 ToolTip.Tip="Labels for its pull requests, with commas. They must exist in the repository. Empty: the ones GitHub adds." />
+                                        <TextBlock Grid.Row="2" Classes="Hint" Text="Assign to" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Text="{Binding Assignees}" PlaceholderText="GitHub user names"
+                                                 ToolTip.Tip="Who the pull requests are assigned to, with commas" />
+                                        <TextBlock Grid.Row="3" Classes="Hint" Text="Target branch" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding TargetBranch}" PlaceholderText="the default branch"
+                                                 ToolTip.Tip="The branch the pull requests go to. With one set, these options no longer apply to security updates." />
+                                        <TextBlock Grid.Row="4" Classes="Hint" Text="Commit prefix" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="4" Grid.Column="1" Margin="0,3" Text="{Binding CommitPrefix}" PlaceholderText="chore"
+                                                 ToolTip.Tip="Text at the start of the commit messages and pull request titles" />
+                                    </Grid>
+                                            </Expander>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="Small" HorizontalAlignment="Left" Margin="0,10,0,0" Command="{Binding UseForAllCommand}" IsVisible="{Binding HasSeveral}"
+                                    ToolTip.Tip="Gives every check the schedule, pull requests, limit and waiting days of this one">Use the same schedule and pull requests for all</Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="Card" Padding="14,8">
+                <TabControl Classes="Pages" Padding="0,10,0,0">
+                    <TabItem Header="When it runs">
+                        <ScrollViewer>
+                            <StackPanel Spacing="10" Margin="0,0,10,0">
+                                <Border Classes="Banner" Margin="0">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Classes="Hint" Text="Next time" />
+                                        <TextBlock Classes="Title" Text="{Binding NextText}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding NextWhat}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <TextBlock Text="{Binding MonthText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding PreviousMonthCommand}" AutomationProperties.Name="Previous month" ToolTip.Tip="Previous month">‹</Button>
+                                    <Button Grid.Column="2" Classes="Small" Margin="4,0,0,0" Command="{Binding NextMonthCommand}" AutomationProperties.Name="Next month" ToolTip.Tip="Next month">›</Button>
+                                </Grid>
+                                <StackPanel Spacing="2">
+                                    <ItemsControl ItemsSource="{x:Static vm:DependabotViewModel.WeekDays}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String"><TextBlock Classes="Hint" FontSize="11" Text="{Binding}" HorizontalAlignment="Center" /></DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding Days}">
+                                        <ItemsControl.Styles>
+                                            <Style Selector="Border.Day">
+                                                <Setter Property="Height" Value="30" />
+                                                <Setter Property="Margin" Value="2" />
+                                                <Setter Property="CornerRadius" Value="6" />
+                                                <Setter Property="BorderThickness" Value="1.5" />
+                                                <Setter Property="BorderBrush" Value="Transparent" />
+                                                <Setter Property="Background" Value="Transparent" />
+                                            </Style>
+                                            <Style Selector="Border.Day.today"><Setter Property="BorderBrush" Value="{DynamicResource InputBorderHoverBrush}" /></Style>
+                                            <Style Selector="Border.Day.runs"><Setter Property="Background" Value="{DynamicResource BadgeInfoBrush}" /></Style>
+                                            <Style Selector="Border.Day.runs > TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                                <Setter Property="FontWeight" Value="Bold" />
+                                            </Style>
+                                            <Style Selector="Border.Day.other"><Setter Property="Opacity" Value="0.4" /></Style>
+                                        </ItemsControl.Styles>
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:DependabotDay">
+                                                <Border Classes="Day" Classes.today="{Binding IsToday}" Classes.runs="{Binding Runs}" Classes.other="{Binding !IsInMonth}" ToolTip.Tip="{Binding Tip}">
+                                                    <TextBlock Text="{Binding Number}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <TextBlock Classes="Section" Text="NEXT RUNS" Margin="0,4,0,0" IsVisible="{Binding HasRuns}" />
+                                <ItemsControl ItemsSource="{Binding NextRuns}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DependabotRunRow">
+                                            <Grid ColumnDefinitions="118,60,*" Margin="0,2">
+                                                <TextBlock Text="{Binding Day}" FontWeight="SemiBold" FontSize="12.5" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Time}" FontSize="12.5" />
+                                                <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding What}" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="Hint" Text="{Binding ZoneText}" TextWrapping="Wrap" />
+                                <TextBlock Classes="Section" Text="GOOD TO KNOW" Margin="0,4,0,0" />
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="• It starts once the file is pushed to the default branch (usually main), and GitHub checks then for the first time." />
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="• A run that finds nothing new opens no pull request." />
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="• Security updates don&apos;t follow this calendar: with them on in the repository&apos;s settings, they come when a vulnerability is known." />
+                                <Button Classes="Small" HorizontalAlignment="Left" IsVisible="{Binding IsOnGitHub}" Command="{Binding OpenPathCommand}" CommandParameter="{Binding GitHubPage}"
+                                        ToolTip.Tip="The Dependabot page of this repository: the last runs, their logs, and Check for updates to run it now">Last runs and run now, on GitHub</Button>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="dependabot.yml">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Top" Classes="Toolbar" Margin="0,0,0,8">
+                                <Button Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Text}">Copy</Button>
+                                <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="https://docs.github.com/code-security/reference/supply-chain-security/dependabot-options-reference"
+                                        ToolTip.Tip="Every option of the file, in GitHub&apos;s docs">GitHub docs</Button>
+                            </WrapPanel>
+                            <hub:CodeEditor Text="{Binding Text, Mode=TwoWay}" Language="Yaml" PlaceholderText="No dependabot.yml yet" />
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
