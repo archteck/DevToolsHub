@@ -440,8 +440,8 @@ public sealed class HubV110Tests : IDisposable
         vm.EntriesAppended += (_, _) => appended++;
         vm.Follow = true;
         File.AppendAllText(path, """{"@t":"2026-12-20T11:00:01Z","@mt":"Live"}""" + "\n");
-        await WaitUntil(() => vm.Entries.Count == 2);
-        Assert.True(appended > 0);
+        // The event comes just after the list has the new entries.
+        await WaitUntil(() => vm.Entries.Count == 2 && appended > 0);
         vm.ClearCommand.Execute(null);
         Assert.False(vm.Follow);
         Assert.False(vm.CanFollow);

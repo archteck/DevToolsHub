@@ -46,9 +46,11 @@ public sealed class ClosedToolsTests : IDisposable
         await File.WriteAllTextAsync(path, Line(0), TestContext.Current.CancellationToken);
         var vm = new JsonLogsViewModel(TestHost.Memory()) { FollowInterval = TimeSpan.FromMilliseconds(20) };
         await vm.OpenFilesAsync([path]);
+        var appended = 0;
+        vm.EntriesAppended += (_, _) => appended++;
         vm.Follow = true;
         await File.AppendAllTextAsync(path, Line(1), TestContext.Current.CancellationToken);
-        for (var i = 0; i < 200 && vm.Entries.Count < 2; i++)
+        for (var i = 0; i < 200 && (vm.Entries.Count < 2 || appended == 0); i++)
         {
             await Task.Delay(25, TestContext.Current.CancellationToken);
         }
