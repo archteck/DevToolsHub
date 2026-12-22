@@ -13,7 +13,7 @@ public enum HubLogLevel
 /// <summary>
 /// The hub's log: one text file a day in the app data folder (DevToolsHub/logs), kept for 14 days.
 /// For what a tool does in the background (builds, test runs), to look at when something goes wrong.
-/// Never write secret values here.
+/// Never write secret values here; what looks like one in a program's output is hidden (<see cref="LogRedactor"/>).
 /// </summary>
 public static class HubLog
 {
@@ -29,7 +29,7 @@ public static class HubLog
     {
         var now = DateTime.Now;
         var line = string.Create(CultureInfo.InvariantCulture,
-            $"{now:yyyy-MM-dd HH:mm:ss.fff} [{LevelText(level)}] {source}: {message}{Environment.NewLine}");
+            $"{now:yyyy-MM-dd HH:mm:ss.fff} [{LevelText(level)}] {source}: {LogRedactor.Redact(message)}{Environment.NewLine}");
         lock (s_gate)
         {
             try

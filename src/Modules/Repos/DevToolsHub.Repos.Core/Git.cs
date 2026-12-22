@@ -38,7 +38,9 @@ public sealed class GitRunner : IGitRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var argument in (string[])["-c", "core.quotepath=off", "-c", "color.ui=false", .. arguments])
+        // core.fsmonitor and gpg.program name a program in the repository's own config: a folder copied from someone else
+        // (not a clone, which never brings its config) could use them to run something on a plain "git status".
+        foreach (var argument in (string[])["-c", "core.quotepath=off", "-c", "color.ui=false", "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", .. arguments])
         {
             start.ArgumentList.Add(argument);
         }

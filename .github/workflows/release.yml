@@ -6,8 +6,13 @@ on:
             - 'v*' # e.g. v1.0.0
     workflow_dispatch:
 
+# Only the release job may write to the repository: the builds run code from packages
 permissions:
-    contents: write
+    contents: read
+
+env:
+    DOTNET_CLI_TELEMETRY_OPTOUT: 1
+    AVALONIA_TELEMETRY_OPTOUT: 1
 
 jobs:
     build:
@@ -74,6 +79,8 @@ jobs:
     release:
         needs: build
         runs-on: ubuntu-latest
+        permissions:
+            contents: write
         # !cancelled(): publica com os binários que compilaram, mesmo que um dos builds tenha falhado
         if: ${{ !cancelled() && github.repository == 'archteck/DevToolsHub' && startsWith(github.ref, 'refs/tags/') }}
         steps:
@@ -95,7 +102,7 @@ jobs:
                   done
 
             - name: Create Release
-              uses: softprops/action-gh-release@v3
+              uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0, fixed: this job can write to the repository
               with:
                   token: ${{ secrets.GITHUB_TOKEN }}
                   files: ./artifacts/**/*.zip

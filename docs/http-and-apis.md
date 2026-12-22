@@ -16,7 +16,7 @@ Opens, edits (with colours) and sends the requests of `.http` files, in the Visu
 
 ## API client generator
 
-A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json`, remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app.
+A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json` (Refresh empties the output folder first, so it asks and lists the files Kiota didn't write), remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app.
 
 ![API client generator](images/kiota.png)
 
