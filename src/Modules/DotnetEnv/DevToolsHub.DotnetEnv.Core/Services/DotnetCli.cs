@@ -129,6 +129,8 @@ public sealed class DotnetCli : IDotnetCli
         start.Environment["DOTNET_NOLOGO"] = "1";
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1";
+        // MSBuild leaves helper processes waiting for the next build: they would outlive the app.
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         DotnetTools.Prepare(start);
         return start;
     }
