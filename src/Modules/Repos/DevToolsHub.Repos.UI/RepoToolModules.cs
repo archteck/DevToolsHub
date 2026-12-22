@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool()];
 }
@@ -28,6 +28,25 @@ public sealed class GitReposTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["git", "repository", "repo", "branch", "pull", "fetch", "status", "changes", "commit", "history", "log", "diff"];
 
     public object CreateViewModel(IToolHost host) => new GitReposViewModel(host, new GitRepositories(new GitRunner()));
+}
+
+public sealed class PrCheckTool : IToolModule
+{
+    public string Id => "pr-check";
+
+    public string Title => "Ready for a PR";
+
+    public string Description => "Build, tests, formatting, vulnerable packages and forgotten secrets of a repository in one go, before you open the pull request";
+
+    public ToolGroup Group => ToolGroup.Repositories;
+
+    public string Badge => "PR";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["pull request", "pr", "check", "verify", "ci", "build", "test", "dotnet format", "vulnerable", "vulnerabilities", "secrets", "before commit"];
+
+    public object CreateViewModel(IToolHost host) =>
+        new PrCheckViewModel(host, new PrChecker(new GitRunner(), new DevToolsHub.DotnetEnv.Core.Services.DotnetCli()));
 }
 
 public sealed class SecretScanTool : IToolModule
