@@ -902,7 +902,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         Migrations.ToDictionary(m => m.Id, m => m.State, StringComparer.Ordinal);
 
     private async Task<bool> AskAsync(string title, string message, string confirm) =>
-        Confirm is null || await Confirm(title, message, confirm);
+        Confirm is not null && await Confirm(title, message, confirm);
 
     /// <summary>Writes the generated script to <paramref name="path"/>.</summary>
     public async Task SaveScriptAsync(string path)

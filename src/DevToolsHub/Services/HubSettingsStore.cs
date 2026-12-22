@@ -66,6 +66,7 @@ public sealed class HubSettingsStore : ISettingsStore
     private readonly Lock _lock = new();
     private readonly string _filePath;
     private JsonObject? _root;
+    private bool _readOnly;
 
     public HubSettingsStore(string? filePath = null) => _filePath = filePath ?? DefaultPath;
 
@@ -141,14 +142,39 @@ public sealed class HubSettingsStore : ISettingsStore
         {
             return File.Exists(_filePath) && JsonNode.Parse(File.ReadAllText(_filePath)) is JsonObject root ? root : [];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
+            // Broken by hand or by a crash: start again, but keep what was there.
+            KeepBroken();
             return [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // In use by something else right now: work without it, and never write over what wasn't read.
+            _readOnly = true;
+            return [];
+        }
+    }
+
+    private void KeepBroken()
+    {
+        try
+        {
+            File.Copy(_filePath, _filePath + ".broken", overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _readOnly = true;
         }
     }
 
     private void Save()
     {
+        if (_readOnly)
+        {
+            return;
+        }
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);

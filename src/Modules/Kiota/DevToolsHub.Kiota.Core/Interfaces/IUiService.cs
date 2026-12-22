@@ -9,6 +9,9 @@ public interface IUiService
     Task<bool> OpenFolderInFileManagerAsync(string path);
     Task CopyToClipboardAsync(string text);
 
+    /// <summary>Asks before something that can't be undone; true when the user confirmed.</summary>
+    Task<bool> ConfirmAsync(string title, string message, string confirm);
+
     /// <summary>
     /// Shows the endpoint picker, ticked from the current include/exclude patterns; returns the new patterns,
     /// or null when cancelled.

@@ -68,7 +68,7 @@ public sealed class NuGetConfigReaderTests : IDisposable
     public void ClearDropsEarlierSourcesAndEnvironmentValuesAreExpanded()
     {
         var user = _temp.Write("user/NuGet.Config", """
-            <configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>
+            <configuration><packageSources><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /><add key="Mine" value="https://pkgs.company.test/other/index.json" /></packageSources></configuration>
             """);
         _temp.Write("repo/NuGet.Config", """
             <configuration>
@@ -96,12 +96,15 @@ public sealed class NuGetConfigReaderTests : IDisposable
     [Fact]
     public void CredentialsCanComeFromTheEnvironmentLikeNuGet()
     {
+        var user = _temp.Write("user/NuGet.Config", """
+            <configuration><packageSources><add key="Mine" value="https://pkgs.company.test/other/index.json" /></packageSources></configuration>
+            """);
         _temp.Write("repo/nuget.config", """
             <configuration><packageSources><add key="Company" value="https://pkgs.company.test/feed/index.json" /></packageSources></configuration>
             """);
         _env["NuGetPackageSourceCredentials_Company"] = "Username=ci;Password=pat-ci";
 
-        var source = Assert.Single(Reader().ForDirectory(_temp.Create("repo")).Sources, s => s.Name == "Company");
+        var source = Assert.Single(Reader(user).ForDirectory(_temp.Create("repo")).Sources, s => s.Name == "Company");
 
         Assert.Equal("ci", source.Credentials!.Username);
         Assert.Equal("pat-ci", source.Credentials.Password);

@@ -87,7 +87,7 @@ public sealed class DialogService(Func<TopLevel?> topLevel, Func<string?>? works
 
         return Directory.Exists(path)
             ? await top.Launcher.LaunchDirectoryInfoAsync(new DirectoryInfo(path))
-            : File.Exists(path) && await top.Launcher.LaunchFileInfoAsync(new FileInfo(path));
+            : File.Exists(path) && !ProgramFiles.IsProgram(path) && await top.Launcher.LaunchFileInfoAsync(new FileInfo(path));
     }
 
     private static List<FilePickerFileType>? ToFileTypes(IReadOnlyList<FileFilter>? filters) =>
