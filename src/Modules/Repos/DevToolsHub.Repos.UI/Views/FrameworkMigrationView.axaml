@@ -1,0 +1,145 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.FrameworkMigrationView"
+             x:DataType="vm:FrameworkMigrationViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Read the projects and the code (F5)">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasSolutions}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
+                <TextBlock Classes="Title" Text=".NET Framework migration" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to see the solutions still on .NET Framework: what is in the way of modern .NET in each project, with the lines it is on, and which project to start with. It only reads: no file is changed. For projects already on modern .NET, use .NET upgrade." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasSolutions}">
+            <hub:PaneSplitter Grid.Column="3" Key="FrameworkMigration" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="SOLUTIONS" Margin="12,6,12,6" />
+                    <ListBox Classes="Plain" ItemsSource="{Binding Solutions}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MigrationSolutionRowViewModel">
+                                <StackPanel Margin="4,3" Spacing="2" ToolTip.Tip="{Binding Solution.Path}">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding FolderText}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountText}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                        <TextBlock Classes="Section" Text="IN THIS ORDER" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding CopyPlanCommand}" ToolTip.Tip="Every project, its steps and what is in the way, as a Markdown checklist">Copy the plan</Button>
+                    </Grid>
+                    <Border DockPanel.Dock="Top" Classes="CodeBox" Padding="10" Margin="0,0,0,8">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding StartText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding WhyText}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Hint" FontSize="12" Text="{Binding TotalsText}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Hint" FontSize="12" Text="{Binding NotReadText}" IsVisible="{Binding HasNotRead}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MigrationProjectRowViewModel">
+                                <Grid ColumnDefinitions="28,*,Auto" Margin="0,3">
+                                    <TextBlock Classes="Hint" Text="{Binding Number}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding InfoText}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="Pill" VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="{Binding LevelTip}"
+                                            Classes.warn="{Binding LevelClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                            Classes.bad="{Binding LevelClass, Converter={x:Static vm:Converters.IsBad}}"
+                                            Classes.info="{Binding LevelClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                        <TextBlock Text="{Binding LevelText}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="4" Classes="Card" Padding="14,12" IsVisible="{Binding HasProject}">
+                <ScrollViewer>
+                    <StackPanel Spacing="6" Margin="0,0,14,0" DataContext="{Binding SelectedProject}" x:DataType="vm:MigrationProjectRowViewModel">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding TargetText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Hint" Text="{Binding DependsOnText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Hint" Text="{Binding UsedByText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Section" Text="STEPS" Margin="0,8,0,0" />
+                        <ItemsControl ItemsSource="{Binding Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MigrationStepViewModel">
+                                    <Grid ColumnDefinitions="22,*" Margin="0,0,0,4">
+                                        <TextBlock Classes="Hint" Text="{Binding Number}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="Section" Text="{Binding FindingsTitle}" Margin="0,8,0,0" />
+                        <ItemsControl ItemsSource="{Binding Findings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MigrationFindingViewModel">
+                                    <Border Classes="CodeBox" Padding="10" Margin="0,0,0,8">
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                <Border Grid.Column="1" Classes="Pill" VerticalAlignment="Top" Margin="8,0,0,0" ToolTip.Tip="{Binding LevelTip}"
+                                                        Classes.warn="{Binding LevelClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                        Classes.bad="{Binding LevelClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                        Classes.info="{Binding LevelClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                                    <TextBlock Text="{Binding LevelText}" />
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Classes="Hint" Text="{Binding Advice}" TextWrapping="Wrap" />
+                                            <TextBlock Classes="Mono" FontSize="11.5" Text="{Binding BecauseText}" IsVisible="{Binding HasBecause}" TextWrapping="Wrap" />
+                                            <ItemsControl ItemsSource="{Binding Spots}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:FileSpotViewModel">
+                                                        <Button Classes="Small Subtle" Padding="0,1" CommandParameter="{Binding}" ToolTip.Tip="Open it in your editor"
+                                                                Command="{Binding $parent[v:FrameworkMigrationView].((vm:FrameworkMigrationViewModel)DataContext).OpenSpotCommand}">
+                                                            <TextBlock Classes="Mono" FontSize="11.5" Foreground="{DynamicResource AccentTextBrush}" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" />
+                                            <Button Classes="Small" IsVisible="{Binding HasUrl}" CommandParameter="{Binding Url}"
+                                                    Command="{Binding $parent[v:FrameworkMigrationView].((vm:FrameworkMigrationViewModel)DataContext).OpenPathCommand}">Microsoft docs</Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

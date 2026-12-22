@@ -210,7 +210,7 @@ public static partial class DotnetUpgrade
         }
     }
 
-    private static bool IsComment(string text, int index)
+    internal static bool IsComment(string text, int index)
     {
         var start = index == 0 ? 0 : text.LastIndexOf('\n', index - 1) + 1;
         var line = text.AsSpan(start, index - start).TrimStart();
@@ -511,7 +511,7 @@ public static partial class DotnetUpgrade
             && p.TargetFrameworks.All(f => CentralPackages.FrameworkVersion(f) is null && !f.StartsWith("netstandard", StringComparison.OrdinalIgnoreCase))).ToList();
         if (old.Count > 0)
         {
-            tasks.Add(new(".NET Framework projects stay as they are", "Moving to modern .NET is a migration, not a new version number: Microsoft's upgrade guide has the steps.",
+            tasks.Add(new(".NET Framework projects stay as they are", "Moving to modern .NET is a migration, not a new version number: the .NET Framework migration tool shows what is in the way, and which project to start with.",
                 "https://learn.microsoft.com/dotnet/core/porting/", [.. old.Select(p => $"{p.Name} ({string.Join(", ", p.TargetFrameworks)})")], []));
         }
 
