@@ -19,7 +19,7 @@ public sealed class GitReposTool : IToolModule
 
     public string Title => "Git repositories";
 
-    public string Description => "Branch, uncommitted changes, ahead and behind of every repository in the workspace, and pull them all";
+    public string Description => "Branches, uncommitted changes, ahead and behind of every repository in the workspace; switch branch and pull them all";
 
     public ToolGroup Group => ToolGroup.Repositories;
 

@@ -165,11 +165,15 @@ public sealed record GitStatus(
     }
 }
 
-/// <summary>The git commands of the repositories tool. Nothing here changes work in progress: pull is fast-forward only.</summary>
+/// <summary>
+/// The git commands of the repositories tool. Nothing here changes work in progress: pull is fast-forward only,
+/// switching branch needs a clean work tree, and only merged branches are deleted.
+/// </summary>
 public sealed class GitRepositories(IGitRunner git)
 {
     private static readonly TimeSpan s_local = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_network = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan s_checkout = TimeSpan.FromMinutes(10);
 
     public async Task<RepoState> StatusAsync(string repository, CancellationToken cancellationToken = default)
     {
@@ -195,7 +199,117 @@ public sealed class GitRepositories(IGitRunner git)
             subject = text.Trim();
         }
 
-        return new RepoState(parsed, when, subject, null);
+        var refs = await git.RunAsync(repository, ["for-each-ref", "--format=%(refname)%1f%(symref)", "refs/heads", "refs/remotes"], s_local, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> branches = refs is { Success: true }
+            ? [.. refs.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Where(l => l.EndsWith('\u001f')).Select(l => l.TrimEnd('\u001f'))]
+            : [];
+        return new RepoState(parsed, when, subject, null) { BranchRefs = branches };
+    }
+
+    /// <summary>Every local and remote branch: upstream, last commit, and whether the default branch already has it.</summary>
+    public async Task<BranchList> BranchesAsync(string repository, CancellationToken cancellationToken = default)
+    {
+        var refs = await git.RunAsync(repository, ["for-each-ref", "--format=" + GitBranchParser.Format, "refs/heads", "refs/remotes"], s_local, cancellationToken).ConfigureAwait(false);
+        if (refs is not { Success: true })
+        {
+            return BranchList.Failed(refs?.FirstLine ?? "git isn't installed, or isn't on PATH.");
+        }
+
+        var remotes = await git.RunAsync(repository, ["remote"], s_local, cancellationToken).ConfigureAwait(false);
+        var branches = GitBranchParser.Parse(refs.Output,
+            remotes is { Success: true } ? remotes.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : []);
+        var head = await git.RunAsync(repository, ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], s_local, cancellationToken).ConfigureAwait(false);
+        if (GitBranchParser.DefaultRef(head is { Success: true } ? head.Output : string.Empty, branches) is not { } defaultRef)
+        {
+            return new BranchList(branches, null, null);
+        }
+
+        var merged = await git.RunAsync(repository, ["for-each-ref", "--merged=" + defaultRef, "--format=%(refname)", "refs/heads", "refs/remotes"], s_local, cancellationToken).ConfigureAwait(false);
+        var mergedRefs = merged is { Success: true }
+            ? merged.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var defaultBranch = branches.First(b => b.FullRef == defaultRef);
+        return new BranchList(
+            [.. branches.Select(b =>
+            {
+                var isDefault = b.FullRef == defaultRef || (!b.IsRemote && b.Name == defaultBranch.LocalName);
+                return b with { IsDefault = isDefault, IsMerged = !isDefault && mergedRefs.Contains(b.FullRef) };
+            })],
+            defaultBranch.Name, null);
+    }
+
+    /// <summary>
+    /// <c>git switch</c>, only with no uncommitted changes (read again now, not as of the last scan).
+    /// A branch that is only on a remote gets a local one that follows it.
+    /// </summary>
+    public async Task<BranchOutcome> SwitchAsync(string repository, GitBranch branch, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        var status = await git.RunAsync(repository, ["status", "--porcelain=v2", "--branch"], s_local, cancellationToken).ConfigureAwait(false);
+        if (status is not { Success: true })
+        {
+            return new BranchOutcome(false, status?.FirstLine ?? "git isn't installed.");
+        }
+
+        if (WhyNotSwitch(branch, GitStatus.Parse(status.Output)) is { } reason)
+        {
+            return new BranchOutcome(false, reason);
+        }
+
+        IReadOnlyList<string> arguments = branch.IsRemote
+            ? ["switch", "--quiet", "--track", "--create", branch.LocalName, branch.FullRef]
+            : ["switch", "--quiet", "--no-guess", branch.Name];
+        // A big repository takes a while to write its files, and stopping git half way would leave them mixed.
+        var result = await git.RunAsync(repository, arguments, s_checkout, cancellationToken).ConfigureAwait(false);
+        return result is { Success: true }
+            ? new BranchOutcome(true, $"Switched to {branch.LocalName}.")
+            : new BranchOutcome(false, result?.FirstLine ?? "git isn't installed.");
+    }
+
+    /// <summary>Why a branch can't be switched to, or null when it can.</summary>
+    public static string? WhyNotSwitch(GitBranch branch, GitStatus? status)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        return (branch, status) switch
+        {
+            ({ IsCurrent: true }, _) => "Already on this branch.",
+            ({ OtherWorktree: { } folder }, _) => $"Open in another worktree: {folder}",
+            (_, null) => "The repository's status couldn't be read.",
+            (_, { Conflicts: > 0 }) => "Has merge conflicts.",
+            (_, { Uncommitted: > 0 }) => "Has uncommitted changes: commit or stash them first.",
+            _ => null,
+        };
+    }
+
+    /// <summary><c>git branch -d</c> on a merged local branch: git itself refuses when commits would be lost.</summary>
+    public async Task<BranchOutcome> DeleteAsync(string repository, GitBranch branch, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        if (WhyNotDelete(branch) is { } reason)
+        {
+            return new BranchOutcome(false, reason);
+        }
+
+        var result = await git.RunAsync(repository, ["branch", "-d", branch.Name], s_local, cancellationToken).ConfigureAwait(false);
+        return result is { Success: true }
+            ? new BranchOutcome(true, $"Deleted {branch.Name} (it was at {branch.Hash}).")
+            : new BranchOutcome(false, result?.FirstLine ?? "git isn't installed.");
+    }
+
+    /// <summary>Why a branch can't be deleted here, or null when it can.</summary>
+    public static string? WhyNotDelete(GitBranch branch)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        return branch switch
+        {
+            { IsRemote: true } => "Only on the remote.",
+            { IsCurrent: true } => "It is the current branch.",
+            { IsDefault: true } => "It is the default branch.",
+            { OtherWorktree: { } folder } => $"Open in another worktree: {folder}",
+            { IsMerged: false } => "It has commits that aren't in the default branch.",
+            _ => null,
+        };
     }
 
     /// <summary><c>git fetch --all --prune</c>: updates ahead/behind without touching the work tree.</summary>
@@ -242,6 +356,9 @@ public sealed class GitRepositories(IGitRunner git)
 
 public sealed record RepoState(GitStatus? Status, DateTimeOffset? LastCommit, string? LastSubject, string? Error)
 {
+    /// <summary>The full names of every branch, local (refs/heads/...) and remote (refs/remotes/...).</summary>
+    public IReadOnlyList<string> BranchRefs { get; init; } = [];
+
     public static RepoState Failed(string error) => new(null, null, null, error);
 }
 

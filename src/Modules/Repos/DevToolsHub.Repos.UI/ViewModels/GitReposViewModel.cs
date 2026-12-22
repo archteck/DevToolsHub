@@ -34,6 +34,20 @@ public sealed partial class RepoRowViewModel(string path, string name) : Observa
     [ObservableProperty]
     private bool _isWorking;
 
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(BranchCountText), nameof(HasBranchCount))]
+    private IReadOnlyList<string> _branchRefs = [];
+
+    public bool HasBranchCount => BranchRefs.Count > 0;
+
+    public string BranchCountText
+    {
+        get
+        {
+            var local = BranchRefs.Count(b => b.StartsWith("refs/heads/", StringComparison.Ordinal));
+            return $"{local} local · {BranchRefs.Count - local} remote";
+        }
+    }
+
     public bool HasError => Error is not null;
 
     public bool HasNote => !string.IsNullOrEmpty(Note);
@@ -99,12 +113,13 @@ public sealed partial class RepoRowViewModel(string path, string name) : Observa
 
     public string PullTip => Status is { } s ? GitRepositories.WhyNotPull(s) ?? "git pull --ff-only" : string.Empty;
 
-    /// <summary>For the filter box: name, branch and path.</summary>
+    /// <summary>For the filter box: name, path and any of its branches, not only the current one.</summary>
     public bool Matches(string text) =>
         text.Length == 0
         || Name.Contains(text, StringComparison.OrdinalIgnoreCase)
         || Branch.Contains(text, StringComparison.OrdinalIgnoreCase)
-        || Path.Contains(text, StringComparison.OrdinalIgnoreCase);
+        || Path.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || BranchRefs.Any(b => GitBranchParser.ShortName(b).Contains(text, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>Every git repository under the workspace, with fetch and a careful "pull all".</summary>
@@ -278,8 +293,13 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
         var state = await git.StatusAsync(row.Path).ConfigureAwait(true);
         row.Status = state.Status;
         row.Error = state.Error;
+        row.BranchRefs = state.BranchRefs;
         row.LastSubject = state.LastSubject ?? string.Empty;
         row.LastCommitText = state.LastCommit is { } when ? Ago(when) : string.Empty;
+        if (row == SelectedRepository)
+        {
+            await LoadBranchesAsync(row).ConfigureAwait(true);
+        }
     }
 
     private string Ago(DateTimeOffset when)
@@ -321,10 +341,29 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
             return;
         }
 
-        Repositories.Clear();
-        foreach (var row in shown)
+        // Clearing the list takes the selection with it: put it back, or show the first repository's branches.
+        var selected = SelectedRepository;
+        _isFiltering = true;
+        try
         {
-            Repositories.Add(row);
+            Repositories.Clear();
+            foreach (var row in shown)
+            {
+                Repositories.Add(row);
+            }
+        }
+        finally
+        {
+            _isFiltering = false;
+        }
+
+        SelectedRepository = shown.FirstOrDefault(r => r == selected)
+            ?? shown.FirstOrDefault(r => r.Path == selected?.Path)
+            ?? shown.FirstOrDefault();
+        if (SelectedRepository is null)
+        {
+            // The view may have cleared the selection above, so there was no change to react to.
+            ClearBranches();
         }
     }
 

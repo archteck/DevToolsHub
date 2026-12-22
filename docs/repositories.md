@@ -13,9 +13,14 @@ Tools that look at every git repository under the workspace folder at once.
 
 ## Git repositories
 
-Every git repository under the workspace folder in one list: branch and upstream, staged, changed and new files, how far it is ahead or behind, and its last commit. Filter to the ones with changes, behind, ahead or not on `main`. **Fetch all** runs `git fetch --all --prune` everywhere; **Pull all** runs `git pull --ff-only` only in the repositories that are behind with no uncommitted changes and no local commits, and says on each row why the others were left alone. Uses the `git` on your PATH and never asks for a password.
+Every git repository under the workspace folder in one list: branch and upstream, how many branches it has, staged, changed and new files, how far it is ahead or behind, and its last commit. Filter to the ones with changes, behind, ahead or not on `main`, or type a branch name to find the repositories that have it. **Fetch all** runs `git fetch --all --prune` everywhere; **Pull all** runs `git pull --ff-only` only in the repositories that are behind with no uncommitted changes and no local commits, and says on each row why the others were left alone. Uses the `git` on your PATH and never asks for a password.
 
-![Every git repository of the workspace, with branch, changes and Pull all](images/git-repos.png)
+Select a repository to see its branches below: the local ones and the ones without a local branch yet, each with its upstream, commits to pull and push, and last commit. *merged* means everything in the branch is already in the default branch, and *gone* that its remote branch was deleted.
+
+- **Switch** changes to a branch, and **Check out** makes a local branch from a remote one. Both only run with no uncommitted changes.
+- **Delete** shows on merged local branches only and runs `git branch -d`, after asking. Branches on the remote are never touched.
+
+![The repositories of the workspace, and the branches of the selected one](images/git-repos.png)
 
 ## Forgotten secrets
 
