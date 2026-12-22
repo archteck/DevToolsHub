@@ -12,10 +12,10 @@
     <Product>DevToolsHub</Product>
     <!-- App versioning -->
     <!-- Set these to control the version shown in the app and used by the updater. -->
-    <Version>1.22.0</Version>
-    <AssemblyVersion>1.22.0.0</AssemblyVersion>
-    <FileVersion>1.22.0.0</FileVersion>
-    <InformationalVersion>1.22.0</InformationalVersion>
+    <Version>1.23.0</Version>
+    <AssemblyVersion>1.23.0.0</AssemblyVersion>
+    <FileVersion>1.23.0.0</FileVersion>
+    <InformationalVersion>1.23.0</InformationalVersion>
       <!-- Memory: a desktop app with a small heap. No background GC thread, a small gen0 budget and
          compaction that gives memory back keep the process near its live data (about 40 MB) instead
          of letting the GC hold on to 120+ MB it may need some day. -->
