@@ -12,9 +12,9 @@ public sealed class DotnetEnvModule : IToolModule
 
     public string Description => "See the installed SDKs and runtimes, which one each global.json picks, and remove the old ones";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.PackagesAndSdks;
 
-    public string Badge => "SDK";
+    public string Icon => "Sdks";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["dotnet", "sdk", "runtime", "global.json", "version", "uninstall", "rollforward", "environment"];

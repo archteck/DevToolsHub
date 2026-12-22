@@ -4,7 +4,7 @@
 
 - `src/DevToolsHub`: the shell. Side bar, search, favourites, theme, status bar, settings file, updates.
 - `src/DevToolsHub.Abstractions`: the contract with the modules (`IToolModule`, `IToolHost`, settings, dialogs, clipboard, status messages). No UI framework, no packages.
-- `src/DevToolsHub.Controls`: Avalonia controls the modules share: the code editor with colours (AvaloniaEdit) and the splitter between panes.
+- `src/DevToolsHub.Controls`: Avalonia controls the modules share: the code editor with colours (AvaloniaEdit), the splitter between panes, the icons, and the two pieces every tool that scans a folder uses: `ToolHeader`, which puts its buttons and summary in the title row of the window, and `FolderPicker`.
 - `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads and compares OpenAPI descriptions with Microsoft.OpenApi, test coverage keeps its history with EF Core and SQLite, the connection test uses Microsoft.Data.SqlClient, the endpoint map, the settings matrix, the EF Core migrations and the dependency injection check read C# with Roslyn).
 - `src/Modules/<Name>/DevToolsHub.<Name>.UI`: its view models and Avalonia views.
 - `external/AppKit`: shared updater and helpers ([archteck/AppKit](https://github.com/archteck/AppKit)), as a git submodule.
@@ -18,13 +18,15 @@ public sealed class PasswordGeneratorTool : IToolModule
     public string Title => "Password generator";
     public string Description => "Random passwords of the length and characters you choose";
     public ToolGroup Group => ToolGroup.Generate;
-    public string Badge => "**";
+    public string Icon => "Password";
     public IReadOnlyList<string> Keywords { get; } = ["password", "random", "secret"];
     public object CreateViewModel(IToolHost host) => new PasswordGeneratorViewModel(host);
 }
 ```
 
 The shell lists the modules in `ModuleCatalog` (no plugin loading), creates a module's view model the first time it's opened, and shows it with the view of the same name (`XxxViewModel` → `XxxView`).
+
+`Icon` is a name in `IconPaths.cs`, which holds the drawings of the [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) the app uses and nothing else. To add one, put it in the list in `tools/icons/generate.py` and run it.
 
 ## Building and testing
 

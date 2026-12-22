@@ -242,27 +242,6 @@ public partial class HttpFileView : UserControl
         return file?.TryGetLocalPath();
     }
 
-    private async void BrowseRoot_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is not { } vm)
-        {
-            return;
-        }
-
-        var options = new FolderPickerOpenOptions { Title = "Pick the folder with your .http files", AllowMultiple = false };
-        if (!string.IsNullOrWhiteSpace(vm.RootFolder) && Directory.Exists(vm.RootFolder))
-        {
-            options.SuggestedStartLocation = await Top!.StorageProvider.TryGetFolderFromPathAsync(vm.RootFolder);
-        }
-
-        var folders = await Top!.StorageProvider.OpenFolderPickerAsync(options);
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
-        {
-            vm.RootFolder = path;
-            vm.ScanCommand.Execute(null);
-        }
-    }
-
     private async void OpenFile_OnClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm)

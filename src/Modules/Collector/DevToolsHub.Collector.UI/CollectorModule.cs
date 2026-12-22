@@ -11,9 +11,9 @@ public sealed class CollectorModule : IToolModule
 
     public string Description => "Run the tests of a solution with coverage and open the HTML report, with the trend of each project";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "%";
+    public string Icon => "Coverage";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["coverage", "coverlet", "reportgenerator", "tests", "cobertura", "report", "collector"];

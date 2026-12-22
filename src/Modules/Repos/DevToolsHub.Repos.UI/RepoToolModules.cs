@@ -23,7 +23,7 @@ public sealed class GitReposTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "GIT";
+    public string Icon => "GitRepos";
 
     public IReadOnlyList<string> Keywords { get; } = ["git", "repository", "repo", "branch", "pull", "fetch", "status", "changes", "commit", "history", "log", "diff"];
 
@@ -40,7 +40,7 @@ public sealed class PrCheckTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "PR";
+    public string Icon => "PrCheck";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["pull request", "pr", "check", "verify", "ci", "build", "test", "dotnet format", "vulnerable", "vulnerabilities", "secrets", "before commit"];
@@ -59,7 +59,7 @@ public sealed class SecretScanTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "PWD";
+    public string Icon => "SecretScan";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["secret", "password", "connection string", "key", "token", "leak", "scan", "appsettings", "web.config", "security"];
@@ -77,7 +77,7 @@ public sealed class ProjectInventoryTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "INV";
+    public string Icon => "ProjectInventory";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["tfm", "target framework", "net8", "upgrade", "end of support", "csproj", "inventory", "sdk", "references", "projects"];
@@ -93,9 +93,9 @@ public sealed class SolutionConvertTool : IToolModule
 
     public string Description => "Every classic .sln in the workspace, converted to the XML .slnx with dotnet sln migrate";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Upgrade;
 
-    public string Badge => "SLN";
+    public string Icon => "SolutionConvert";
 
     public IReadOnlyList<string> Keywords { get; } = ["sln", "slnx", "solution", "migrate", "convert", "visual studio", "xml"];
 
@@ -110,9 +110,9 @@ public sealed class CentralPackagesTool : IToolModule
 
     public string Description => "Move package versions to Directory.Packages.props and shared properties to Directory.Build.props, change the target framework, write global.json";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.PackagesAndSdks;
 
-    public string Badge => "CPM";
+    public string Icon => "CentralPackages";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["central package management", "cpm", "directory.packages.props", "directory.build.props", "packageversion", "versions", "csproj", "nuget", "props",
@@ -129,9 +129,9 @@ public sealed class LaunchSettingsTool : IToolModule
 
     public string Description => "Profiles, URLs, environment and environment variables of each project's launchSettings.json";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "RUN";
+    public string Icon => "LaunchSettings";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["launchsettings", "launch settings", "profile", "environment variables", "aspnetcore_environment", "dotnet run", "iis express", "applicationurl", "env"];
@@ -149,7 +149,7 @@ public sealed class GitIgnoreTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "IGN";
+    public string Icon => "GitIgnore";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["gitignore", "ignore", "git", "dotnet new gitignore", "visual studio", "bin", "obj", "untrack", "rm --cached"];
@@ -165,9 +165,9 @@ public sealed class EditorConfigTool : IToolModule
 
     public string Description => "Formatting, code style, naming and analyzer severities of .NET, with the values each rule takes and an example";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "EC";
+    public string Icon => "EditorConfig";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["editorconfig", "code style", "formatting", "indent", "naming", "analyzers", "severity", "dotnet_diagnostic", "ide0055", "csharp_style", "dotnet format", "rules"];
@@ -183,9 +183,9 @@ public sealed class SettingsMatrixTool : IToolModule
 
     public string Description => "Every appsettings file of a project next to what its code reads and the Azure DevOps Library: what each environment lacks, and what nothing uses";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "ENV";
+    public string Icon => "SettingsMatrix";
 
     public IReadOnlyList<string> Keywords { get; } = ["appsettings", "environment", "library", "variable group", "missing", "unused", "compare", "azure devops", "configuration", "matrix",
          "ioptions", "iconfiguration", "getconnectionstring", "production"];
@@ -201,9 +201,9 @@ public sealed class StackTraceTool : IToolModule
 
     public string Description => "Paste a .NET exception: real method names without the async noise, and each line opens in your editor";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "ERR";
+    public string Icon => "StackTrace";
 
     public IReadOnlyList<string> Keywords { get; } = ["exception", "stack trace", "stacktrace", "error", "async", "crash", "callstack"];
 
@@ -218,9 +218,9 @@ public sealed class BuildOutputTool : IToolModule
 
     public string Description => "How much the bin and obj folders of the workspace take, and delete the ones you pick";
 
-    public ToolGroup Group => ToolGroup.Repositories;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "DEL";
+    public string Icon => "CleanOutput";
 
     public IReadOnlyList<string> Keywords { get; } = ["clean", "bin", "obj", "disk", "space", "delete", "build", "output"];
 
@@ -235,9 +235,9 @@ public sealed class DotnetUpgradeTool : IToolModule
 
     public string Description => "What to change to move a repository to a newer .NET, written for you, and the breaking changes that touch your code";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Upgrade;
 
-    public string Badge => "UP";
+    public string Icon => "DotnetUpgrade";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["upgrade", "migrate", "net8", "net11", "target framework", "breaking changes", "end of support", "global.json", "dotnet-ef", "version"];
@@ -254,9 +254,9 @@ public sealed class FrameworkMigrationTool : IToolModule
 
     public string Description => "What keeps a .NET Framework solution from modern .NET, project by project, and which one to move first";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Upgrade;
 
-    public string Badge => "FX";
+    public string Icon => "FrameworkMigration";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["migrate", "migration", "port", "porting", "net48", "net472", "legacy", "system.web", "web forms", "webforms", "wcf", "asmx", "packages.config", "web.config", "mvc 5", "modernize"];
@@ -272,9 +272,9 @@ public sealed class NuGetConfigTool : IToolModule
 
     public string Description => "Package sources of each repository, which packages may come from each one, and how long new versions wait";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.PackagesAndSdks;
 
-    public string Badge => "SRC";
+    public string Icon => "NuGetConfig";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["nuget.config", "nuget", "feed", "source", "package source mapping", "packagesourcemapping", "dependency confusion", "supply chain", "azure artifacts", "minpublishagehours", "security"];
@@ -290,9 +290,9 @@ public sealed class AzurePipelinesTool : IToolModule
 
     public string Description => "Create an azure-pipelines.yml for build, tests and deployment, and read what the ones you have do";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "YML";
+    public string Icon => "AzurePipelines";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["azure-pipelines.yml", "azure devops", "pipeline", "yaml", "ci", "cd", "build", "deploy", "library", "variable group", "iis", "windows service", "app service"];
@@ -310,7 +310,7 @@ public sealed class DependabotTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Repositories;
 
-    public string Badge => "DEP";
+    public string Icon => "Dependabot";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["dependabot", "dependabot.yml", "github", "update packages", "nuget", "github actions", "schedule", "calendar", "pull requests", "yaml"];
@@ -328,7 +328,7 @@ public sealed class EndpointMapTool : IToolModule
 
     public ToolGroup Group => ToolGroup.HttpAndApis;
 
-    public string Badge => "MAP";
+    public string Icon => "EndpointMap";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["endpoints", "routes", "routing", "authorize", "authorization", "allowanonymous", "requireauthorization", "minimal api", "controller", "blazor", "razor pages", "signalr", "security", "asp.net core"];
@@ -344,9 +344,9 @@ public sealed class InjectionCheckTool : IToolModule
 
     public string Description => "Services nobody registered and scoped services kept by singletons, before they fail while the app runs";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "DI";
+    public string Icon => "DependencyInjection";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["dependency injection", "di", "ioc", "services", "addscoped", "addsingleton", "addtransient", "lifetime", "captive dependency", "scoped", "singleton", "unable to resolve service", "hosted service", "worker", "windows service"];

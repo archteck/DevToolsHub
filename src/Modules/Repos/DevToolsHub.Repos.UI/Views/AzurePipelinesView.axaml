@@ -10,24 +10,18 @@
         <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
         <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
     </UserControl.KeyBindings>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
-                            ToolTip.Tip="Look for pipelines (F5)">Scan</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
-                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
-                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
-                </Grid>
-                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                        Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
+                <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
+                        ToolTip.Tip="Look for pipelines (F5)">Scan</Button>
+                <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                        ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
             </StackPanel>
-        </Border>
+        </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasFiles}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
                 <TextBlock Classes="Title" Text="Azure Pipelines" HorizontalAlignment="Center" />
@@ -79,6 +73,7 @@
                             <TextBlock Classes="Label" Text="Runs on" />
                             <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Agents}" SelectedItem="{Binding Agent}"
                                       ToolTip.Tip="A machine of Microsoft's, or your own agents. .NET Framework, WPF and Windows Forms need Windows" />
+                            <TextBlock Classes="Label" Text="Agent pool" IsVisible="{Binding IsOwnPool}" />
                             <TextBox Text="{Binding PoolName}" PlaceholderText="Name of the agent pool" IsVisible="{Binding IsOwnPool}" />
                             <CheckBox IsChecked="{Binding SdkFromGlobalJson}" IsVisible="{Binding HasGlobalJsonSdk}">
                                 <TextBlock Text="Use the SDK of global.json" />
@@ -107,17 +102,24 @@
                                     <DataTemplate x:DataType="vm:PipelineEnvironmentViewModel">
                                         <Border Classes="CodeBox" Padding="10" Margin="0,4,0,4">
                                             <StackPanel Spacing="6">
+                                                <TextBlock Classes="Label" Text="Environment" />
                                                 <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBox Text="{Binding Name}" PlaceholderText="Environment" ToolTip.Tip="The environment in Azure DevOps: approvals are set there" />
+                                                    <TextBox Text="{Binding Name}" PlaceholderText="Production" ToolTip.Tip="The environment in Azure DevOps: approvals are set there" />
                                                     <Button Grid.Column="1" Classes="Small Subtle" Margin="6,0,0,0" Content="✕" CommandParameter="{Binding}"
                                                             Command="{Binding $parent[ItemsControl].((vm:AzurePipelinesViewModel)DataContext).RemoveEnvironmentCommand}" ToolTip.Tip="Take this environment out" />
                                                 </Grid>
-                                                <TextBox Text="{Binding VariableGroup}" PlaceholderText="Library variable group" ToolTip.Tip="Its variables, for this environment only" />
+                                                <TextBlock Classes="Label" Text="Library variable group" />
+                                                <TextBox Text="{Binding VariableGroup}" PlaceholderText="None" ToolTip.Tip="Its variables, for this environment only" />
+                                                <TextBlock Classes="Label" Text="Branch that deploys here" />
                                                 <TextBox Text="{Binding Branch}" PlaceholderText="Any branch" ToolTip.Tip="Only this branch deploys here" />
+                                                <TextBlock Classes="Label" Text="Deploy to" />
                                                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:PipelineEnvironmentViewModel.Targets}" SelectedItem="{Binding Target}" />
-                                                <TextBox Text="{Binding TargetName}" PlaceholderText="{Binding TargetNameHint}" IsVisible="{Binding HasTargetName}" />
-                                                <TextBox Text="{Binding Folder}" PlaceholderText="Folder on the server" IsVisible="{Binding IsService}" />
-                                                <TextBox Text="{Binding ServiceConnection}" PlaceholderText="Azure service connection" IsVisible="{Binding IsAzure}" />
+                                                <TextBlock Classes="Label" Text="{Binding TargetNameHint}" IsVisible="{Binding HasTargetName}" />
+                                                <TextBox Text="{Binding TargetName}" IsVisible="{Binding HasTargetName}" />
+                                                <TextBlock Classes="Label" Text="Folder on the server" IsVisible="{Binding IsService}" />
+                                                <TextBox Text="{Binding Folder}" IsVisible="{Binding IsService}" />
+                                                <TextBlock Classes="Label" Text="Azure service connection" IsVisible="{Binding IsAzure}" />
+                                                <TextBox Text="{Binding ServiceConnection}" IsVisible="{Binding IsAzure}" />
                                                 <CheckBox IsChecked="{Binding FillAppSettings}" ToolTip.Tip="A variable called ConnectionStrings.Default fills ConnectionStrings: Default. The key has to be in the file already">
                                                     <TextBlock Text="Fill appsettings.json from the variables" TextWrapping="Wrap" />
                                                 </CheckBox>
@@ -153,5 +155,5 @@
                 </DockPanel>
             </Border>
         </Grid>
-    </DockPanel>
+    </Panel>
 </UserControl>

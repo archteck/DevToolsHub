@@ -9,25 +9,19 @@
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
         <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
     </UserControl.KeyBindings>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
-                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
-                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
-                            IsVisible="{Binding !IsScanning}"
-                            ToolTip.Tip="Read the projects (F5)">Scan</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
-                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
-                </Grid>
-                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                        Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
+                <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                        IsVisible="{Binding !IsScanning}"
+                        ToolTip.Tip="Read the projects (F5)">Scan</Button>
+                <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                        ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
             </StackPanel>
-        </Border>
+        </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
                 <TextBlock Classes="Title" Text="Central package management" HorizontalAlignment="Center" />
@@ -44,15 +38,15 @@
                             <DataTemplate x:DataType="vm:CentralRepoRowViewModel">
                                 <StackPanel Margin="4,3" Spacing="2">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Analysis.Root}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <Border Classes="Pill" VerticalAlignment="Center"
+                                    <WrapPanel>
+                                        <Border Classes="Pill" VerticalAlignment="Center" Margin="0,0,8,2"
                                                 Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
                                                 Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
                                                 Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
                                             <TextBlock Text="{Binding StateText}" />
                                         </Border>
                                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountsText}" VerticalAlignment="Center" />
-                                    </StackPanel>
+                                    </WrapPanel>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -185,5 +179,5 @@
                 </Grid>
             </Panel>
         </Grid>
-    </DockPanel>
+    </Panel>
 </UserControl>

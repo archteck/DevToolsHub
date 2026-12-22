@@ -3,10 +3,13 @@ namespace DevToolsHub.Abstractions;
 /// <summary>Where a tool is listed in the hub's side bar, in this order.</summary>
 public enum ToolGroup
 {
-    DotnetProject,
     Repositories,
+    PackagesAndSdks,
+    Configuration,
+    BuildAndDiagnose,
+    Upgrade,
     HttpAndApis,
-    WebServerAndSql,
+    DataAndSql,
     EncodeAndConvert,
     Generate,
     Text,
@@ -29,8 +32,8 @@ public interface IToolModule
 
     ToolGroup Group { get; }
 
-    /// <summary>One to three characters drawn on the tool's tile in the side bar: "64", "EF", "{ }".</summary>
-    string Badge { get; }
+    /// <summary>The name of the tool's icon, one of those listed in <c>tools/icons/generate.py</c>: "GitRepos", "Json".</summary>
+    string Icon { get; }
 
     /// <summary>Extra words for the search box.</summary>
     IReadOnlyList<string> Keywords { get; }

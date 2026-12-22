@@ -12,9 +12,9 @@ public sealed class PackagesModule : IToolModule
 
     public string Description => "Find outdated, vulnerable and deprecated packages in your repositories and update their versions";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.PackagesAndSdks;
 
-    public string Badge => "PKG";
+    public string Icon => "Packages";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["nuget", "packages", "outdated", "vulnerable", "deprecated", "update", "version", "cpm", "feed", "azure artifacts"];

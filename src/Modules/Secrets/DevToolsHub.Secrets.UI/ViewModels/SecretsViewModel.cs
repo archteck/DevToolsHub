@@ -124,6 +124,16 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
 
     // ---------------------------------------------------------------- scanning
 
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (await _host.Dialogs.PickFolderAsync("Pick the folder that holds your repositories", ProjectRoot) is { } path)
+        {
+            ProjectRoot = path;
+            await ScanCommand.ExecuteAsync(null);
+        }
+    }
+
     /// <summary>Forgets the folder: only the secret stores themselves stay listed.</summary>
     [RelayCommand]
     private async Task CloseFolderAsync()
@@ -166,7 +176,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         }
 
         IsBusy = true;
-        StatusMessage = root is null ? "Reading secret stores..." : $"Scanning {root} for projects...";
+        StatusMessage = string.Empty;
         try
         {
             var items = await Task.Run(() => BuildItems(root));
@@ -703,7 +713,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
     /// <summary>Messages also show in the hub's status toast.</summary>
     partial void OnStatusMessageChanged(string value)
     {
-        // The scan summary already shows under the list: don't repeat it in the status line.
+        // The tool's header shows the scan and its summary: don't repeat them in the status line.
         if (value.Length > 0 && value != "Ready." && value != ScanSummary)
         {
             _host.Notifier.ShowInfo(value);

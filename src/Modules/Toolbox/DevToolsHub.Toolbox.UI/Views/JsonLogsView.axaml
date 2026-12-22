@@ -55,54 +55,56 @@
             </StackPanel>
         </Border>
 
-        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasLog}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Logs as a table" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Files still being written can be opened, and followed as they grow." />
-            </StackPanel>
-        </Border>
+        <Panel>
+            <Border Classes="Card" Padding="24" IsVisible="{Binding !HasLog}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                    <TextBlock Classes="Title" Text="Logs as a table" HorizontalAlignment="Center" />
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Files still being written can be opened, and followed as they grow." />
+                </StackPanel>
+            </Border>
 
-        <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding HasLog}">
-            <hub:PaneSplitter Grid.Column="1" Key="JsonLogs" ResizeDirection="Columns" Background="Transparent" />
-            <Border Classes="Card" Padding="8">
-                <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="178,44,150,*" Margin="8,2,8,6">
-                        <TextBlock Classes="Section" Text="TIME" />
-                        <TextBlock Grid.Column="1" Classes="Section" Text="LEVEL" />
-                        <TextBlock Grid.Column="2" Classes="Section" Text="SOURCE" />
-                        <TextBlock Grid.Column="3" Classes="Section" Text="MESSAGE" />
-                    </Grid>
-                    <ListBox x:Name="EntryList" Classes="Plain" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="core:LogEntry">
-                                <Grid ColumnDefinitions="178,44,150,*">
-                                    <TextBlock Classes="Mono" FontSize="11" Text="{Binding Time}" VerticalAlignment="Center" />
-                                    <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarning}" HorizontalAlignment="Left" Padding="4,1">
-                                        <TextBlock Text="{Binding LevelText}" FontSize="10" />
-                                    </Border>
-                                    <TextBlock Grid.Column="2" Classes="Hint" FontSize="11" Text="{Binding ShortCategory}" ToolTip.Tip="{Binding Category}"
-                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <TextBlock Grid.Column="3" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
-            </Border>
-            <Border Grid.Column="2" Classes="Card" Padding="16,12">
-                <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-                        <TextBlock Classes="Section" Text="EVENT" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="Small" Margin="0,0,6,0" Command="{Binding CopyShownCommand}"
-                                ToolTip.Tip="Copy the events the filter shows, as they are in the log">Copy shown</Button>
-                        <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyDetailsCommand}" IsEnabled="{Binding HasSelection}">Copy</Button>
-                    </Grid>
-                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="Pick an event to see its message, exception and properties." TextWrapping="Wrap"
-                               IsVisible="{Binding !HasSelection}" />
-                    <TextBox Classes="Mono" FontSize="12" Text="{Binding Details}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
-                </DockPanel>
-            </Border>
-        </Grid>
+            <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding HasLog}">
+                <hub:PaneSplitter Grid.Column="1" Key="JsonLogs" ResizeDirection="Columns" Background="Transparent" />
+                <Border Classes="Card" Padding="8">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="178,44,150,*" Margin="8,2,8,6">
+                            <TextBlock Classes="Section" Text="TIME" />
+                            <TextBlock Grid.Column="1" Classes="Section" Text="LEVEL" />
+                            <TextBlock Grid.Column="2" Classes="Section" Text="SOURCE" />
+                            <TextBlock Grid.Column="3" Classes="Section" Text="MESSAGE" />
+                        </Grid>
+                        <ListBox x:Name="EntryList" Classes="Plain" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="core:LogEntry">
+                                    <Grid ColumnDefinitions="178,44,150,*">
+                                        <TextBlock Classes="Mono" FontSize="11" Text="{Binding Time}" VerticalAlignment="Center" />
+                                        <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarning}" HorizontalAlignment="Left" Padding="4,1">
+                                            <TextBlock Text="{Binding LevelText}" FontSize="10" />
+                                        </Border>
+                                        <TextBlock Grid.Column="2" Classes="Hint" FontSize="11" Text="{Binding ShortCategory}" ToolTip.Tip="{Binding Category}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Column="3" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="EVENT" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" Margin="0,0,6,0" Command="{Binding CopyShownCommand}"
+                                    ToolTip.Tip="Copy the events the filter shows, as they are in the log">Copy shown</Button>
+                            <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyDetailsCommand}" IsEnabled="{Binding HasSelection}">Copy</Button>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="Pick an event to see its message, exception and properties." TextWrapping="Wrap"
+                                   IsVisible="{Binding !HasSelection}" />
+                        <TextBox Classes="Mono" FontSize="12" Text="{Binding Details}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Panel>
     </DockPanel>
 </UserControl>

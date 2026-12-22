@@ -13,9 +13,9 @@ public sealed class DotnetUpdatesModule : IToolModule
 
     public string Description => "Update the global dotnet tools and the dotnet new templates of this machine";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.PackagesAndSdks;
 
-    public string Badge => "TL";
+    public string Icon => "DotnetTools";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["dotnet", "tool", "global", "template", "dotnet new", "update", "upgrade", "machine", "outdated", "dotnet-ef"];

@@ -23,16 +23,6 @@ public partial class SecretsView : UserControl
         }
     }
 
-    private async void BrowseRoot_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } vm
-            && await vm.Host.Dialogs.PickFolderAsync("Pick the folder that holds your repositories", vm.ProjectRoot) is { } path)
-        {
-            vm.ProjectRoot = path;
-            await vm.ScanCommand.ExecuteAsync(null);
-        }
-    }
-
     private async void OpenFolder_OnClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is not { } vm)

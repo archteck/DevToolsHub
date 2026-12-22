@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:DevToolsHub.ViewModels"
+        xmlns:views="using:DevToolsHub.Views"
+        xmlns:hub="using:DevToolsHub.Controls"
         x:Class="DevToolsHub.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/devtoolshub.ico"
@@ -10,87 +12,56 @@
         WindowStartupLocation="CenterScreen"
         DragDrop.AllowDrop="True">
     <Window.Styles>
-        <!-- Tool tiles: a coloured square with the tool's badge, coloured by group -->
-        <Style Selector="Border.Tile">
-            <Setter Property="Width" Value="28" />
-            <Setter Property="Height" Value="28" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Background" Value="{DynamicResource GroupEncodeAndConvertBrush}" />
-        </Style>
-        <Style Selector="Border.Tile > TextBlock">
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="ListBox.Nav Border.Tile">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="22" />
-            <Setter Property="CornerRadius" Value="6" />
-        </Style>
-        <Style Selector="ListBox.Nav Border.Tile > TextBlock">
-            <Setter Property="FontSize" Value="9.5" />
-        </Style>
-        <Style Selector="Border.Tile.Large">
-            <Setter Property="Width" Value="44" />
-            <Setter Property="Height" Value="44" />
-            <Setter Property="CornerRadius" Value="11" />
-        </Style>
-        <Style Selector="Border.Tile.Large > TextBlock">
-            <Setter Property="FontSize" Value="16" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=DotnetProject]">
-            <Setter Property="Background" Value="{DynamicResource GroupDotnetProjectBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=Repositories]">
-            <Setter Property="Background" Value="{DynamicResource GroupRepositoriesBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=HttpAndApis]">
-            <Setter Property="Background" Value="{DynamicResource GroupHttpAndApisBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=EncodeAndConvert]">
-            <Setter Property="Background" Value="{DynamicResource GroupEncodeAndConvertBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=Generate]">
-            <Setter Property="Background" Value="{DynamicResource GroupGenerateBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=WebServerAndSql]">
-            <Setter Property="Background" Value="{DynamicResource GroupWebServerAndSqlBrush}" />
-        </Style>
-        <Style Selector="Border.Tile[Tag=Text]">
-            <Setter Property="Background" Value="{DynamicResource GroupTextBrush}" />
-        </Style>
         <!-- Headers in the side bar aren't a place to stop with the keys: a click folds the group -->
         <Style Selector="ListBox.Nav > ListBoxItem" x:DataType="vm:NavEntry">
             <Setter Property="Focusable" Value="{Binding IsSelectable}" />
         </Style>
-        <Style Selector="Border.HomeCard">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="16,14" />
-        </Style>
-        <Style Selector="Button.HomeTool">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="6,5" />
-            <Setter Property="CornerRadius" Value="7" />
+
+        <!-- The side bar's own buttons: an icon, a name and a key -->
+        <Style Selector="Button.Side">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="MinHeight" Value="32" />
         </Style>
-        <!-- Recent tools: small tiles that open the tool -->
-        <Style Selector="Button.Recent">
+        <Style Selector="Border.Key">
+            <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="5,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.Key > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+
+        <!-- The rail: the side bar with only its icons. "Wide" is what it hides, "Narrow" what only it shows -->
+        <Style Selector="Border.SideBar :is(Control).Narrow">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.SideBar.Rail :is(Control).Narrow">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Border.SideBar.Rail :is(Control).Wide">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.SideBar.Rail Button.Side">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="MinHeight" Value="36" />
         </Style>
-        <Style Selector="Button.Recent:pointerover > Border.Tile">
-            <Setter Property="Opacity" Value="0.85" />
+        <Style Selector="Border.SideBar.Rail ListBox.Nav > ListBoxItem">
+            <Setter Property="Padding" Value="0,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
         </Style>
+        <Style Selector="StackPanel.Foot">
+            <Setter Property="Orientation" Value="Horizontal" />
+        </Style>
+        <Style Selector="Border.SideBar.Rail StackPanel.Foot">
+            <Setter Property="Orientation" Value="Vertical" />
+        </Style>
+
         <Style Selector="Button.Chip">
             <Setter Property="Padding" Value="10,3" />
             <Setter Property="FontSize" Value="12" />
@@ -102,156 +73,193 @@
         </Style>
         <!-- The favourite star shows on hover, or always once set -->
         <Style Selector="Button.Star">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="Padding" Value="4" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
         </Style>
-        <Style Selector="ListBox.Nav > ListBoxItem:pointerover Button.Star, Button.Star.On">
+        <Style Selector="ListBox.Nav Button.Star">
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="ListBox.Nav > ListBoxItem:pointerover Button.Star, ListBox.Nav Button.Star.On">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Button.Star.On">
-            <Setter Property="Foreground" Value="{DynamicResource GroupGenerateBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource StarBrush}" />
         </Style>
     </Window.Styles>
 
-    <Grid ColumnDefinitions="264,*">
+    <Grid ColumnDefinitions="Auto,*">
         <!-- Side bar -->
-        <Border Background="{DynamicResource SideBarBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                BorderThickness="0,0,1,0">
-            <DockPanel Margin="12,12,12,10">
+        <Border Name="SideBar" Classes="SideBar" Classes.Rail="{Binding IsRail}" Width="{Binding SideBarWidth}"
+                Background="{DynamicResource SideBarBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="10,12,10,8">
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
-                    <Button Classes="Subtle" Padding="6,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                            Command="{Binding GoHomeCommand}" ToolTip.Tip="Home: every tool, and how to get the most out of the hub">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Image Source="/Assets/devtoolshub.png" Width="26" Height="26" />
-                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="DevToolsHub" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </Grid>
-                    </Button>
-                    <TextBox Name="SearchBox" AutomationProperties.Name="Search tools" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
-                        <TextBox.InnerRightContent>
-                            <Border Background="{DynamicResource BadgeMutedBrush}" CornerRadius="4" Padding="5,1" Margin="0,0,8,0"
-                                    VerticalAlignment="Center">
-                                <TextBlock Classes="Hint" FontSize="11" Text="Ctrl K" />
-                            </Border>
-                        </TextBox.InnerRightContent>
-                    </TextBox>
-                    <Button Name="PasteAnything" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8"
-                            Padding="10,6" Command="{Binding PasteAnythingCommand}"
-                            ToolTip.Tip="Copy a JWT, JSON, an EF Core log, a connection string, a cron, a GUID... and the right tool opens with it. Or drop a file anywhere on the window (two files are compared).">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <TextBlock Text="&#x2398;" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBlock Grid.Column="1" Text="Paste anything" VerticalAlignment="Center" />
-                            <Border Grid.Column="2" Background="{DynamicResource BadgeMutedBrush}" CornerRadius="4" Padding="5,1"
-                                    VerticalAlignment="Center">
-                                <TextBlock Classes="Hint" FontSize="11" Text="Ctrl Shift V" />
-                            </Border>
-                        </Grid>
-                    </Button>
-                    <Panel>
-                        <Button Name="WorkspaceButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="8"
-                                Padding="10,6" Command="{Binding ChooseWorkspaceCommand}" ToolTip.Tip="{Binding WorkspaceTip}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                <TextBlock Classes="Hint" Text="Workspace" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <TextBlock Grid.Column="1" Text="{Binding WorkspaceName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="2" Classes="Hint" FontSize="12" Text="Change" VerticalAlignment="Center"
-                                           IsVisible="{Binding HasWorkspace}" Margin="8,0,0,0" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Button Classes="Side Subtle" Padding="6,4" Command="{Binding GoHomeCommand}"
+                                AutomationProperties.Name="Home" ToolTip.Tip="Home: your workspace, favourites and recent tools">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Image Source="/Assets/devtoolshub.png" Width="26" Height="26" />
+                                <TextBlock Grid.Column="1" Classes="Wide" Margin="10,0,0,0" Text="DevToolsHub" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </Grid>
                         </Button>
-                    </Panel>
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,2,0,0" IsVisible="{Binding HasRecent}">
-                        <TextBlock Classes="Hint" Text="Recent" VerticalAlignment="Center" />
-                        <ItemsControl ItemsSource="{Binding RecentTools}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ToolItemViewModel">
-                                    <Button Classes="Recent" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
-                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).OpenToolCommand}"
-                                            CommandParameter="{Binding}">
-                                        <Border Classes="Tile" Tag="{Binding GroupKey}">
-                                            <TextBlock Text="{Binding Badge}" />
-                                        </Border>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
+                        <Button Grid.Column="1" Classes="IconButton Wide" Command="{Binding ToggleSideBarCommand}" ToolTip.Tip="{Binding RailTip}"
+                                AutomationProperties.Name="Only the icons in the side bar">
+                            <hub:Icon Kind="Collapse" />
+                        </Button>
+                    </Grid>
+                    <TextBox Name="SearchBox" Classes="Wide" AutomationProperties.Name="Search tools" Text="{Binding SearchText}" PlaceholderText="Search tools" CornerRadius="8">
+                        <TextBox.InnerLeftContent>
+                            <hub:Icon Kind="Search" Margin="10,0,0,0" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                        </TextBox.InnerLeftContent>
+                        <TextBox.InnerRightContent>
+                            <Border Classes="Key" Margin="0,0,8,0"><TextBlock Text="Ctrl K" /></Border>
+                        </TextBox.InnerRightContent>
+                    </TextBox>
+                    <Button Name="SearchButton" Classes="Side Subtle Narrow" ToolTip.Tip="Search tools (Ctrl+K)" ToolTip.Placement="Right" AutomationProperties.Name="Search tools">
+                        <hub:Icon Kind="Search" Size="18" />
+                    </Button>
+                    <Button Name="PasteAnything" Classes="Side" Command="{Binding PasteAnythingCommand}" AutomationProperties.Name="Paste anything"
+                            ToolTip.Tip="Paste anything (Ctrl+Shift+V): copy a JWT, JSON, an EF Core log, a connection string, a cron, a GUID... and the right tool opens with it. Or drop a file anywhere on the window (two files are compared).">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <hub:Icon Kind="Paste" />
+                            <TextBlock Grid.Column="1" Classes="Wide" Margin="8,0,0,0" Text="Paste anything" VerticalAlignment="Center" />
+                            <Border Grid.Column="2" Classes="Key Wide"><TextBlock Text="Ctrl Shift V" /></Border>
+                        </Grid>
+                    </Button>
+                    <Button Name="WorkspaceButton" Classes="Side" Command="{Binding ChooseWorkspaceCommand}" ToolTip.Tip="{Binding WorkspaceTip}"
+                            AutomationProperties.Name="Workspace">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <hub:Icon Kind="Folder" />
+                            <TextBlock Grid.Column="1" Classes="Wide" Margin="8,0,0,0" Text="{Binding WorkspaceName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <Panel Grid.Column="2" Classes="Wide">
+                                <TextBlock Classes="Hint" Text="Workspace" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasWorkspace}" />
+                            </Panel>
+                        </Grid>
+                    </Button>
                 </StackPanel>
 
-                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="6,10,0,0">
-                    <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Name="SettingsButton" Classes="Subtle Small" Command="{Binding GoSettingsCommand}"
-                                ToolTip.Tip="Settings: turn off the tools you don't use">Settings</Button>
-                        <Button Classes="Subtle Small" Command="{Binding CheckForAppUpdateCommand}"
-                                ToolTip.Tip="Check GitHub for a new version">Updates</Button>
-                    </StackPanel>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}"
-                              MinWidth="96" FontSize="12" ToolTip.Tip="Theme" />
-                </Grid>
-                <Button DockPanel.Dock="Bottom" Classes="Subtle Small" Margin="4,10,0,0" HorizontalAlignment="Left"
-                        Command="{Binding RefreshMemoryCommand}" ToolTip.Tip="About: memory in use and the log files">
-                    <TextBlock Classes="Hint" Text="{Binding Source={x:Static vm:MainWindowViewModel.AppVersion}, StringFormat='Version {0}  ·  About'}" />
-                    <Button.Flyout>
-                        <Flyout Placement="TopEdgeAlignedLeft">
-                            <StackPanel Spacing="10" MaxWidth="380" Margin="4">
-                                <TextBlock FontWeight="SemiBold" Text="{Binding Source={x:Static vm:MainWindowViewModel.WindowTitle}}" />
-                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding MemoryText}" />
-                                <TextBlock Classes="Hint" TextWrapping="Wrap"
-                                           Text="The hub gives memory back by itself a few seconds after it goes to the background." />
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Button Classes="Small" Command="{Binding FreeMemoryCommand}">Free memory now</Button>
-                                    <Button Classes="Small" Command="{Binding OpenLogsFolderCommand}">Open the logs folder</Button>
-                                </StackPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                    <StackPanel Classes="Foot" Spacing="2">
+                        <Button Name="SettingsButton" Classes="IconButton" Command="{Binding GoSettingsCommand}" AutomationProperties.Name="Settings"
+                                ToolTip.Tip="Settings: the theme, and turning off the tools you don't use">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <hub:Icon Kind="Settings" />
+                                <TextBlock Classes="Wide" Text="Settings" FontSize="12.5" VerticalAlignment="Center" />
                             </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
+                        </Button>
+                        <Button Classes="IconButton" AutomationProperties.Name="Theme" ToolTip.Tip="{Binding ThemeTip}">
+                            <hub:Icon Kind="{Binding ThemeIcon}" />
+                            <Button.Flyout>
+                                <Flyout Placement="TopEdgeAlignedLeft">
+                                    <ListBox Classes="Plain" Width="130" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" />
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Classes="IconButton" Command="{Binding CheckForAppUpdateCommand}" AutomationProperties.Name="Look for a new version"
+                                ToolTip.Tip="Look for a new version on GitHub">
+                            <hub:Icon Kind="Update" />
+                        </Button>
+                        <Button Classes="IconButton" Command="{Binding RefreshMemoryCommand}" AutomationProperties.Name="About"
+                                ToolTip.Tip="About: version, memory in use and the log files">
+                            <hub:Icon Kind="Info" />
+                            <Button.Flyout>
+                                <Flyout Placement="TopEdgeAlignedLeft">
+                                    <StackPanel Spacing="10" MaxWidth="380" Margin="4">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Source={x:Static vm:MainWindowViewModel.WindowTitle}}" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding MemoryText}" />
+                                        <TextBlock Classes="Hint" TextWrapping="Wrap"
+                                                   Text="The hub gives memory back by itself a few seconds after it goes to the background." />
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Classes="Small" Command="{Binding FreeMemoryCommand}">Free memory now</Button>
+                                            <Button Classes="Small" Command="{Binding OpenLogsFolderCommand}">Open the logs folder</Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button Classes="IconButton Narrow" Command="{Binding ToggleSideBarCommand}" ToolTip.Tip="{Binding RailTip}"
+                                AutomationProperties.Name="Show the names in the side bar">
+                            <hub:Icon Kind="Expand" />
+                        </Button>
+                    </StackPanel>
+                </Border>
 
-                <Panel Margin="0,6,0,0">
-                    <TextBlock Classes="Hint" Text="No tool matches the search." Margin="10,6" IsVisible="{Binding HasNoResults}" />
-                    <ListBox Name="ToolList" Classes="Nav" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
-                        <!-- About 45 rows: no virtualisation, so scrolling the open tool into view always lands -->
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.DataTemplates>
-                            <DataTemplate DataType="vm:GroupHeaderViewModel">
-                                <Grid ColumnDefinitions="*,Auto" Margin="2,6,0,2" Background="Transparent"
-                                      ToolTip.Tip="Click to fold or unfold the group" ToolTip.ShowDelay="900">
-                                    <TextBlock Classes="Section" Margin="0" Text="{Binding Title}" />
-                                    <TextBlock Grid.Column="1" Classes="Hint" FontSize="11" Text="{Binding Glyph}" Margin="0,0,6,0" />
-                                </Grid>
-                            </DataTemplate>
-                            <DataTemplate DataType="vm:ToolItemViewModel">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Description}"
-                                      ToolTip.Placement="Right" ToolTip.ShowDelay="600">
-                                    <Border Classes="Tile" Tag="{Binding GroupKey}">
-                                        <TextBlock Text="{Binding Badge}" />
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
-                                               Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                    <Button Grid.Column="2" Classes="Star" Classes.On="{Binding IsFavorite}" AutomationProperties.Name="Favourite"
-                                            Content="{Binding FavoriteGlyph}" ToolTip.Tip="Favourite"
-                                            Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
-                                            CommandParameter="{Binding}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.DataTemplates>
-                    </ListBox>
-                </Panel>
+                <DockPanel Margin="0,8,0,0">
+                    <!-- Recent: small tiles that open the tool -->
+                    <StackPanel DockPanel.Dock="Top" Classes="Wide" Margin="6,2,0,0" Spacing="6">
+                        <StackPanel Spacing="6" IsVisible="{Binding ShowsRecentTiles}">
+                            <TextBlock Classes="Section" Margin="0" Text="Recent" />
+                            <ItemsControl ItemsSource="{Binding RecentTools}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="7" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ToolItemViewModel">
+                                        <Button Classes="IconButton" Padding="0" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}"
+                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).OpenToolCommand}"
+                                                CommandParameter="{Binding}">
+                                            <hub:ToolIcon Kind="{Binding Icon}" Group="{Binding GroupKey}" Tile="32" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Margin="0,4,8,0" Background="{DynamicResource CardBorderBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Panel>
+                        <TextBlock Classes="Hint" Text="No tool matches the search." Margin="10,6" IsVisible="{Binding HasNoResults}" />
+                        <ListBox Name="ToolList" Classes="Nav" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}">
+                            <!-- About 70 rows: no virtualisation, so scrolling the open tool into view always lands -->
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.DataTemplates>
+                                <DataTemplate DataType="vm:GroupHeaderViewModel">
+                                    <Panel Background="Transparent" ToolTip.Tip="{Binding Title}" ToolTip.Placement="Right" ToolTip.ShowDelay="900">
+                                        <Grid Classes="Wide" ColumnDefinitions="*,Auto,Auto" Margin="0,8,0,3">
+                                            <TextBlock Classes="Section" Margin="0" Text="{Binding Title}" />
+                                            <TextBlock Grid.Column="1" Classes="Hint" FontSize="11" Text="{Binding CountText}" Margin="0,0,4,0" />
+                                            <hub:Icon Grid.Column="2" Kind="{Binding Chevron}" Size="12" Margin="0,0,6,0" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                        </Grid>
+                                        <Border Classes="Narrow" Width="20" Height="1" Background="{DynamicResource InputBorderBrush}" />
+                                    </Panel>
+                                </DataTemplate>
+                                <DataTemplate DataType="vm:ToolItemViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ToolTip.Placement="Right" ToolTip.ShowDelay="500">
+                                        <ToolTip.Tip>
+                                            <StackPanel MaxWidth="320" Spacing="2">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                                <TextBlock TextWrapping="Wrap" Text="{Binding Description}" />
+                                            </StackPanel>
+                                        </ToolTip.Tip>
+                                        <hub:ToolIcon Kind="{Binding Icon}" Group="{Binding GroupKey}" />
+                                        <TextBlock Grid.Column="1" Classes="Wide" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                   Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <Border Grid.Column="2" Classes="Key" Margin="6,0,0,0" IsVisible="{Binding IsBestMatch}"><TextBlock Text="Enter" /></Border>
+                                        <Button Grid.Column="3" Classes="Star Wide" Classes.On="{Binding IsFavorite}" AutomationProperties.Name="Favourite"
+                                                ToolTip.Tip="{Binding FavoriteTip}"
+                                                Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).ToggleFavoriteCommand}"
+                                                CommandParameter="{Binding}">
+                                            <hub:Icon Kind="{Binding FavoriteIcon}" Size="14" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.DataTemplates>
+                        </ListBox>
+                    </Panel>
+                </DockPanel>
             </DockPanel>
         </Border>
 
         <!-- Tool -->
         <Grid Grid.Column="1">
-            <DockPanel Margin="28,22,28,20">
+            <DockPanel Margin="24,16,24,10">
                 <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding IsUpdateAvailable}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock VerticalAlignment="Center" Text="{Binding UpdateBannerText}" />
@@ -262,7 +270,7 @@
                 <!-- Status line: under the tool, never on top of its buttons -->
                 <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto,Auto" Height="26" Margin="2,8,0,0">
                     <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasStatus}"
-                             Fill="{DynamicResource GroupHttpAndApisBrush}" Classes.Error="{Binding IsStatusError}">
+                             Fill="{DynamicResource InfoBorderBrush}" Classes.Error="{Binding IsStatusError}">
                         <Ellipse.Styles>
                             <Style Selector="Ellipse.Error">
                                 <Setter Property="Fill" Value="{DynamicResource BadBrush}" />
@@ -281,7 +289,7 @@
                         </SelectableTextBlock.Styles>
                     </SelectableTextBlock>
                     <Button Name="DismissStatus" Grid.Column="2" Classes="Subtle Small" Padding="8,2" Command="{Binding DismissStatusCommand}"
-                            IsVisible="{Binding IsStatusError}" ToolTip.Tip="Hide the error" AutomationProperties.Name="Hide the error">&#x2715;</Button>
+                            IsVisible="{Binding IsStatusError}" ToolTip.Tip="Hide the error" AutomationProperties.Name="Hide the error"><hub:Icon Kind="Close" Size="12" /></Button>
                     <Button Name="MessagesButton" Grid.Column="3" Classes="Subtle Small" Padding="8,2" IsVisible="{Binding HasMessages}"
                             Content="{Binding MessagesText}" ToolTip.Tip="What the tools said since the app opened">
                         <Button.Flyout>
@@ -316,22 +324,45 @@
                         </Button.Flyout>
                     </Button>
                 </Grid>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,18" IsVisible="{Binding HasCurrentTool}">
-                    <Border Classes="Tile Large" Tag="{Binding CurrentGroupKey}">
-                        <TextBlock Text="{Binding CurrentBadge}" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding CurrentTitle}" FontSize="22" FontWeight="SemiBold" />
-                        <TextBlock Classes="Hint" FontSize="13" Text="{Binding CurrentDescription}" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Button Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding LoadExampleCommand}"
-                            IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">Try an example</Button>
-                    <Button Name="CloseToolButton" Grid.Column="3" Classes="Subtle" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,6"
-                            Command="{Binding CloseToolCommand}"
-                            AutomationProperties.Name="Close the tool"
-                            ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and the home page shows">&#x2715;</Button>
-                </Grid>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,-6,0,14" IsVisible="{Binding HasSuggestions}">
+                <!-- Title row: the tool, what its last scan found, and the folder and buttons it puts here (hub:ToolHeader) -->
+                <Panel DockPanel.Dock="Top" Margin="0,0,0,12" IsVisible="{Binding HasCurrentTool}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" MinHeight="40" Margin="0,0,0,2">
+                        <hub:ToolIcon Kind="{Binding CurrentIcon}" Group="{Binding CurrentGroupKey}" Size="22" Tile="38" />
+                        <StackPanel Grid.Column="1" Margin="12,0,16,0" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding CurrentTitle}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding CurrentDescription}" />
+                                <Button Grid.Column="1" Classes="Star" Classes.On="{Binding SelectedTool.IsFavorite, FallbackValue=False}" Margin="4,0,0,0"
+                                        AutomationProperties.Name="Favourite" ToolTip.Tip="{Binding SelectedTool.FavoriteTip}"
+                                        Command="{Binding ToggleFavoriteCommand}" CommandParameter="{Binding SelectedTool}">
+                                    <hub:Icon Kind="{Binding SelectedTool.FavoriteIcon}" Size="15" />
+                                </Button>
+                            </Grid>
+                            <TextBlock Classes="Hint" FontSize="12.5" Text="{Binding CurrentDescription}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap"
+                                       ToolTip.Tip="{Binding CurrentDescription}"
+                                       IsVisible="{Binding #ToolHeader.Summary, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                            <TextBlock Classes="Hint" FontSize="12.5" Text="{Binding #ToolHeader.Summary}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap"
+                                       ToolTip.Tip="{Binding #ToolHeader.Summary}"
+                                       IsVisible="{Binding #ToolHeader.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <hub:ToolHeaderHost Name="ToolHeader" Grid.Column="2" VerticalAlignment="Center" />
+                        <Button Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0" Command="{Binding LoadExampleCommand}"
+                                IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <hub:Icon Kind="Example" />
+                                <TextBlock Text="Try an example" />
+                            </StackPanel>
+                        </Button>
+                        <Button Name="CloseToolButton" Grid.Column="4" Classes="IconButton" VerticalAlignment="Center" Margin="6,0,0,0"
+                                Command="{Binding CloseToolCommand}"
+                                AutomationProperties.Name="Close the tool"
+                                ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and the home page shows">
+                            <hub:Icon Kind="Close" />
+                        </Button>
+                    </Grid>
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding #ToolHeader.IsBusy}" Height="2" MinHeight="2" VerticalAlignment="Bottom" Margin="0,0,0,-7" />
+                </Panel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,-2,0,12" IsVisible="{Binding HasSuggestions}">
                     <TextBlock Classes="Hint" Text="{Binding SuggestionTitle}" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding Suggestions}">
                         <ItemsControl.ItemsPanel>
@@ -349,130 +380,12 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Grid.Column="2" Classes="Subtle Small" AutomationProperties.Name="Hide the suggestions" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide">&#x2715;</Button>
+                    <Button Grid.Column="2" Classes="Subtle Small" AutomationProperties.Name="Hide the suggestions" Command="{Binding ClearSuggestionsCommand}" ToolTip.Tip="Hide"><hub:Icon Kind="Close" Size="12" /></Button>
                 </Grid>
                 <Panel>
-                    <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding HasCurrentTool}" />
-                    <ScrollViewer IsVisible="{Binding IsSettings}">
-                        <StackPanel Spacing="18" Margin="0,0,8,0">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Settings" FontSize="24" FontWeight="SemiBold" />
-                                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap"
-                                           Text="Turn off the tools you don't use: they leave the side bar, the home page, search and paste anything, and they are never loaded. Turn them back on here at any time." />
-                                <TextBlock Classes="Hint" FontSize="13" Text="{Binding EnabledSummary}" />
-                            </StackPanel>
-                            <ItemsControl ItemsSource="{Binding SettingsGroups}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="3" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:SettingsGroupViewModel">
-                                        <Border Classes="HomeCard" Margin="0,0,10,10" VerticalAlignment="Stretch">
-                                            <StackPanel Spacing="2">
-                                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="6,0,0,6">
-                                                    <TextBlock Classes="Section" Text="{Binding Title}" VerticalAlignment="Center" />
-                                                    <Button Grid.Column="1" Classes="Subtle Small" Content="All"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).EnableGroupCommand}"
-                                                            CommandParameter="{Binding}" ToolTip.Tip="Turn on every tool of the group" />
-                                                    <Button Grid.Column="2" Classes="Subtle Small" Content="None"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DisableGroupCommand}"
-                                                            CommandParameter="{Binding}" ToolTip.Tip="Turn off every tool of the group" />
-                                                </Grid>
-                                                <ItemsControl ItemsSource="{Binding Tools}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:ToolToggleViewModel">
-                                                            <CheckBox IsChecked="{Binding IsEnabled}" Margin="6,2" HorizontalAlignment="Stretch"
-                                                                      ToolTip.Tip="{Binding Tool.Description}">
-                                                                <Grid ColumnDefinitions="Auto,*" Margin="4,0,0,0">
-                                                                    <Border Classes="Tile" Tag="{Binding Tool.GroupKey}">
-                                                                        <TextBlock Text="{Binding Tool.Badge}" />
-                                                                    </Border>
-                                                                    <TextBlock Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                                               Text="{Binding Tool.Title}" TextTrimming="CharacterEllipsis" />
-                                                                </Grid>
-                                                            </CheckBox>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
-                    <ScrollViewer IsVisible="{Binding IsHome}">
-                        <StackPanel Spacing="18" Margin="0,0,8,0">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="Welcome to DevToolsHub" FontSize="24" FontWeight="SemiBold" />
-                                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap"
-                                           Text="Tools for .NET work in one window. Pick one below or on the left; these shortcuts save most of the clicks:" />
-                            </StackPanel>
-                            <UniformGrid Columns="4">
-                                <Border Classes="HomeCard" Margin="0,0,10,0">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" Text="Ctrl K: find a tool" />
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Type a word (jwt, base64, migration, cron) and Enter." />
-                                    </StackPanel>
-                                </Border>
-                                <Border Classes="HomeCard" Margin="0,0,10,0">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" Text="Ctrl Shift V: paste anything" />
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Copy a JWT, JSON, an EF Core log or a connection string: the right tool opens with it." />
-                                    </StackPanel>
-                                </Border>
-                                <Border Classes="HomeCard" Margin="0,0,10,0">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" Text="Drop a file" />
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="appsettings, web.config, a .dll, a certificate, a log... anywhere on the window. Two files are compared." />
-                                    </StackPanel>
-                                </Border>
-                                <Border Classes="HomeCard">
-                                    <StackPanel Spacing="4">
-                                        <TextBlock FontWeight="SemiBold" Text="Workspace" />
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Pick the folder of your repositories once, on the left: every tool that scans repositories uses it." />
-                                    </StackPanel>
-                                </Border>
-                            </UniformGrid>
-                            <ItemsControl ItemsSource="{Binding HomeGroups}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="3" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:HomeGroupViewModel">
-                                        <Border Classes="HomeCard" Margin="0,0,10,10" VerticalAlignment="Stretch">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Classes="Section" Text="{Binding Title}" Margin="6,0,0,6" />
-                                                <ItemsControl ItemsSource="{Binding Tools}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:ToolItemViewModel">
-                                                            <Button Classes="HomeTool" ToolTip.Tip="{Binding Description}"
-                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}"
-                                                                    CommandParameter="{Binding}">
-                                                                <Grid ColumnDefinitions="Auto,*">
-                                                                    <Border Classes="Tile" Tag="{Binding GroupKey}">
-                                                                        <TextBlock Text="{Binding Badge}" />
-                                                                    </Border>
-                                                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                                                                    </StackPanel>
-                                                                </Grid>
-                                                            </Button>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding HasCurrentTool}" hub:ToolHeader.Host="{Binding #ToolHeader}" />
+                    <views:SettingsView IsVisible="{Binding IsSettings}" />
+                    <views:HomeView IsVisible="{Binding IsHome}" />
                 </Panel>
             </DockPanel>
 

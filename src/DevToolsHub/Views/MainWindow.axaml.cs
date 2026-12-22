@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SearchBox.KeyDown += SearchBox_OnKeyDown;
+        SearchButton.Click += (_, _) => StartSearch();
+        SizeChanged += (_, e) => FollowWidth(e.NewSize.Width);
+        DataContextChanged += (_, _) => FollowWidth(Width);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropOverlay.IsVisible = false);
@@ -25,6 +28,29 @@ public partial class MainWindow : Window
 
         // The open tool is always in view in the side bar: at start, and when opened from Recent or paste anything.
         ToolList.SelectionChanged += (_, _) => ScrollToSelected();
+    }
+
+    /// <summary>Narrower than this, the side bar shows only its icons so the tool keeps its room.</summary>
+    private const double NarrowWidth = 1080;
+
+    private void FollowWidth(double width)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.IsNarrow = width < NarrowWidth;
+        }
+    }
+
+    private void StartSearch()
+    {
+        (DataContext as MainWindowViewModel)?.OpenSearch();
+
+        // After the side bar has opened: a hidden box can't take the focus.
+        Dispatcher.UIThread.Post(() =>
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+        }, DispatcherPriority.Loaded);
     }
 
     private void ScrollToSelected()
@@ -40,7 +66,8 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(ToolList.SelectedItem, item) && ToolList.ContainerFromItem(item) is { } row)
             {
-                row.BringIntoView();
+                // With the rows around it, so it never sits half hidden at the edge.
+                row.BringIntoView(new Rect(row.Bounds.Size).Inflate(new Thickness(0, 30)));
             }
         }, TimeSpan.FromMilliseconds(250));
     }
@@ -163,8 +190,14 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(e);
         if (e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            SearchBox.Focus();
-            SearchBox.SelectAll();
+            StartSearch();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.B && e.KeyModifiers == KeyModifiers.Control && DataContext is MainWindowViewModel shell)
+        {
+            shell.ToggleSideBarCommand.Execute(null);
             e.Handled = true;
             return;
         }
@@ -198,7 +231,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape)
         {
-            vm.SearchText = string.Empty;
+            vm.CloseSearch();
             e.Handled = true;
         }
     }

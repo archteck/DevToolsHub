@@ -9,7 +9,6 @@ Tools that look at every git repository under the workspace folder at once.
 - [Forgotten secrets](#forgotten-secrets)
 - [Project inventory](#project-inventory)
 - [.gitignore](#gitignore)
-- [Clean bin and obj](#clean-bin-and-obj)
 - [Dependabot](#dependabot)
 
 ## Git repositories
@@ -66,12 +65,6 @@ Every `.csproj`, `.fsproj` and `.vbproj` under the workspace: target frameworks 
 The `.gitignore` of every repository of the workspace, in an editor. **dotnet new gitignore** (when a .NET SDK is installed) brings the SDK's full Visual Studio / .NET file, made with `--force`, and keeps at the end the lines your old file had and the template hasn't; blocks for publish output and IIS, secrets and local settings, Rider, VS Code, Node and each OS add only the lines missing. After saving, it lists the files git still tracks although they are now ignored, and stops tracking them (`git rm --cached`, staged, files stay on disk).
 
 ![The .gitignore from dotnet new gitignore, with a file git still tracks](images/gitignore.png)
-
-## Clean bin and obj
-
-The `bin` and `obj` folders of every project of the workspace, with their size and when they were last built, the biggest first. Tick the ones to delete, all of them, or the ones **Not built for a month**. Only folders next to a project file are listed, never a link, and never one with files git tracks. They are deleted for good after a confirmation, and the next build makes them again; a folder in use by a running app is reported.
-
-![The bin and obj folders of the workspace, with their size](images/clean-output.png)
 
 ## Dependabot
 

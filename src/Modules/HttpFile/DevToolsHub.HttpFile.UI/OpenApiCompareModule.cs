@@ -13,7 +13,7 @@ public sealed class OpenApiCompareModule : IToolModule
 
     public ToolGroup Group => ToolGroup.HttpAndApis;
 
-    public string Badge => "V2";
+    public string Icon => "CompareApis";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["openapi", "swagger", "breaking changes", "compare", "diff", "contract", "version", "kiota", "nswag", "client", "compatibility"];

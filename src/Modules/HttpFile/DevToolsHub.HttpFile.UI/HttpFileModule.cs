@@ -15,7 +15,7 @@ public sealed class HttpFileModule : IToolModule
 
     public ToolGroup Group => ToolGroup.HttpAndApis;
 
-    public string Badge => "GET";
+    public string Icon => "HttpFile";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["http", "rest", "request", "api", "client", "curl", "environment", "send", "postman"];

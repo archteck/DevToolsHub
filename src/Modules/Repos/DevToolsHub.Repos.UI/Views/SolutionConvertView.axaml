@@ -8,25 +8,19 @@
         <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
         <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
     </UserControl.KeyBindings>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
-                            IsVisible="{Binding !IsScanning}"
-                            ToolTip.Tip="Look for .sln files (F5)">Scan</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
-                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" Classes="accent" Command="{Binding ConvertAllCommand}" IsEnabled="{Binding IsIdle}"
-                            ToolTip.Tip="Write a .slnx next to every .sln that has none">Convert all</Button>
-                </Grid>
-                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                        IsVisible="{Binding !IsScanning}"
+                        ToolTip.Tip="Look for .sln files (F5)">Scan</Button>
+                <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                        ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                <Button Classes="accent" Command="{Binding ConvertAllCommand}" IsEnabled="{Binding IsIdle}"
+                        ToolTip.Tip="Write a .slnx next to every .sln that has none">Convert all</Button>
             </StackPanel>
-        </Border>
+        </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasSolutions}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
                 <TextBlock Classes="Title" Text="From .sln to .slnx" HorizontalAlignment="Center" />
@@ -91,5 +85,5 @@
                 </Panel>
             </Border>
         </Grid>
-    </DockPanel>
+    </Panel>
 </UserControl>

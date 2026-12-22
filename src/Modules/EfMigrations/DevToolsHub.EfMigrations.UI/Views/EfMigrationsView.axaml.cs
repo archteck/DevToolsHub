@@ -59,27 +59,6 @@ public partial class EfMigrationsView : UserControl
         }
     }
 
-    private async void BrowseRoot_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is not { } vm || Top is not { } top)
-        {
-            return;
-        }
-
-        var options = new FolderPickerOpenOptions { Title = "Pick the folder that holds your repositories", AllowMultiple = false };
-        if (!string.IsNullOrWhiteSpace(vm.ProjectRoot) && Directory.Exists(vm.ProjectRoot))
-        {
-            options.SuggestedStartLocation = await top.StorageProvider.TryGetFolderFromPathAsync(vm.ProjectRoot);
-        }
-
-        var folders = await top.StorageProvider.OpenFolderPickerAsync(options);
-        if (folders.Count > 0 && folders[0].TryGetLocalPath() is { } path)
-        {
-            vm.ProjectRoot = path;
-            await vm.ScanCommand.ExecuteAsync(null);
-        }
-    }
-
     private async void OpenProjectFolder_OnClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { OpenContext: { } item } vm && Top is { } top

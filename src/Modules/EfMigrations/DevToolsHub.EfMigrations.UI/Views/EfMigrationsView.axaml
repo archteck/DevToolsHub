@@ -41,24 +41,21 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="300,12,*">
+        <hub:ToolHeader Summary="{Binding ScanSummary}" IsBusy="{Binding IsScanning}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <hub:FolderPicker Folder="{Binding ProjectRoot}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
+                                  CloseCommand="{Binding CloseFolderCommand}" />
+                <Button Classes="accent" Command="{Binding ScanCommand}" ToolTip.Tip="Find the projects that use EF Core (F5)">Scan</Button>
+            </StackPanel>
+        </hub:ToolHeader>
         <hub:PaneSplitter Grid.Column="1" Key="EfMigrations" ResizeDirection="Columns" Background="Transparent" />
         <!-- Left: DbContexts found under the folder -->
         <Border Classes="Card" Padding="12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
-                    <TextBlock Classes="Section" Text="REPOSITORIES" Margin="4,2,0,0" />
-                    <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder that holds your repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                        <Button Click="BrowseRoot_OnClick" ToolTip.Tip="Pick the folder">Browse...</Button>
-                        <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
-                        <Button Grid.Column="3" Classes="accent" Command="{Binding ScanCommand}"
-                                ToolTip.Tip="Find the projects that use EF Core (F5)">Scan</Button>
-                    </Grid>
+                    <TextBlock Classes="Section" Text="DBCONTEXTS" Margin="4,2,0,0" />
                     <TextBox Text="{Binding ContextFilter}" PlaceholderText="Filter the DbContexts" />
-                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsScanning}" Height="2" MinHeight="2" />
                 </StackPanel>
-                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" TextWrapping="Wrap" Margin="4,8,4,0" Text="{Binding ScanSummary}" />
                 <ListBox Classes="Plain" Margin="0,8,0,0" ItemsSource="{Binding Contexts}" SelectedItem="{Binding SelectedContext}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:ContextItemViewModel">

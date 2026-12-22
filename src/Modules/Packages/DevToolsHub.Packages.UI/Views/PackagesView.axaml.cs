@@ -23,16 +23,6 @@ public partial class PackagesView : UserControl
         }
     }
 
-    private async void BrowseRoot_OnClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is { } vm
-            && await vm.Host.Dialogs.PickFolderAsync("Pick the folder with your projects", vm.ProjectRoot) is { } path)
-        {
-            vm.ProjectRoot = path;
-            await vm.ScanCommand.ExecuteAsync(null);
-        }
-    }
-
     private async void OpenFile_OnClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Control { DataContext: SlotViewModel slot } || ViewModel is not { } vm)

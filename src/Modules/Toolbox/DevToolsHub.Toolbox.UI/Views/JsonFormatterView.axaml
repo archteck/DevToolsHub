@@ -29,7 +29,8 @@
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
                     <TextBlock Classes="Section" Text="RESULT" VerticalAlignment="Center" />
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding Layouts}" SelectedItem="{Binding SelectedLayout}" MinWidth="120" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Layouts}" SelectedItem="{Binding SelectedLayout}" MinWidth="120"
+                              ToolTip.Tip="Indentation" AutomationProperties.Name="Indentation" />
                     <CheckBox Grid.Column="2" Margin="12,0,6,0" IsChecked="{Binding SortKeys}">Sort keys</CheckBox>
                     <Button Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
                 </Grid>

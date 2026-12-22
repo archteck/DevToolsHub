@@ -10,7 +10,8 @@
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                     <TextBlock Classes="Section" Text="{Binding InputLabel}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                        <ComboBox ItemsSource="{Binding Directions}" SelectedItem="{Binding Direction}" MinWidth="140" />
+                        <ComboBox ItemsSource="{Binding Directions}" SelectedItem="{Binding Direction}" MinWidth="140"
+                                  ToolTip.Tip="What to convert" AutomationProperties.Name="What to convert" />
                         <Button Classes="Small" Command="{Binding OpenCommand}">Open...</Button>
                         <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                         <Button Classes="Small" Command="{Binding ClearCommand}">Clear</Button>

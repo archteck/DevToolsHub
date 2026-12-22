@@ -10,6 +10,7 @@ DevToolsHub stands on these open-source projects. Thank you to their authors.
 |---|---|---|
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia) | The UI framework, its Fluent theme and the Inter font package | MIT |
 | [Inter](https://github.com/rsms/inter) | The UI font (shipped with Avalonia.Fonts.Inter) | SIL Open Font License 1.1 |
+| [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) | The icons (their drawings, copied into the source) | MIT |
 | [AvaloniaEdit](https://github.com/AvaloniaUI/AvaloniaEdit) | The text editor of the `.http` files tool | MIT |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | View models: observable properties and commands | MIT |
 | [Microsoft.OpenApi](https://github.com/microsoft/OpenAPI.NET) (and its YAML reader) | Reading OpenAPI descriptions in the `.http` files and API client tools | MIT |

@@ -6,24 +6,25 @@
 
 - **Paste anything** (**Ctrl+Shift+V**, anywhere in the app): copy a JWT, JSON, an EF Core log, SQL, a connection string, a cron expression, a GUID, a timestamp, PEM, Base64, XML, a .NET stack trace or a `web.config` transform, and the tool for it opens with it pasted in. The other tools that fit are offered under the title. A copied file path opens the file.
 - **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them.
-- **Home** (click the logo): every tool by group, with the shortcuts below. The app opens on it the first time.
+- **Home** (click the logo): your favourites, your recent tools and what the workspace needs: repositories with changes not committed or behind their remote, projects on a .NET out of support, and vulnerable packages. A click on a number opens the tool for it. It only reads what is on the disk: *Behind the remote* is as of the last fetch, and *Vulnerable packages* as of the last time you opened NuGet packages. **All tools**, at the bottom, says what each one does. The app opens on it the first time.
 - **Try an example** (above most small tools) fills the tool with a made-up sample, so you can see what it does before you paste your own.
-- **Workspace**: the folder that holds your repositories, picked once in the side bar. EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all. File and folder pickers (Test coverage's solution, the API client's OpenAPI file and output folder, appsettings, `web.config`...) open in it.
+- **Workspace**: the folder that holds your repositories, picked once in the side bar or with the folder button at the top of any tool that scans it (click it to type, paste or browse for another). EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all. File and folder pickers (Test coverage's solution, the API client's OpenAPI file and output folder, appsettings, `web.config`...) open in it.
 - **Close a tool** with the **✕** next to its title, or **Ctrl+W**: it asks first if it has unsaved work, lets go of its memory, files and processes, and the home page shows. Opening it again starts it fresh.
 - **Groups** in the side bar fold away with a click on their title.
+- **Ctrl+B**, or the button next to the logo, shrinks the side bar to its icons, and back. A narrow window does it by itself. **Ctrl+K** opens it for a search and closes it again.
 - **Settings** (under the side bar) turns off the tools you don't use, one by one or a whole group: they leave the side bar, the home page, search, Recent and paste anything, and are never loaded. A tool turned off while open is closed and lets go of its memory.
-- **Recent**: the last tools you used, as tiles under the search box.
+- **Recent**: the last tools you used, as icons above the list, and on the home page.
 - The window opens where you left it, with the same size.
-- **Close** next to a folder (EF Core migrations, User secrets, NuGet packages, .NET SDKs, .http files) or **Close solution** (Test coverage) forgets it in that tool, so it isn't scanned again at the next start.
+- **Close the folder**, in the folder button (EF Core migrations, User secrets, NuGet packages, .http files), **Close** (.NET SDKs) or **Close solution** (Test coverage) forgets it in that tool, so it isn't scanned again at the next start.
 - **Memory**: the app keeps only a small amount of spare memory, and gives memory back to the system a few seconds after it goes to the background. **About** (under the side bar) shows the memory in use, frees it on demand and opens the logs folder.
 - Messages show in a status line under the tool, never on top of its buttons. An error stays until you dismiss it, and **Messages** lists what the tools said since the app opened, to copy or clear.
 - **Cancel** (or **Esc**) stops a scan of the workspace, or a search for package versions, that takes too long.
 - **Drag the gap between two panes** to resize them; the sizes are remembered. Double-click the gap to go back to the original ones.
 - JSON, SQL, XML, YAML and C# show in colours. **Ctrl+F** searches in the text, and **Ctrl+Tab** leaves the editor.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the best match, the first under *Results* (a tool with that name comes before one that only mentions it).
-- The **star** next to a tool puts it in *Favourites* at the top of the list.
+- The **star** next to a tool's name puts it in *Favourites*, at the top of the side bar and on the home page.
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.
-- **Theme**: follow the system, or force light or dark.
+- **Theme**: the button under the side bar follows the system, or forces light or dark; **Settings** has it too.
 - The app checks GitHub for a new release at start-up and offers **Update and relaunch**.
 
 ![Settings: turning off the tools you don't use](images/settings.png)

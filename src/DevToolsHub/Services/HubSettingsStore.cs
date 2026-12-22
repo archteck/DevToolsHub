@@ -34,6 +34,11 @@ public sealed class ShellSettings
     /// <summary>The panes the user dragged to another size, by splitter.</summary>
     public Dictionary<string, string> PaneSizes { get; set; } = [];
 
+    /// <summary>The side bar shows only the icons.</summary>
+    public bool SideBarCollapsed { get; set; }
+
+    /// <summary>The first steps on the home page were read.</summary>
+    public bool TipsHidden { get; set; }
 }
 
 public sealed class WindowPlacement

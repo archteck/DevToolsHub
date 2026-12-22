@@ -25,9 +25,11 @@
         <Border Grid.Column="2" Classes="Card" Padding="16,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
-                    <Grid ColumnDefinitions="*,10,*">
-                        <TextBox Text="{Binding Namespace}" PlaceholderText="Namespace (optional)" />
-                        <TextBox Grid.Column="2" Text="{Binding ContextName}" PlaceholderText="DbContext name" IsEnabled="{Binding DbContext}" />
+                    <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,4,Auto">
+                        <TextBlock Classes="Label" Text="Namespace" />
+                        <TextBlock Classes="Label" Text="DbContext" Grid.Column="2" />
+                        <TextBox Grid.Row="2" Text="{Binding Namespace}" PlaceholderText="None" />
+                        <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding ContextName}" PlaceholderText="DbContext name" IsEnabled="{Binding DbContext}" />
                     </Grid>
                     <WrapPanel>
                         <CheckBox Margin="0,0,14,0" IsChecked="{Binding Annotations}"
