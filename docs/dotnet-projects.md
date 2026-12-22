@@ -16,7 +16,7 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [Settings matrix](#settings-matrix)
 - [Stack trace](#stack-trace)
 - [SQL table to C#](#sql-table-to-c)
-- [JSON log viewer](#json-log-viewer)
+- [Log viewer](#log-viewer)
 - [appsettings ↔ flat keys](#appsettings--flat-keys)
 - [JSON to C# classes](#json-to-c-classes)
 
@@ -141,13 +141,17 @@ Paste `CREATE TABLE` scripts (SSMS: Script Table as → CREATE To) to get EF Cor
 
 ![EF Core classes from a CREATE TABLE script](images/sql-to-csharp.png)
 
-## JSON log viewer
+## Log viewer
 
-Structured logs as a table: Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in, and the list filters by level (with counts), by text, by `Property=value` and to events with an exception; pick an event for its exception, properties and JSON. Opens files that are still being written, and **Follow** reads what the app adds every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). A file over 200 MB opens at its last 50 MB.
+Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in, and the list filters by level (with counts), by text, by `Property=value` and to events with an exception; pick an event for its exception, properties and JSON. Opens files that are still being written, and **Follow** reads what the app adds every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). A file over 200 MB opens at its last 50 MB.
 
-![A Serilog file in the JSON log viewer, showing only the errors](images/json-logs.png)
+![A Serilog file in the log viewer, showing only the errors](images/json-logs.png)
 
 ![Following a Serilog file as the app writes it](images/json-logs-follow.png)
+
+A text log has no fixed format: it is whatever `outputTemplate` the app gives Serilog. The usual ones (Serilog's own for files and the console, and most lines that start with a time and a level, also from NLog and log4net) are worked out from the lines. The lines after an event, such as the SQL of EF Core or a stack trace, go with it. If times, levels or sources are read wrong, paste the `outputTemplate` (or the line of `Program.cs` or `appsettings.json` that sets it) and press Enter: each `{Property}` in it can then be searched with `Property=value`. The template is remembered, and a log it doesn't fit is read as if there was none. A text log only has what the template writes: properties that aren't in it are not in the file.
+
+![A Serilog text file, with the event that failed and its exception](images/text-logs.png)
 
 ## appsettings ↔ flat keys
 

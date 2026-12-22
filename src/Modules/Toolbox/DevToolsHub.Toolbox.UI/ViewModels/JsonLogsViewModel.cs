@@ -1,10 +1,20 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
+
+/// <summary>What the log viewer remembers.</summary>
+public sealed class LogViewerSettings
+{
+    public string OutputTemplate { get; set; } = string.Empty;
+}
+
+[JsonSerializable(typeof(LogViewerSettings))]
+internal sealed partial class LogViewerJsonContext : JsonSerializerContext;
 
 /// <summary>A level the list can show or hide, with how many events have it.</summary>
 public sealed partial class LevelToggle(JsonLogsViewModel owner, LogLevel level) : ObservableObject
@@ -38,14 +48,19 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
 {
     private const long MaxFile = 200L * 1024 * 1024;
     private const long LargeFileTail = 50L * 1024 * 1024;
-    private const string EmptySummary = "Open a log file, drop one on the window or paste JSON log lines.";
+    private const string EmptySummary = "Open a log file, drop one on the window or paste log lines.";
+    private const string SettingsId = "json-logs";
 
     private readonly List<LogEntry> _all = [];
     private int _skipped;
     private string _format = string.Empty;
     private string _note = string.Empty;
     private LogTail? _tail;
+    private string? _pasted;
+    private TextLogFormat? _textFormat;
+    private TextLogFormat? _template;
     private LogEntry? _partialEntry;
+    private LogEntry? _beforePartial;
     private string _partialText = string.Empty;
     private CancellationTokenSource? _following;
 
@@ -53,6 +68,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         : base(host)
     {
         Levels = [.. Enum.GetValues<LogLevel>().Select(l => new LevelToggle(this, l))];
+        var saved = host.Settings.Load(SettingsId, LogViewerJsonContext.Default.LogViewerSettings);
+        _outputTemplate = saved?.OutputTemplate ?? string.Empty;
+        if (_outputTemplate.Length > 0)
+        {
+            _template = TextLogFormat.FromTemplate(_outputTemplate).Format;
+        }
     }
 
     /// <summary>New events arrived while following: the view scrolls to the last one.</summary>
@@ -100,6 +121,20 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     [ObservableProperty]
     private bool _follow;
 
+    /// <summary>The Serilog outputTemplate of the app's text logs; empty to work the format out from the lines.</summary>
+    [ObservableProperty]
+    private string _outputTemplate;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTemplateNote))]
+    private string _templateNote = string.Empty;
+
+    /// <summary>The template only matters to a text log, or when nothing could be read.</summary>
+    [ObservableProperty]
+    private bool _showTemplate;
+
+    public bool HasTemplateNote => TemplateNote.Length > 0;
+
     public bool IsEmpty => !HasLog && !CanFollow;
 
     public bool HasSelection => Selected is not null;
@@ -124,7 +159,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     [RelayCommand]
     private async Task OpenAsync()
     {
-        var path = await Host.Dialogs.OpenFileAsync("Open a JSON log file",
+        var path = await Host.Dialogs.OpenFileAsync("Open a log file",
             [new FileFilter("Logs", ["*.json", "*.clef", "*.log", "*.txt", "*.ndjson", "*.jsonl"]), new FileFilter("All files", ["*"])]).ConfigureAwait(true);
         if (path is not null)
         {
@@ -149,6 +184,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
             var read = await Task.Run(() => length > MaxFile ? tail.ReadLast(LargeFileTail) : tail.ReadFromStart()).ConfigureAwait(true);
             StopFollowing();
             _tail = tail;
+            _pasted = null;
             _note = length > MaxFile ? $" · last {LargeFileTail / 1024 / 1024} MB of {length / 1024 / 1024:N0} MB" : string.Empty;
             await LoadReadAsync(read, Path.GetFileName(paths[0]), replace: true).ConfigureAwait(true);
             CanFollow = true;
@@ -163,11 +199,37 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         }
     }
 
+    /// <summary>Remembers the template and reads the log again with it.</summary>
+    [RelayCommand]
+    private async Task ApplyTemplateAsync()
+    {
+        var text = OutputTemplate.Trim();
+        var (format, error) = text.Length == 0 ? (null, null) : TextLogFormat.FromTemplate(text);
+        if (error is not null)
+        {
+            TemplateNote = error;
+            return;
+        }
+
+        _template = format;
+        Host.Settings.Save(SettingsId, new LogViewerSettings { OutputTemplate = text }, LogViewerJsonContext.Default.LogViewerSettings);
+        if (_tail is { } tail)
+        {
+            await OpenFilesAsync([tail.Path]).ConfigureAwait(true);
+        }
+        else if (_pasted is not null)
+        {
+            LoadPasted(_pasted);
+        }
+    }
+
     [RelayCommand]
     private void Clear()
     {
         StopFollowing();
         _tail = null;
+        _pasted = null;
+        _textFormat = null;
         CanFollow = false;
         Follow = false;
         _note = string.Empty;
@@ -178,7 +240,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
     [RelayCommand]
     private Task CopyDetailsAsync() => CopyCommand.ExecuteAsync(Details);
 
-    /// <summary>Copies the events the filter shows, as JSON lines.</summary>
+    /// <summary>Copies the events the filter shows, as the log has them.</summary>
     [RelayCommand]
     private Task CopyShownAsync() => CopyCommand.ExecuteAsync(string.Join('\n', Entries.Select(e => e.Raw)));
 
@@ -191,7 +253,14 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         CanFollow = false;
         Follow = false;
         _note = string.Empty;
-        Load(JsonLogs.Parse(text), "pasted text");
+        LoadPasted(text);
+    }
+
+    private void LoadPasted(string text)
+    {
+        _pasted = text;
+        _textFormat = TextLogFormat.Choose(text, _template);
+        Load(JsonLogs.Parse(text, _textFormat), "pasted text");
     }
 
     private void Load(JsonLogResult result, string source)
@@ -201,6 +270,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         _skipped = result.SkippedLines;
         _format = result.Format;
         _partialEntry = null;
+        _beforePartial = null;
         _partialText = string.Empty;
         Source = source;
         Refresh();
@@ -213,31 +283,47 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         {
             _all.Clear();
             _skipped = 0;
+            _textFormat = null;
             Source = source;
         }
         else if (_partialEntry is not null && _all.Count > 0 && ReferenceEquals(_all[^1], _partialEntry))
         {
-            // The unfinished line read last time comes again, whole, in this read.
+            // The unfinished line read last time comes again, whole, in this read: take it back.
             _all.RemoveAt(_all.Count - 1);
+            if (_beforePartial is not null)
+            {
+                _all.Add(_beforePartial);
+            }
         }
 
         // Parsed away from the UI thread into a list of its own. It starts with the last event, so lines that
         // are no JSON (a stack trace) can still join it.
         var seed = _all.Count > 0 ? _all[^1] : null;
-        var (parsed, skipped, partial) = await Task.Run(() =>
+        var (known, template) = (_textFormat, _template);
+        var (parsed, skipped, partial, beforePartial, format) = await Task.Run(() =>
         {
             var list = seed is null ? new List<LogEntry>() : [seed];
-            var skippedLines = JsonLogs.ParseLines(read.Text, read.FirstLine, list);
+            var textFormat = known ?? (seed is null ? TextLogFormat.Choose(read.Text.Length > 0 ? read.Text : read.Partial, template) : null);
+            var skippedLines = Parse(read.Text, read.FirstLine);
             LogEntry? partialEntry = null;
+            LogEntry? before = null;
             if (read.Partial.Trim().Length > 0)
             {
+                // A line of its own, or more of the last event (then that event is kept as it was, to go back to).
                 var count = list.Count;
-                JsonLogs.ParseLines(read.Partial, read.PartialLine, list);
-                partialEntry = list.Count > count ? list[^1] : null;
+                before = count > 0 ? list[^1] : null;
+                Parse(read.Partial, read.PartialLine);
+                partialEntry = list.Count > 0 ? list[^1] : null;
+                before = list.Count > count ? null : before;
             }
 
-            return (list, skippedLines, partialEntry);
+            return (list, skippedLines, partialEntry, before, textFormat);
+
+            int Parse(string text, int firstLine) => textFormat is null
+                ? JsonLogs.ParseLines(text, firstLine, list)
+                : TextLogs.ParseLines(text, firstLine, list, textFormat);
         }).ConfigureAwait(true);
+        _textFormat = format;
 
         var before = _all.Count;
         if (seed is not null)
@@ -249,6 +335,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
         _all.AddRange(parsed);
         _skipped += skipped;
         _partialEntry = partial;
+        _beforePartial = beforePartial;
         _partialText = read.Partial;
         _format = JsonLogs.Describe(_all);
         Refresh();
@@ -353,17 +440,26 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IAcceptsFile
 
         VisibleLevels = [.. Levels.Where(l => l.Count > 0)];
         Refilter();
+        ShowTemplate = _textFormat is not null || (_all.Count == 0 && Source.Length > 0);
+        TemplateNote = _textFormat switch
+        {
+            { IsTemplate: true } => "Read with your template.",
+            not null when _template is not null => "No line fits your template: read by what the lines look like.",
+            _ => string.Empty,
+        };
         if (_all.Count == 0 && Source.Length > 0)
         {
             Summary = CanFollow || _tail is not null
-                ? "No JSON log events yet." + (Follow ? " Following: new lines show up as they are written." : " Turn on Follow to see them as they are written.")
-                : "No JSON log events found. Each line should be one JSON object (Serilog compact or JSON, the JSON console logger, NLog...).";
+                ? "No log events yet." + (Follow ? " Following: new lines show up as they are written." : " Turn on Follow to see them as they are written.")
+                : "No log events found. JSON logs have one object per line; in a text log each event starts with its time.";
         }
         else if (_all.Count > 0)
         {
             var first = _all.Where(e => e.Timestamp is not null).Select(e => e.Timestamp!.Value).DefaultIfEmpty().Min();
             var last = _all.Where(e => e.Timestamp is not null).Select(e => e.Timestamp!.Value).DefaultIfEmpty().Max();
-            var span = first == default ? string.Empty : $" · {first.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.ToLocalTime():HH:mm:ss}";
+            var span = first == default ? string.Empty
+                : _all[0].IsTimeOnly ? $" · {first.ToLocalTime():HH:mm:ss} → {last.ToLocalTime():HH:mm:ss}"
+                : $" · {first.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.ToLocalTime():HH:mm:ss}";
             Summary = $"{_all.Count:N0} events · {_format}{span}{_note}" + (_skipped > 0 ? $" · {_skipped:N0} lines skipped" : string.Empty);
         }
     }

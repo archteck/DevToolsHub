@@ -27,6 +27,8 @@ public enum FakeField
     Iban,
     TaxNumber,
     Sentence,
+    Words,
+    Url,
 }
 
 public enum FakeLocale
@@ -49,6 +51,9 @@ public enum LoremUnit
     Sentences,
     Words,
 }
+
+/// <summary>Someone made up: the names and the email of one row or object go together.</summary>
+internal sealed record FakePerson(string First, string Last);
 
 /// <summary>A column of fake data: what it holds and its name in the output.</summary>
 public sealed record FakeColumn(FakeField Field, string Name);
@@ -150,6 +155,12 @@ public static class FakeData
         return words;
     }
 
+    private static string ShortText(Random random)
+    {
+        var text = string.Join(' ', Words(random, random.Next(2, 4), false));
+        return char.ToUpperInvariant(text[0]) + text[1..];
+    }
+
     private static string Sentence(Random random, bool lorem)
     {
         var words = Words(random, random.Next(6, 15), lorem);
@@ -175,6 +186,7 @@ public static class FakeData
         FakeField.Boolean => "IsActive",
         FakeField.TaxNumber => "TaxNumber",
         FakeField.Sentence => "Notes",
+        FakeField.Words => "Title",
         _ => field.ToString(),
     };
 
@@ -182,21 +194,14 @@ public static class FakeData
     public static List<List<JsonNode?>> Rows(IReadOnlyList<FakeColumn> columns, int count, FakeLocale locale, Random? random = null)
     {
         random ??= Random.Shared;
-        var names = s_names[locale];
         var rows = new List<List<JsonNode?>>();
         for (var r = 0; r < Math.Clamp(count, 1, 100_000); r++)
         {
-            var first = names.First[random.Next(names.First.Length)];
-            var last = names.Last[random.Next(names.Last.Length)];
-            if (locale == FakeLocale.Portuguese && random.Next(2) == 0)
-            {
-                last = names.Last[random.Next(names.Last.Length)] + " " + last;
-            }
-
+            var person = NewPerson(locale, random);
             var row = new List<JsonNode?>();
             foreach (var column in columns)
             {
-                row.Add(Value(column.Field, r, first, last, locale, names, random));
+                row.Add(Value(column.Field, r, person, locale, random));
             }
 
             rows.Add(row);
@@ -204,6 +209,23 @@ public static class FakeData
 
         return rows;
     }
+
+    internal static FakePerson NewPerson(FakeLocale locale, Random random)
+    {
+        var names = s_names[locale];
+        var first = names.First[random.Next(names.First.Length)];
+        var last = names.Last[random.Next(names.Last.Length)];
+        if (locale == FakeLocale.Portuguese && random.Next(2) == 0)
+        {
+            last = names.Last[random.Next(names.Last.Length)] + " " + last;
+        }
+
+        return new FakePerson(first, last);
+    }
+
+    /// <summary>One value; <paramref name="person"/> is whose names and email it is about.</summary>
+    internal static JsonNode? Value(FakeField field, int index, FakePerson person, FakeLocale locale, Random random) =>
+        Value(field, index, person.First, person.Last, locale, s_names[locale], random);
 
     private static JsonNode? Value(FakeField field, int index, string first, string last, FakeLocale locale, Names names, Random random) => field switch
     {
@@ -233,6 +255,8 @@ public static class FakeData
         FakeField.Iban => Iban(random, locale),
         FakeField.TaxNumber => locale == FakeLocale.Portuguese ? Nif(random) : "QQ" + random.Next(100000, 999999).ToString(CultureInfo.InvariantCulture) + "C",
         FakeField.Sentence => Sentence(random, false),
+        FakeField.Words => ShortText(random),
+        FakeField.Url => "https://" + names.Domain + "/" + s_lorem[random.Next(s_lorem.Length)] + "/" + random.Next(1, 10_000).ToString(CultureInfo.InvariantCulture),
         _ => null,
     };
 

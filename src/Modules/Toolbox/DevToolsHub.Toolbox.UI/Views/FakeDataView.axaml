@@ -56,6 +56,65 @@
                 </Border>
             </Grid>
         </TabItem>
+        <TabItem Header="From your JSON">
+            <Grid ColumnDefinitions="*,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="FakeJson" ResizeDirection="Columns" Background="Transparent" />
+                <Grid RowDefinitions="2*,12,3*">
+                    <hub:PaneSplitter Grid.Row="1" Key="FakeJson2" ResizeDirection="Rows" Background="Transparent" />
+                    <Border Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                                <TextBlock Classes="Section" Text="SAMPLE" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="Small" Margin="0,0,6,0" Command="{Binding PasteCommand}">Paste</Button>
+                                <Button Grid.Column="2" Classes="Small" Command="{Binding ClearSampleCommand}">Clear</Button>
+                            </Grid>
+                            <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasSampleError}">
+                                <TextBlock Text="{Binding SampleError}" TextWrapping="Wrap" />
+                            </Border>
+                            <hub:CodeEditor Language="Json" Text="{Binding SampleJson}"
+                                            PlaceholderText="Paste an object or a list, with objects and lists inside if you need them." />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="2" Classes="Card" Padding="16,12">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Classes="Section" Text="PROPERTIES" />
+                            <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,4,0,8" TextWrapping="Wrap"
+                                       Text="What each one holds is guessed from its name and value: change what isn't right. For a list, say how many items." />
+                            <ListBox Classes="Plain" ItemsSource="{Binding JsonRows}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FakeJsonRow">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,210" ToolTip.Tip="{Binding Path}">
+                                            <Border Width="{Binding Indent}" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Classes="Mono" FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="Hint" FontSize="11" Text="{Binding Sample}" IsVisible="{Binding HasValue}" MaxLines="1" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <NumericUpDown Grid.Column="2" Value="{Binding Count}" IsVisible="{Binding IsList}" Minimum="0" Maximum="1000" FormatString="0"
+                                                           Width="110" Margin="0,0,8,0" ToolTip.Tip="Items in this list" />
+                                            <ComboBox Grid.Column="3" ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsVisible="{Binding HasValue}"
+                                                      HorizontalAlignment="Stretch" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="0,0,0,8">
+                            <ComboBox ItemsSource="{Binding Results}" SelectedItem="{Binding Result}" MinWidth="120" />
+                            <NumericUpDown Grid.Column="1" Value="{Binding JsonCount}" IsVisible="{Binding IsJsonList}" Minimum="1" Maximum="10000" FormatString="0"
+                                           Width="110" Margin="8,0,0,0" ToolTip.Tip="Objects in the list" />
+                            <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding Locales}" SelectedItem="{Binding Locale}" ToolTip.Tip="Names and places" />
+                            <Button Grid.Column="4" Classes="Small" Margin="8,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
+                            <Button Grid.Column="5" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding JsonText}">Copy</Button>
+                        </Grid>
+                        <hub:CodeEditor Language="Json" Text="{Binding JsonText}" IsReadOnly="True" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
         <TabItem Header="Lorem ipsum">
             <Border Classes="Card" Padding="16,12">
                 <DockPanel>

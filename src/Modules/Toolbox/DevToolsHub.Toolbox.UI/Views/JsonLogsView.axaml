@@ -39,14 +39,27 @@
                     <CheckBox Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding OnlyExceptions}">With exception</CheckBox>
                     <TextBlock Grid.Column="3" Classes="Hint" Margin="10,0,0,0" Text="{Binding ShownText}" VerticalAlignment="Center" />
                 </Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding ShowTemplate}">
+                    <TextBlock Classes="Hint" Text="Serilog outputTemplate" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBox Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding OutputTemplate}"
+                             PlaceholderText="Optional: paste it if times, levels or sources are read wrong"
+                             ToolTip.Tip="The outputTemplate of WriteTo.File in Program.cs or appsettings.json. Its {Properties} become columns to search. Remembered for next time.">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding ApplyTemplateCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="2" Classes="Small" Margin="8,0,0,0" Command="{Binding ApplyTemplateCommand}">Apply</Button>
+                    <TextBlock Grid.Column="3" Classes="Hint" Margin="10,0,0,0" Text="{Binding TemplateNote}" IsVisible="{Binding HasTemplateNote}"
+                               VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
+                </Grid>
             </StackPanel>
         </Border>
 
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasLog}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Structured logs as a table" HorizontalAlignment="Center" />
+                <TextBlock Classes="Title" Text="Logs as a table" HorizontalAlignment="Center" />
                 <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports: one JSON object per line, or a JSON array. Files still being written can be opened, and followed as they grow." />
+                           Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Files still being written can be opened, and followed as they grow." />
             </StackPanel>
         </Border>
 
@@ -82,7 +95,7 @@
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
                         <TextBlock Classes="Section" Text="EVENT" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="Small" Margin="0,0,6,0" Command="{Binding CopyShownCommand}"
-                                ToolTip.Tip="Copy the events the filter shows, as JSON lines">Copy shown</Button>
+                                ToolTip.Tip="Copy the events the filter shows, as they are in the log">Copy shown</Button>
                         <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyDetailsCommand}" IsEnabled="{Binding HasSelection}">Copy</Button>
                     </Grid>
                     <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="Pick an event to see its message, exception and properties." TextWrapping="Wrap"

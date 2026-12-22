@@ -47,7 +47,7 @@ public class ContentDetectorTests
     public void Json_also_offers_the_other_json_tools()
     {
         var tools = ContentDetector.Detect("""{ "Logging": { "LogLevel": { "Default": "Warning" } } }""").Select(m => m.ToolId).ToList();
-        Assert.Equal(["appsettings", "json-formatter", "json-to-csharp", "json-yaml"], tools);
+        Assert.Equal(["appsettings", "json-formatter", "json-to-csharp", "json-yaml", "fake-data"], tools);
     }
 
     [Fact]

@@ -48,7 +48,7 @@ public sealed class HubV116Tests : IDisposable
     {
         var vm = Shell();
         vm.SearchText = "json";
-        Assert.All(vm.Tools.Take(4), t => Assert.StartsWith("JSON", t.Title, StringComparison.Ordinal));
+        Assert.All(vm.Tools.Take(3), t => Assert.StartsWith("JSON", t.Title, StringComparison.Ordinal));
         Assert.Contains(vm.Tools, t => t.Id == "dotnet-sdks" || t.Title.Contains("SDK", StringComparison.Ordinal));
         Assert.Single(vm.Entries.OfType<GroupHeaderViewModel>());
     }
