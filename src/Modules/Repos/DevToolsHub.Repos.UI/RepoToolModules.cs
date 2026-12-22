@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool()];
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -203,4 +203,22 @@ public sealed class BuildOutputTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["clean", "bin", "obj", "disk", "space", "delete", "build", "output"];
 
     public object CreateViewModel(IToolHost host) => new BuildOutputViewModel(host, new BuildOutput(new GitRunner()));
+}
+
+public sealed class DependabotTool : IToolModule
+{
+    public string Id => "dependabot";
+
+    public string Title => "Dependabot";
+
+    public string Description => "Create and edit the dependabot.yml of each repository with plain options, and see on a calendar when it runs";
+
+    public ToolGroup Group => ToolGroup.Repositories;
+
+    public string Badge => "DEP";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["dependabot", "dependabot.yml", "github", "update packages", "nuget", "github actions", "schedule", "calendar", "pull requests", "yaml"];
+
+    public object CreateViewModel(IToolHost host) => new DependabotViewModel(host, new GitRunner(), TimeProvider.System);
 }
