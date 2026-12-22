@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.GitHistoryView"
+             x:DataType="vm:GitHistoryViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="Auto,*,220,Auto,240,Auto">
+                    <Button Command="{Binding $parent[v:GitReposView].((vm:GitReposViewModel)DataContext).CloseHistoryCommand}"
+                            ToolTip.Tip="Back to the repositories and their branches (Esc)">← Back</Button>
+                    <TextBlock Grid.Column="1" Margin="12,0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Title}"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}"
+                              ToolTip.Tip="The branch whose commits show">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HistoryBranch">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox Grid.Column="3" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Source={x:Static vm:GitHistoryViewModel.SearchKinds}}"
+                              SelectedItem="{Binding SelectedSearchKind}" ToolTip.Tip="Where to look for the text" />
+                    <TextBox Grid.Column="4" Margin="8,0,0,0" Text="{Binding SearchText}" PlaceholderText="Search every commit">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding LoadCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="5" Margin="6,0,0,0" Command="{Binding LoadCommand}" ToolTip.Tip="Search (Enter), or read the commits again (F5)">Search</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="2*,12,3*">
+            <hub:PaneSplitter Grid.Column="1" Key="GitHistory" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="0,8,0,4" IsVisible="{Binding HasMore}" IsEnabled="{Binding !IsLoading}"
+                            Command="{Binding LoadMoreCommand}">Show older commits</Button>
+                    <ListBox Name="CommitList" Classes="Plain" ItemsSource="{Binding Commits}" SelectedItem="{Binding SelectedCommit}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CommitRowViewModel">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding Subject}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subject}" />
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding InfoText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding FullInfoText}" />
+                                        <Border Grid.Column="1" Classes="Pill" Margin="6,0,0,0" IsVisible="{Binding IsMerge}"><TextBlock Text="merge" /></Border>
+                                        <Border Grid.Column="2" Classes="Pill info" Margin="6,0,0,0" MaxWidth="200" IsVisible="{Binding HasRefs}" ToolTip.Tip="{Binding RefsTip}">
+                                            <TextBlock Text="{Binding RefsText}" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <Panel>
+                    <TextBlock Classes="Hint" Text="Select a commit to see what it changed." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCommit}" />
+                    <Grid RowDefinitions="Auto,*,12,3*" IsVisible="{Binding HasCommit}">
+                        <StackPanel Spacing="6" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <SelectableTextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedCommit.Subject}" />
+                                <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyCommand}"
+                                        CommandParameter="{Binding SelectedCommit.Commit.Hash}" ToolTip.Tip="{Binding SelectedCommit.Commit.Hash}">Copy hash</Button>
+                            </Grid>
+                            <TextBlock Classes="Hint" Text="{Binding SelectedCommit.FullInfoText}" TextWrapping="Wrap" />
+                            <ScrollViewer MaxHeight="110" IsVisible="{Binding HasMessage}">
+                                <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12.5" />
+                            </ScrollViewer>
+                            <TextBlock Classes="Hint" Text="{Binding FilesText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ListBox Grid.Row="1" Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                            <ListBox.Styles>
+                                <Style Selector="ListBox.Plain > ListBoxItem">
+                                    <Setter Property="Padding" Value="8,4" />
+                                    <Setter Property="MinHeight" Value="0" />
+                                </Style>
+                            </ListBox.Styles>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChangedFileRowViewModel">
+                                    <Grid ColumnDefinitions="76,*,Auto,Auto">
+                                        <Border Classes="Pill" Classes.good="{Binding IsAdded}" Classes.bad="{Binding IsDeleted}" Classes.info="{Binding IsRenamed}"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ChangeText}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding PathText}" TextTrimming="PrefixCharacterEllipsis"
+                                                   ToolTip.Tip="{Binding PathText}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding AddedText}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding RemovedText}" Foreground="{DynamicResource BadBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <hub:PaneSplitter Grid.Row="2" Key="GitHistoryFiles" ResizeDirection="Rows" Background="Transparent" />
+                        <DockPanel Grid.Row="3" IsVisible="{Binding HasFile}">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                <TextBlock Classes="Mono" FontSize="12" FontWeight="SemiBold" Text="{Binding SelectedFile.File.Path}" TextTrimming="PrefixCharacterEllipsis"
+                                           ToolTip.Tip="{Binding SelectedFile.PathText}" VerticalAlignment="Center" />
+                                <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding IgnoreWhitespace}" ToolTip.Tip="Leave out lines where only spaces changed">Ignore spaces</CheckBox>
+                            </Grid>
+                            <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                            <c:DiffView Lines="{Binding Lines}" />
+                        </DockPanel>
+                    </Grid>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>
