@@ -273,6 +273,114 @@ public sealed class EfMigrationsViewModelTests : IDisposable
         Assert.Null(again.Connection);
     }
 
+    private const string DropNotes = """migrationBuilder.DropColumn(name: "Notes", table: "Orders");""";
+    private const string AddNotes = """migrationBuilder.AddColumn<string>(name: "Notes", table: "Orders", type: "nvarchar(max)", nullable: true);""";
+    private const string ThirdId = "20250303080000_DropNotes";
+
+    /// <summary>A third migration that drops a column, in a repository for SQL Server.</summary>
+    private void AddRiskyMigration()
+    {
+        SampleRepo.Migration(_temp, "repos/Bookstore/src/Bookstore.Data/Migrations", ThirdId, "BookstoreContext", DropNotes, AddNotes);
+        _temp.Write("repos/Bookstore/src/Bookstore.Data/Migrations/BookstoreContextModelSnapshot.cs", """
+            [DbContext(typeof(BookstoreContext))]
+            partial class BookstoreContextModelSnapshot : ModelSnapshot
+            {
+                void Build() => SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task Shows_what_each_migration_does_to_the_data_until_it_is_applied()
+    {
+        AddRiskyMigration();
+        var vm = await OpenedAsync();
+        await vm.RisksRead;
+
+        Assert.Equal([null, null, "Deletes data"], vm.Migrations.Select(m => m.Worst?.KindText));
+        vm.SelectedMigration = vm.Migrations[2];
+        var risk = Assert.Single(vm.ApplyRisks);
+        Assert.Equal("Orders.Notes", risk.Subject);
+        Assert.Empty(vm.RevertRisks);
+        Assert.Equal("Risks (1)", vm.RisksHeader);
+
+        vm.SelectedMigration = vm.Migrations[0];
+        Assert.Empty(vm.ApplyRisks);
+        Assert.StartsWith("Nothing found in InitialCreate", vm.RisksSummary, StringComparison.Ordinal);
+
+        vm.Migrations[2].State = MigrationState.Applied;
+        Assert.False(vm.Migrations[2].HasWorst);
+    }
+
+    [Fact]
+    public async Task The_question_before_an_update_names_only_the_risks_of_what_will_run()
+    {
+        AddRiskyMigration();
+        var vm = await OpenedAsync();
+        await vm.RisksRead;
+        var asked = new List<string>();
+        vm.Confirm = (_, message, _) =>
+        {
+            asked.Add(message);
+            return Task.FromResult(false);
+        };
+
+        // Not checked yet: it can't say which ones run.
+        await vm.UpdateToLatestCommand.ExecuteAsync(null);
+        Assert.Contains("1 of these migrations can delete or change data", asked[^1], StringComparison.Ordinal);
+
+        _runner.Respond("migrations list", 0, ListJson((SampleRepo.FirstId, true), (SampleRepo.SecondId, false), (ThirdId, false)));
+        await vm.CheckDatabaseCommand.ExecuteAsync(null);
+        await vm.UpdateToLatestCommand.ExecuteAsync(null);
+        Assert.Contains("Deletes data: Orders.Notes (DropNotes)", asked[^1], StringComparison.Ordinal);
+
+        vm.SelectedMigration = vm.Migrations[1];
+        await vm.UpdateToSelectedCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("Deletes data", asked[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain(_runner.Commands, c => c.Arguments.Contains("update"));
+    }
+
+    [Fact]
+    public async Task The_question_reads_the_file_again()
+    {
+        var vm = await OpenedAsync();
+        await vm.RisksRead;
+        _runner.Respond("migrations list", 0, ListJson((SampleRepo.FirstId, true), (SampleRepo.SecondId, false)));
+        await vm.CheckDatabaseCommand.ExecuteAsync(null);
+        SampleRepo.Migration(_temp, "repos/Bookstore/src/Bookstore.Data/Migrations", SampleRepo.SecondId, "BookstoreContext", DropNotes);
+        string? asked = null;
+        vm.Confirm = (_, message, _) =>
+        {
+            asked = message;
+            return Task.FromResult(false);
+        };
+
+        await vm.UpdateToLatestCommand.ExecuteAsync(null);
+
+        Assert.Contains("Deletes data: Orders.Notes (AddBookIsbn)", asked, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_script_says_what_it_does_to_the_data()
+    {
+        AddRiskyMigration();
+        var vm = await OpenedAsync();
+        _runner.OnRun = c =>
+        {
+            if (c.Arguments.Contains("script"))
+            {
+                File.WriteAllText(c.Arguments[c.Arguments.ToList().IndexOf("--output") + 1], "SELECT 1;");
+            }
+        };
+
+        await vm.GenerateScriptCommand.ExecuteAsync(null);
+        Assert.StartsWith("In this script: 1 × deletes data. In DropNotes", vm.ScriptRisks, StringComparison.Ordinal);
+
+        vm.ScriptTo = vm.ScriptToPoints.Single(p => p.Value == SampleRepo.SecondId);
+        await vm.GenerateScriptCommand.ExecuteAsync(null);
+        Assert.Null(vm.ScriptRisks);
+    }
+
     private sealed class FakeRunner : IEfRunner
     {
         private readonly Dictionary<string, (int Exit, string? Json, string[] Lines)> _responses = new()

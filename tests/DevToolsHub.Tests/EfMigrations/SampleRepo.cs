@@ -84,7 +84,7 @@ internal static class SampleRepo
         return Path.Combine(dir.Root, r);
     }
 
-    public static void Migration(TempDir dir, string folder, string id, string context)
+    public static void Migration(TempDir dir, string folder, string id, string context, string up = "", string down = "")
     {
         var name = id[15..];
         dir.Write($"{folder}/{id}.Designer.cs", $$"""
@@ -105,7 +105,9 @@ internal static class SampleRepo
             {
                 public partial class {{name}} : Migration
                 {
-                    protected override void Up(MigrationBuilder migrationBuilder) { }
+                    protected override void Up(MigrationBuilder migrationBuilder) { {{up}} }
+
+                    protected override void Down(MigrationBuilder migrationBuilder) { {{down}} }
                 }
             }
             """);
