@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.DotnetEnv.UI.ViewModels"
+             xmlns:views="using:DevToolsHub.DotnetEnv.UI.Views"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.DotnetEnv.UI.Views.DotnetUpdatesView"
+             x:DataType="vm:DotnetUpdatesViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding CheckCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="SelectableTextBlock.command">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="SelectableTextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <UserControl.Resources>
+        <DataTemplate x:Key="PackageRow" x:DataType="vm:PackageRowViewModel">
+            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="8,7">
+                <Grid ColumnDefinitions="32,*,130,130,170,84">
+                    <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" IsVisible="{Binding Package.FromFeed}"
+                              ToolTip.Tip="Untick it to leave it out of Update, now and the next times" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0" Spacing="1">
+                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
+                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Provides}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Provides}"
+                                   IsVisible="{Binding Provides, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="Mono" FontSize="12.5" Text="{Binding Installed}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Installed}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="Mono" FontSize="12.5" Text="{Binding LatestText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LatestText}" VerticalAlignment="Center" />
+                    <Border Grid.Column="4" Classes="Pill" Classes.good="{Binding IsGood}" Classes.info="{Binding IsInfo}" Classes.bad="{Binding IsBad}"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Detail}">
+                        <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                    </Border>
+                    <Button Grid.Column="5" Classes="Small" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding CanUpdate}"
+                            Command="{Binding $parent[views:DotnetUpdatesView].((vm:DotnetUpdatesViewModel)DataContext).UpdateOneCommand}" CommandParameter="{Binding}"
+                            IsEnabled="{Binding $parent[views:DotnetUpdatesView].((vm:DotnetUpdatesViewModel)DataContext).IsIdle}"
+                            ToolTip.Tip="Update only this one">Update</Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                    <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="The tools installed with dotnet tool install -g and the template packages of dotnet new, checked on your NuGet feeds." />
+                    </StackPanel>
+                    <CheckBox Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IncludePrerelease}" IsEnabled="{Binding IsIdle}"
+                              ToolTip.Tip="Offer preview versions too. A package already on a preview always gets them.">Include previews</CheckBox>
+                    <Button Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding CheckCommand}" IsEnabled="{Binding IsIdle}"
+                            ToolTip.Tip="Read what is installed and ask the feeds again (F5)">Check again</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" Classes="accent" Command="{Binding UpdateSelectedCommand}"
+                            IsEnabled="{Binding CanUpdateSelected}" IsVisible="{Binding !IsUpdating}" Content="{Binding UpdateText}"
+                            ToolTip.Tip="Updates the ticked ones, one after the other" />
+                    <Button Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding StopCommand}" IsVisible="{Binding IsUpdating}"
+                            ToolTip.Tip="Finishes the one in progress and leaves the rest">Stop</Button>
+                </Grid>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock TextWrapping="Wrap" MaxLines="6" Text="{Binding Problem}" />
+        </Border>
+        <Grid RowDefinitions="2*,12,*">
+            <hub:PaneSplitter Grid.Row="1" Key="DotnetUpdates" ResizeDirection="Rows" Background="Transparent" />
+            <Border Classes="Card" Padding="12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="32,*,130,130,170,84" Margin="8,0,22,6">
+                        <TextBlock Grid.Column="1" Classes="Section" Text="PACKAGE" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="INSTALLED" />
+                        <TextBlock Grid.Column="3" Classes="Section" Text="NEWEST" />
+                        <TextBlock Grid.Column="4" Classes="Section" Text="STATUS" />
+                    </Grid>
+                    <ScrollViewer>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Classes="Title" FontSize="14" Text="{Binding Tools.Count, StringFormat='Global tools ({0})'}" Margin="8,6" />
+                            <ItemsControl ItemsSource="{Binding Tools}" ItemTemplate="{StaticResource PackageRow}" />
+                            <TextBlock Classes="Hint" Margin="8,0,8,8" IsVisible="{Binding !HasTools}" Text="None installed." />
+                            <TextBlock Classes="Title" FontSize="14" Text="{Binding Templates.Count, StringFormat='Templates of dotnet new ({0})'}" Margin="8,18,8,6" />
+                            <ItemsControl ItemsSource="{Binding Templates}" ItemTemplate="{StaticResource PackageRow}" />
+                            <TextBlock Classes="Hint" Margin="8,0" IsVisible="{Binding !HasTemplates}" TextWrapping="Wrap"
+                                       Text="None installed. The ones that come with the SDK are updated with it." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Text="OUTPUT" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding CopyOutputCommand}" IsEnabled="{Binding HasOutput}">Copy</Button>
+                        <Button Grid.Column="2" Classes="Small" Margin="6,0,0,0" Command="{Binding ClearOutputCommand}" IsEnabled="{Binding HasOutput}">Clear</Button>
+                    </Grid>
+                    <Border Classes="CodeBox">
+                        <Panel>
+                            <TextBlock Classes="Hint" IsVisible="{Binding !HasOutput}" Text="The commands that run and what dotnet answers show here." />
+                            <ScrollViewer x:Name="OutputScroller">
+                                <ItemsControl ItemsSource="{Binding Output}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:UpdateOutputLine">
+                                            <SelectableTextBlock Classes="Mono" TextWrapping="Wrap" Text="{Binding Text}"
+                                                                 Classes.command="{Binding IsCommand}" Classes.error="{Binding IsError}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Panel>
+                    </Border>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -39,6 +39,7 @@ public sealed class SafetyTests : IDisposable
         [
             "ArchTeck.AppKit", // new releases of the app, on GitHub
             "DevToolsHub", // names the errors of the update check
+            "DevToolsHub.DotnetEnv.UI", // the .NET tools and templates tool, with the client of your NuGet feeds
             "DevToolsHub.HttpFile.Core", // the requests you send, and the OpenAPI address you give
             "DevToolsHub.HttpFile.UI", // hands the client above to the OpenAPI reader
             "DevToolsHub.Packages.Core", // the feeds of your NuGet.Config

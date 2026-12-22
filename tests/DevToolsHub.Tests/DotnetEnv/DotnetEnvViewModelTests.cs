@@ -122,6 +122,9 @@ public sealed class DotnetEnvViewModelTests : IDisposable
 
         public string DotnetPath => "/home/me/.dotnet/dotnet";
 
+        public Task<int> StreamAsync(string? workingDirectory, IReadOnlyList<string> arguments, TimeSpan timeout,
+            Action<string, bool> onLine, CancellationToken ct = default) => throw new NotSupportedException();
+
         public Task<CliResult> RunAsync(string? workingDirectory, IReadOnlyList<string> arguments, CancellationToken ct = default)
         {
             if (Fail)
