@@ -10,136 +10,139 @@
         <KeyBinding Gesture="Escape" Command="{Binding StopCommand}" />
     </UserControl.KeyBindings>
     <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+        <hub:ToolHeader DockPanel.Dock="Top" Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" />
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                        ToolTip.Tip="Look for repositories again">Scan</Button>
+            </StackPanel>
+        </hub:ToolHeader>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12" IsVisible="{Binding HasRepositories}">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories" IsEnabled="{Binding IsIdle}"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" IsEnabled="{Binding IsIdle}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
-                            ToolTip.Tip="Look for repositories again">Scan</Button>
-                </Grid>
-                <Grid ColumnDefinitions="*,6,*,6,Auto,6,Auto" IsVisible="{Binding HasRepositories}">
-                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Repository}" IsEnabled="{Binding IsIdle}"
+                <Grid ColumnDefinitions="*,12,*,12,Auto,12,Auto" RowDefinitions="Auto,4,Auto">
+                    <TextBlock Classes="Label" Text="Repository" />
+                    <TextBlock Grid.Column="2" Classes="Label" Text="Solution or project" />
+                    <TextBlock Grid.Column="4" Classes="Label" Text="Configuration" />
+                    <ComboBox Grid.Row="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Repositories}" SelectedItem="{Binding Repository}" IsEnabled="{Binding IsIdle}"
                               ToolTip.Tip="The repository to check">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:PrChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" IsEnabled="{Binding IsIdle}"
+                    <ComboBox Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" IsEnabled="{Binding IsIdle}"
                               PlaceholderText="No solution or project" ToolTip.Tip="The solution to build and test">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:PrChoice"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <ComboBox Grid.Column="4" MinWidth="110" ItemsSource="{Binding Configurations}" SelectedItem="{Binding Configuration}" IsEnabled="{Binding IsIdle}"
+                    <ComboBox Grid.Row="2" Grid.Column="4" MinWidth="110" ItemsSource="{Binding Configurations}" SelectedItem="{Binding Configuration}" IsEnabled="{Binding IsIdle}"
                               ToolTip.Tip="The configuration to build and test. Pipelines usually build Release." />
-                    <Button Grid.Column="6" MinWidth="84" HorizontalContentAlignment="Center" Classes="accent" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}"
+                    <Button Grid.Row="2" Grid.Column="6" MinWidth="84" HorizontalContentAlignment="Center" Classes="accent" Command="{Binding RunCommand}" IsEnabled="{Binding CanRun}"
                             IsVisible="{Binding !IsRunning}" ToolTip.Tip="Run the ticked checks (F5)">Check</Button>
-                    <Button Grid.Column="6" MinWidth="84" HorizontalContentAlignment="Center" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
+                    <Button Grid.Row="2" Grid.Column="6" MinWidth="84" HorizontalContentAlignment="Center" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}"
                             ToolTip.Tip="Stop here (Esc)">Stop</Button>
                 </Grid>
-                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
                 <TextBlock Classes="Hint" Text="{Binding WorkTreeText}" TextWrapping="Wrap"
                            IsVisible="{Binding WorkTreeText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
             </StackPanel>
         </Border>
         <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock TextWrapping="Wrap" Text="{Binding ChangedText}" />
         </Border>
-        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Find it here before the pipeline does" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed. A build runs what the projects say, so only check repositories you trust." />
-            </StackPanel>
-        </Border>
-        <Grid ColumnDefinitions="340,12,*" IsVisible="{Binding HasRepositories}">
-            <hub:PaneSplitter Grid.Column="1" Key="PrCheck" ResizeDirection="Columns" Background="Transparent" />
-            <Border Classes="Card" Padding="8">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="8,10,8,6" Spacing="10" IsVisible="{Binding Verdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <Border Classes="Pill" Padding="10,8" CornerRadius="8" Classes.good="{Binding VerdictClass, Converter={x:Static vm:Converters.IsGood}}"
-                                Classes.warn="{Binding VerdictClass, Converter={x:Static vm:Converters.IsWarn}}"
-                                Classes.bad="{Binding VerdictClass, Converter={x:Static vm:Converters.IsBad}}"
-                                Classes.info="{Binding VerdictClass, Converter={x:Static vm:Converters.IsInfo}}">
-                            <TextBlock Text="{Binding Verdict}" TextWrapping="Wrap" FontSize="13" />
-                        </Border>
-                        <TextBlock Classes="Mono" FontSize="11" Text="{Binding CurrentLine}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsRunning}" />
-                        <Button Classes="Small" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasReport}"
-                                ToolTip.Tip="What was checked and what is left to fix, as text">Copy the list</Button>
-                    </StackPanel>
-                    <ListBox Classes="Plain" ItemsSource="{Binding Checks}" SelectedItem="{Binding Selected}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PrCheckRowViewModel">
-                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,5" ToolTip.Tip="{Binding Tip}">
-                                    <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top"
-                                              IsEnabled="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).IsIdle}"
-                                              ToolTip.Tip="Untick it to leave it out, now and the next times" />
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                                        <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
-                                                   IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Margin="8,0,0,0" Spacing="3" IsVisible="{Binding HasState}">
-                                        <Border Classes="Pill" HorizontalAlignment="Right" Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
-                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
-                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
-                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
-                                            <TextBlock Text="{Binding StateText}" />
-                                        </Border>
-                                        <TextBlock Classes="Hint" FontSize="11" HorizontalAlignment="Right" Text="{Binding DurationText}" />
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
+        <Panel>
+            <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                    <TextBlock Classes="Title" Text="Find it here before the pipeline does" HorizontalAlignment="Center" />
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed. A build runs what the projects say, so only check repositories you trust." />
+                </StackPanel>
             </Border>
-            <Border Grid.Column="2" Classes="Card" Padding="14,8">
-                <TabControl Classes="Pages">
-                    <TabItem Header="To fix">
-                        <Panel>
-                            <TextBlock Classes="Hint" Margin="0,8" TextWrapping="Wrap" Text="{Binding Selected.EmptyText}" IsVisible="{Binding !Selected.HasFindings}" />
-                            <DockPanel IsVisible="{Binding Selected.HasFindings}">
-                                <Border DockPanel.Dock="Top" Margin="0,8,0,4" IsVisible="{Binding CanCopyFormat}">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Classes="Hint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding FormatCommandText, StringFormat='To fix them all, run in the repository: {0}'}" />
-                                        <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" Command="{Binding CopyTextCommand}" CommandParameter="{Binding FormatCommandText}">Copy command</Button>
+            <Grid ColumnDefinitions="340,12,*" IsVisible="{Binding HasRepositories}">
+                <hub:PaneSplitter Grid.Column="1" Key="PrCheck" ResizeDirection="Columns" Background="Transparent" />
+                <Border Classes="Card" Padding="8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Margin="8,10,8,6" Spacing="10" IsVisible="{Binding Verdict, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <Border Classes="Pill" Padding="10,8" CornerRadius="8" Classes.good="{Binding VerdictClass, Converter={x:Static vm:Converters.IsGood}}"
+                                    Classes.warn="{Binding VerdictClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                    Classes.bad="{Binding VerdictClass, Converter={x:Static vm:Converters.IsBad}}"
+                                    Classes.info="{Binding VerdictClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                <TextBlock Text="{Binding Verdict}" TextWrapping="Wrap" FontSize="13" />
+                            </Border>
+                            <TextBlock Classes="Mono" FontSize="11" Text="{Binding CurrentLine}" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsRunning}" />
+                            <Button Classes="Small" Command="{Binding CopyReportCommand}" IsVisible="{Binding HasReport}"
+                                    ToolTip.Tip="What was checked and what is left to fix, as text">Copy the list</Button>
+                        </StackPanel>
+                        <ListBox Classes="Plain" ItemsSource="{Binding Checks}" SelectedItem="{Binding Selected}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PrCheckRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="2,5" ToolTip.Tip="{Binding Tip}">
+                                        <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top"
+                                                  IsEnabled="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).IsIdle}"
+                                                  ToolTip.Tip="Untick it to leave it out, now and the next times" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="8,0,0,0" Spacing="3" IsVisible="{Binding HasState}">
+                                            <Border Classes="Pill" HorizontalAlignment="Right" Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                    Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                    Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                    Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                                <TextBlock Text="{Binding StateText}" />
+                                            </Border>
+                                            <TextBlock Classes="Hint" FontSize="11" HorizontalAlignment="Right" Text="{Binding DurationText}" />
+                                        </StackPanel>
                                     </Grid>
-                                </Border>
-                                <ListBox Classes="Plain" ItemsSource="{Binding Selected.Findings}">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:PrFindingViewModel">
-                                            <Grid ColumnDefinitions="*,Auto" Margin="2,4">
-                                                <StackPanel Spacing="2">
-                                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                                        <Border Classes="Pill warn" IsVisible="{Binding IsWarning}"><TextBlock Text="warning" /></Border>
-                                                        <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="Card" Padding="14,8">
+                    <TabControl Classes="Pages">
+                        <TabItem Header="To fix">
+                            <Panel>
+                                <TextBlock Classes="Hint" Margin="0,8" TextWrapping="Wrap" Text="{Binding Selected.EmptyText}" IsVisible="{Binding !Selected.HasFindings}" />
+                                <DockPanel IsVisible="{Binding Selected.HasFindings}">
+                                    <Border DockPanel.Dock="Top" Margin="0,8,0,4" IsVisible="{Binding CanCopyFormat}">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding FormatCommandText, StringFormat='To fix them all, run in the repository: {0}'}" />
+                                            <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" Command="{Binding CopyTextCommand}" CommandParameter="{Binding FormatCommandText}">Copy command</Button>
+                                        </Grid>
+                                    </Border>
+                                    <ListBox Classes="Plain" ItemsSource="{Binding Selected.Findings}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PrFindingViewModel">
+                                                <Grid ColumnDefinitions="*,Auto" Margin="2,4">
+                                                    <StackPanel Spacing="2">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Border Classes="Pill warn" IsVisible="{Binding IsWarning}"><TextBlock Text="warning" /></Border>
+                                                            <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+                                                        <TextBlock Classes="Mono" FontSize="11.5" Opacity="0.75" Text="{Binding Place}" TextWrapping="Wrap" IsVisible="{Binding HasPlace}" />
                                                     </StackPanel>
-                                                    <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
-                                                    <TextBlock Classes="Mono" FontSize="11.5" Opacity="0.75" Text="{Binding Place}" TextWrapping="Wrap" IsVisible="{Binding HasPlace}" />
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPlace}"
-                                                        Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Open the file at this line">Open</Button>
-                                                <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasLink}"
-                                                        Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Open the advisory in the browser">Advisory</Button>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </DockPanel>
-                        </Panel>
-                    </TabItem>
-                    <TabItem Header="Output">
-                        <hub:CodeEditor Margin="0,8,0,4" IsReadOnly="True" WordWrap="True" Text="{Binding Selected.Output, Mode=OneWay}"
-                                        PlaceholderText="What the command wrote shows here when it ends." />
-                    </TabItem>
-                </TabControl>
-            </Border>
-        </Grid>
+                                                    <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPlace}"
+                                                            Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open the file at this line">Open</Button>
+                                                    <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasLink}"
+                                                            Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open the advisory in the browser">Advisory</Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Panel>
+                        </TabItem>
+                        <TabItem Header="Output">
+                            <hub:CodeEditor Margin="0,8,0,4" IsReadOnly="True" WordWrap="True" Text="{Binding Selected.Output, Mode=OneWay}"
+                                            PlaceholderText="What the command wrote shows here when it ends." />
+                        </TabItem>
+                    </TabControl>
+                </Border>
+            </Grid>
+        </Panel>
     </DockPanel>
 </UserControl>

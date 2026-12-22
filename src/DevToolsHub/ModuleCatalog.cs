@@ -21,10 +21,10 @@ internal static class ModuleCatalog
     [
         new EfMigrationsModule(),
         new HttpFileModule(),
+        new PackagesModule(),
         new DotnetEnvModule(),
         new DotnetUpdatesModule(),
         new SecretsModule(),
-        new PackagesModule(),
         new CollectorModule(),
         new KiotaModule(),
         new OpenApiCompareModule(),
@@ -34,13 +34,28 @@ internal static class ModuleCatalog
 
     public static string GroupTitle(ToolGroup group) => group switch
     {
-        ToolGroup.DotnetProject => ".NET projects",
         ToolGroup.Repositories => "Repositories",
+        ToolGroup.PackagesAndSdks => "Packages and SDKs",
+        ToolGroup.Configuration => "Configuration",
+        ToolGroup.BuildAndDiagnose => "Build and diagnose",
+        ToolGroup.Upgrade => "Upgrade",
         ToolGroup.HttpAndApis => "HTTP and APIs",
-        ToolGroup.WebServerAndSql => "IIS, web.config and SQL",
+        ToolGroup.DataAndSql => "Data and SQL",
         ToolGroup.EncodeAndConvert => "Encode and convert",
         ToolGroup.Generate => "Generate",
         ToolGroup.Text => "Text",
         _ => group.ToString(),
     };
+
+    /// <summary>
+    /// The groups folded in the side bar, by today's titles: up to 1.35 there were two bigger ones, and folding one
+    /// hid the tools that are now in these.
+    /// </summary>
+    public static List<string> CurrentGroups(IEnumerable<string> titles) =>
+        [.. titles.SelectMany(t => t switch
+        {
+            ".NET projects" => ["Packages and SDKs", "Configuration", "Build and diagnose", "Upgrade"],
+            "IIS, web.config and SQL" => ["Data and SQL"],
+            _ => (string[])[t],
+        }).Distinct(StringComparer.Ordinal)];
 }

@@ -207,6 +207,16 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         await ScanAsync();
     }
 
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (await _host.Dialogs.PickFolderAsync("Pick the folder that holds your repositories", ProjectRoot) is { } path)
+        {
+            ProjectRoot = path;
+            await ScanCommand.ExecuteAsync(null);
+        }
+    }
+
     /// <summary>Forgets the folder: the contexts and migrations go, and it isn't scanned at the next start.</summary>
     [RelayCommand]
     private void CloseFolder()
@@ -238,7 +248,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         try
         {
             IsScanning = true;
-            StatusMessage = $"Scanning {root}...";
+            StatusMessage = string.Empty;
             _projects = await Task.Run(() => ProjectScanner.Scan(root));
             _scannedRoot = root;
         }

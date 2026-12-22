@@ -51,7 +51,7 @@ public sealed class Base64FileTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "64";
+    public string Icon => "Base64File";
 
     public IReadOnlyList<string> Keywords { get; } = ["base64", "data uri", "encode", "decode", "file", "image", "binary"];
 
@@ -68,7 +68,7 @@ public sealed class PasswordGeneratorTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Generate;
 
-    public string Badge => "**";
+    public string Icon => "Password";
 
     public IReadOnlyList<string> Keywords { get; } = ["password", "random", "secret", "generate", "symbols", "passphrase"];
 
@@ -85,7 +85,7 @@ public sealed class TextEncoderTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "Aa";
+    public string Icon => "TextEncoder";
 
     public IReadOnlyList<string> Keywords { get; } = ["base64", "url", "html", "hex", "unicode", "escape", "encode", "decode", "percent"];
 
@@ -102,7 +102,7 @@ public sealed class JwtTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "JWT";
+    public string Icon => "Jwt";
 
     public IReadOnlyList<string> Keywords { get; } = ["jwt", "token", "bearer", "claims", "oauth", "oidc", "decode"];
 
@@ -119,7 +119,7 @@ public sealed class TimestampTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "TS";
+    public string Icon => "Timestamps";
 
     public IReadOnlyList<string> Keywords { get; } = ["unix", "epoch", "timestamp", "date", "time", "iso", "ticks"];
 
@@ -136,7 +136,7 @@ public sealed class GuidGeneratorTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Generate;
 
-    public string Badge => "ID";
+    public string Icon => "Guids";
 
     public IReadOnlyList<string> Keywords { get; } = ["guid", "uuid", "v4", "v7", "identifier", "random"];
 
@@ -153,7 +153,7 @@ public sealed class HashTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Generate;
 
-    public string Badge => "#";
+    public string Icon => "Hashes";
 
     public IReadOnlyList<string> Keywords { get; } = ["hash", "checksum", "md5", "sha", "sha256", "hmac", "verify", "file"];
 
@@ -170,7 +170,7 @@ public sealed class JsonFormatterTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "{ }";
+    public string Icon => "Json";
 
     public IReadOnlyList<string> Keywords { get; } = ["json", "format", "pretty", "minify", "validate", "beautify"];
 
@@ -185,9 +185,9 @@ public sealed class AppSettingsTool : IToolModule
 
     public string Description => "Flatten appsettings.json to Section:Key or Section__Key for Azure and environment variables, and back";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "A:B";
+    public string Icon => "AppSettings";
 
     public IReadOnlyList<string> Keywords { get; } = ["appsettings", "azure", "app service", "environment", "variables", "flatten", "configuration", "__", "env", "settings"];
 
@@ -202,9 +202,9 @@ public sealed class JsonToCSharpTool : IToolModule
 
     public string Description => "Classes or records for System.Text.Json from a JSON sample";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "C#";
+    public string Icon => "JsonToCSharp";
 
     public IReadOnlyList<string> Keywords { get; } = ["json", "csharp", "class", "record", "poco", "dto", "model", "generate"];
 
@@ -221,7 +221,7 @@ public sealed class RegexTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => ".*";
+    public string Icon => "Regex";
 
     public IReadOnlyList<string> Keywords { get; } = ["regex", "regular expression", "match", "replace", "pattern", "groups"];
 
@@ -238,7 +238,7 @@ public sealed class TextDiffTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "±";
+    public string Icon => "TextDiff";
 
     public IReadOnlyList<string> Keywords { get; } = ["diff", "compare", "difference", "text", "changes"];
 
@@ -255,7 +255,7 @@ public sealed class CronTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "CR";
+    public string Icon => "Cron";
 
     public IReadOnlyList<string> Keywords { get; } = ["cron", "schedule", "quartz", "hangfire", "crontab", "timer"];
 
@@ -272,7 +272,7 @@ public sealed class CertificateTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "CRT";
+    public string Icon => "Certificates";
 
     public IReadOnlyList<string> Keywords { get; } = ["certificate", "x509", "pem", "pfx", "ssl", "tls", "thumbprint", "expiry"];
 
@@ -287,9 +287,9 @@ public sealed class ConnectionStringTool : IToolModule
 
     public string Description => "Read a SQL Server connection string, spot the usual mistakes, copy it for appsettings, Azure or web.config";
 
-    public ToolGroup Group => ToolGroup.WebServerAndSql;
+    public ToolGroup Group => ToolGroup.DataAndSql;
 
-    public string Badge => "SQL";
+    public string Icon => "ConnectionString";
 
     public IReadOnlyList<string> Keywords { get; } = ["sql server", "connection string", "sqlclient", "database", "encrypt", "trustservercertificate", "ef core"];
 
@@ -304,9 +304,9 @@ public sealed class WebConfigTransformTool : IToolModule
 
     public string Description => "Preview Web.Release.config (XDT) on a web.config and see what changes";
 
-    public ToolGroup Group => ToolGroup.WebServerAndSql;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "XDT";
+    public string Icon => "WebConfigTransform";
 
     public IReadOnlyList<string> Keywords { get; } = ["web.config", "xdt", "transform", "iis", "release", "web deploy", "msdeploy"];
 
@@ -321,9 +321,9 @@ public sealed class AssemblyInfoTool : IToolModule
 
     public string Description => "Versions, target framework, Debug or Release and references of a DLL or EXE";
 
-    public ToolGroup Group => ToolGroup.WebServerAndSql;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "DLL";
+    public string Icon => "AssemblyInfo";
 
     public IReadOnlyList<string> Keywords { get; } = ["dll", "assembly", "version", "framework", "debug", "release", "references", "iis", "deploy"];
 
@@ -338,9 +338,9 @@ public sealed class MachineKeyTool : IToolModule
 
     public string Description => "A <machineKey> for web.config, the same on every server of a web farm";
 
-    public ToolGroup Group => ToolGroup.WebServerAndSql;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "MK";
+    public string Icon => "MachineKey";
 
     public IReadOnlyList<string> Keywords { get; } = ["machinekey", "machine key", "iis", "web farm", "viewstate", "forms authentication", "web.config"];
 
@@ -355,9 +355,9 @@ public sealed class SqlFormatterTool : IToolModule
 
     public string Description => "Format T-SQL, and put the parameter values of EF Core logs and sp_executesql into the query";
 
-    public ToolGroup Group => ToolGroup.WebServerAndSql;
+    public ToolGroup Group => ToolGroup.DataAndSql;
 
-    public string Badge => "FMT";
+    public string Icon => "SqlFormatter";
 
     public IReadOnlyList<string> Keywords { get; } = ["sql", "format", "beautify", "ef core", "log", "parameters", "sp_executesql", "profiler", "t-sql"];
 
@@ -374,7 +374,7 @@ public sealed class XmlTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "XML";
+    public string Icon => "Xml";
 
     public IReadOnlyList<string> Keywords { get; } = ["xml", "xpath", "format", "csproj", "config", "resx", "minify"];
 
@@ -391,7 +391,7 @@ public sealed class TextToolsTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "ab";
+    public string Icon => "TextTools";
 
     public IReadOnlyList<string> Keywords { get; } = ["case", "camel", "pascal", "snake", "kebab", "sort", "lines", "duplicates", "count", "words", "list", "compare"];
 
@@ -408,7 +408,7 @@ public sealed class NumberBaseTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "0x";
+    public string Icon => "NumberBase";
 
     public IReadOnlyList<string> Keywords { get; } = ["hex", "binary", "octal", "decimal", "base", "two's complement", "int", "long"];
 
@@ -425,7 +425,7 @@ public sealed class ColorTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "RGB";
+    public string Icon => "Colors";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["color", "colour", "hex", "rgb", "rgba", "hsl", "hsv", "hsb", "css", "xaml", "argb", "contrast", "wcag", "palette", "shade"];
@@ -443,7 +443,7 @@ public sealed class CompressionTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "GZ";
+    public string Icon => "Compression";
 
     public IReadOnlyList<string> Keywords { get; } = ["gzip", "deflate", "brotli", "zlib", "compress", "decompress", "base64"];
 
@@ -460,7 +460,7 @@ public sealed class JsonYamlTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Text;
 
-    public string Badge => "YML";
+    public string Icon => "JsonYaml";
 
     public IReadOnlyList<string> Keywords { get; } = ["yaml", "yml", "json", "convert", "pipeline", "azure devops", "openapi", "compose"];
 
@@ -477,7 +477,7 @@ public sealed class StringEscaperTool : IToolModule
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
-    public string Badge => "\\n";
+    public string Icon => "StringEscaper";
 
     public IReadOnlyList<string> Keywords { get; } = ["escape", "unescape", "string", "literal", "csharp", "json", "sql", "xml", "quote", "regex", "csv"];
 
@@ -494,7 +494,7 @@ public sealed class UrlParserTool : IToolModule
 
     public ToolGroup Group => ToolGroup.HttpAndApis;
 
-    public string Badge => "URL";
+    public string Icon => "Url";
 
     public IReadOnlyList<string> Keywords { get; } = ["url", "uri", "query", "query string", "parameters", "decode", "host", "path", "redirect"];
 
@@ -511,7 +511,7 @@ public sealed class FakeDataTool : IToolModule
 
     public ToolGroup Group => ToolGroup.Generate;
 
-    public string Badge => "Li";
+    public string Icon => "FakeData";
 
     public IReadOnlyList<string> Keywords { get; } = ["lorem", "ipsum", "fake", "test data", "dummy", "mock", "seed", "sample", "nif", "iban", "insert", "json", "nested"];
 
@@ -526,9 +526,9 @@ public sealed class SqlToCSharpTool : IToolModule
 
     public string Description => "EF Core entity classes from CREATE TABLE scripts, with attributes and a DbContext";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.DataAndSql;
 
-    public string Badge => "TBL";
+    public string Icon => "SqlToCSharp";
 
     public IReadOnlyList<string> Keywords { get; } = ["sql", "table", "create table", "entity", "ef core", "class", "poco", "scaffold", "dbcontext", "model"];
 
@@ -543,9 +543,9 @@ public sealed class JsonLogsTool : IToolModule
 
     public string Description => "Serilog text files and JSON logs as a table you can filter by level, text and property";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
-    public string Badge => "LOG";
+    public string Icon => "Logs";
 
     public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter"];
 

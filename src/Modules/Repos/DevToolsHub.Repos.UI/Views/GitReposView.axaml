@@ -10,27 +10,21 @@
     </UserControl.KeyBindings>
     <Panel>
         <ContentControl Content="{Binding History}" IsVisible="{Binding !ShowsLists}" />
-        <DockPanel IsVisible="{Binding ShowsLists}">
-            <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-                <StackPanel Spacing="8">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-                        <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
-                                 ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                        <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                        <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
-                                IsVisible="{Binding !IsScanning}"
-                                ToolTip.Tip="Find the git repositories and read their status (F5)">Scan</Button>
-                        <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
-                                ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
-                        <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding FetchAllCommand}" IsEnabled="{Binding HasRepositories}"
-                                ToolTip.Tip="git fetch --all --prune in every repository: updates ahead/behind, changes no files">Fetch all</Button>
-                        <Button Grid.Column="4" Margin="6,0,0,0" Command="{Binding PullAllCommand}" IsEnabled="{Binding HasRepositories}"
-                                ToolTip.Tip="git pull --ff-only in the repositories that are behind, with no uncommitted changes and no local commits">Pull all</Button>
-                    </Grid>
-                    <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+        <Panel IsVisible="{Binding ShowsLists}">
+            <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
+                    <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Find the git repositories and read their status (F5)">Scan</Button>
+                    <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                    <Button Command="{Binding FetchAllCommand}" IsEnabled="{Binding HasRepositories}"
+                            ToolTip.Tip="git fetch --all --prune in every repository: updates ahead/behind, changes no files">Fetch all</Button>
+                    <Button Command="{Binding PullAllCommand}" IsEnabled="{Binding HasRepositories}"
+                            ToolTip.Tip="git pull --ff-only in the repositories that are behind, with no uncommitted changes and no local commits">Pull all</Button>
                 </StackPanel>
-            </Border>
+            </hub:ToolHeader>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
                     <TextBlock Classes="Title" Text="Every repository at a glance" HorizontalAlignment="Center" />
@@ -154,6 +148,6 @@
                     </DockPanel>
                 </Border>
             </Grid>
-        </DockPanel>
+        </Panel>
     </Panel>
 </UserControl>

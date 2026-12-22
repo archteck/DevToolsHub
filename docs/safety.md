@@ -15,13 +15,15 @@ The app has no telemetry, no account and no server of its own. These are all the
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
 
+The home page connects to nothing: it reads the disk, and what the last fetch and the last package check found.
+
 A test fails when any other part of the app gains the means to open a connection.
 
 Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities, and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
 
 ## What is kept
 
-- The settings hold folders and choices, never passwords, tokens or connection strings. Feed logins and connection strings stay in memory.
+- The settings hold folders and choices, never passwords, tokens or connection strings. For the home page they also keep how many packages the last check found, and how many were vulnerable. Feed logins and connection strings stay in memory.
 - The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
 
 ## What can be deleted or changed

@@ -79,14 +79,22 @@
                     <SolidColorBrush x:Key="BadgeInfoBrush" Color="#FFE0E7FF" />
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#FFF1F5F9" />
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FFEEF0F4" />
-                    <!-- Group tiles -->
-                    <SolidColorBrush x:Key="GroupDotnetProjectBrush" Color="#FF7C3AED" />
+                    <SolidColorBrush x:Key="StarBrush" Color="#FFD97706" />
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#FFF4F5F8" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#FFF1F2F6" />
+                    <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#FFE3E6EC" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#FF9AA3B0" />
+                    <!-- Tool icons, by group -->
                     <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF475569" />
-                    <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF0891B2" />
+                    <SolidColorBrush x:Key="GroupPackagesAndSdksBrush" Color="#FF7C3AED" />
+                    <SolidColorBrush x:Key="GroupConfigurationBrush" Color="#FFC2410C" />
+                    <SolidColorBrush x:Key="GroupBuildAndDiagnoseBrush" Color="#FFDB2777" />
+                    <SolidColorBrush x:Key="GroupUpgradeBrush" Color="#FF15803D" />
+                    <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF0E7490" />
+                    <SolidColorBrush x:Key="GroupDataAndSqlBrush" Color="#FF2563EB" />
                     <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF4F46E5" />
-                    <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFD97706" />
-                    <SolidColorBrush x:Key="GroupTextBrush" Color="#FF059669" />
-                    <SolidColorBrush x:Key="GroupWebServerAndSqlBrush" Color="#FFDB2777" />
+                    <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFA16207" />
+                    <SolidColorBrush x:Key="GroupTextBrush" Color="#FF0F766E" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#FF1E2129" />
@@ -149,13 +157,21 @@
                     <SolidColorBrush x:Key="BadgeInfoBrush" Color="#40818CF8" />
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#26FFFFFF" />
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FF0F1115" />
-                    <SolidColorBrush x:Key="GroupDotnetProjectBrush" Color="#FF8B5CF6" />
-                    <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF64748B" />
-                    <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF06B6D4" />
-                    <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF6366F1" />
-                    <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFF59E0B" />
-                    <SolidColorBrush x:Key="GroupTextBrush" Color="#FF10B981" />
-                    <SolidColorBrush x:Key="GroupWebServerAndSqlBrush" Color="#FFEC4899" />
+                    <SolidColorBrush x:Key="StarBrush" Color="#FFF59E0B" />
+                    <SolidColorBrush x:Key="RowHoverBrush" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#FF1E2129" />
+                    <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#FF2A2E38" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#FF667085" />
+                    <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="GroupPackagesAndSdksBrush" Color="#FFA78BFA" />
+                    <SolidColorBrush x:Key="GroupConfigurationBrush" Color="#FFFB923C" />
+                    <SolidColorBrush x:Key="GroupBuildAndDiagnoseBrush" Color="#FFF472B6" />
+                    <SolidColorBrush x:Key="GroupUpgradeBrush" Color="#FF4ADE80" />
+                    <SolidColorBrush x:Key="GroupHttpAndApisBrush" Color="#FF22D3EE" />
+                    <SolidColorBrush x:Key="GroupDataAndSqlBrush" Color="#FF60A5FA" />
+                    <SolidColorBrush x:Key="GroupEncodeAndConvertBrush" Color="#FF818CF8" />
+                    <SolidColorBrush x:Key="GroupGenerateBrush" Color="#FFFACC15" />
+                    <SolidColorBrush x:Key="GroupTextBrush" Color="#FF2DD4BF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

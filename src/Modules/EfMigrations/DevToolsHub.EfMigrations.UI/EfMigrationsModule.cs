@@ -12,9 +12,9 @@ public sealed class EfMigrationsModule : IToolModule
 
     public string Description => "See, add, apply and script the migrations of every DbContext in your repositories";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.DataAndSql;
 
-    public string Badge => "EF";
+    public string Icon => "EfMigrations";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["ef", "entity framework", "migrations", "dbcontext", "database", "sql", "script", "dotnet-ef"];

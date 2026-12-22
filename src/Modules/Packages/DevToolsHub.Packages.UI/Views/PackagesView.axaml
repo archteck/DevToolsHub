@@ -26,41 +26,29 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*">
-        <!-- Folder, scan, feeds -->
-        <Border Classes="Card" Padding="14,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
-                    <TextBox Text="{Binding ProjectRoot}" PlaceholderText="Folder with your solution, or a folder of repositories" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CloseFolderCommand}" ToolTip.Tip="Forget the folder and its results">Close</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
-                            ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
-                    <Button Grid.Column="4" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsVisible="{Binding !IsBusy}"
-                            ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
-                    <Button Grid.Column="4" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsBusy}"
-                            ToolTip.Tip="Stop the scan">Cancel</Button>
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBlock Classes="Hint" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Classes="Hint" Margin="12,0,0,0" Text="{Binding LookupProgress}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="Hint" Margin="12,0,0,0" Text="{Binding FeedsText}" TextTrimming="CharacterEllipsis"
-                               MaxWidth="420" VerticalAlignment="Center"
-                               ToolTip.Tip="Package sources from your NuGet.Config files. (login) = a username and PAT are set for it." />
-                </Grid>
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
-                <Border Classes="Banner" IsVisible="{Binding NeedsSignIn}"
-                        Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SignInText}" />
-                        <Button Grid.Column="1" Margin="8,0,0,0" Classes="accent" Command="{Binding SignInCommand}"
-                                IsEnabled="{Binding !IsSigningIn}"
-                                ToolTip.Tip="Uses the Azure Artifacts Credential Provider, like dotnet restore --interactive">Sign in</Button>
-                        <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
-                                             Text="{Binding SignInMessage}"
-                                             IsVisible="{Binding SignInMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    </Grid>
-                </Border>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <hub:FolderPicker Folder="{Binding ProjectRoot}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
+                                  CloseCommand="{Binding CloseFolderCommand}" />
+                <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
+                        ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsVisible="{Binding !IsBusy}"
+                        ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
+                <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsBusy}"
+                        ToolTip.Tip="Stop the scan">Cancel</Button>
             </StackPanel>
+        </hub:ToolHeader>
+        <Border Classes="Banner" IsVisible="{Binding NeedsSignIn}"
+                Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SignInText}" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Classes="accent" Command="{Binding SignInCommand}"
+                        IsEnabled="{Binding !IsSigningIn}"
+                        ToolTip.Tip="Uses the Azure Artifacts Credential Provider, like dotnet restore --interactive">Sign in</Button>
+                <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                                     Text="{Binding SignInMessage}"
+                                     IsVisible="{Binding SignInMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1" ColumnDefinitions="*,12,330">
@@ -85,13 +73,22 @@
                     </Grid>
 
                     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
-                        <WrapPanel Orientation="Horizontal">
-                            <Button Command="{Binding UpdateAllCommand}" IsEnabled="{Binding HasScan}" Margin="0,0,8,0"
-                                    ToolTip.Tip="Update every outdated package in the list above">Update outdated in list</Button>
-                            <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="up to" />
-                            <ComboBox MinWidth="140" ItemsSource="{x:Static vm:PackagesViewModel.LevelNames}" SelectedIndex="{Binding BulkLevelIndex}"
-                                      ToolTip.Tip="Patch keeps major.minor; minor keeps the major version." />
-                        </WrapPanel>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <WrapPanel Orientation="Horizontal">
+                                <Button Command="{Binding UpdateAllCommand}" IsEnabled="{Binding HasScan}" Margin="0,0,8,0"
+                                        ToolTip.Tip="Update every outdated package in the list above">Update outdated in list</Button>
+                                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" Text="up to" />
+                                <ComboBox MinWidth="140" ItemsSource="{x:Static vm:PackagesViewModel.LevelNames}" SelectedIndex="{Binding BulkLevelIndex}"
+                                          ToolTip.Tip="Patch keeps major.minor; minor keeps the major version." />
+                            </WrapPanel>
+                            <StackPanel Grid.Column="1" Margin="16,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Classes="Hint" Text="{Binding LookupProgress}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding LookupProgress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="Hint" Text="{Binding FeedsText}" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding FeedsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           ToolTip.Tip="Package sources from your NuGet.Config files. (login) = a username and PAT are set for it." />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,120,80,150" Margin="16,0,22,6">

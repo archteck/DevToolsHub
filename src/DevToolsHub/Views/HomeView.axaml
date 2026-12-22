@@ -1,0 +1,250 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.ViewModels"
+             xmlns:repos="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Views.HomeView"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Styles>
+        <!-- A card that opens something -->
+        <Style Selector="Button.CardButton">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Button.CardButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource InputBorderHoverBrush}" />
+        </Style>
+        <Style Selector="Button.RowButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.RowButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Number">
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.Number.Warn">
+            <Setter Property="Foreground" Value="{DynamicResource StarBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Number.Bad">
+            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Heading">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer>
+        <!-- The cards bring their own gap on the right and below -->
+        <StackPanel Margin="0,4,0,0">
+            <!-- The workspace -->
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,12,16" IsVisible="{Binding HasWorkspace}">
+                <StackPanel>
+                    <TextBlock Text="{Binding WorkspaceName}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="Hint" FontSize="13" Text="{Binding Workspace.Folder}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding Home.RefreshCommand}" IsEnabled="{Binding !Home.IsReading}"
+                        ToolTip.Tip="Read the workspace again. Nothing here goes on the network">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <hub:Icon Kind="Refresh" />
+                        <TextBlock Text="Refresh" />
+                    </StackPanel>
+                </Button>
+                <ProgressBar Grid.ColumnSpan="2" IsIndeterminate="True" IsVisible="{Binding Home.IsReading}" Height="2" MinHeight="2"
+                             VerticalAlignment="Bottom" Margin="0,0,0,-9" />
+            </Grid>
+            <StackPanel IsVisible="{Binding !HasWorkspace}">
+                <TextBlock Text="Welcome to DevToolsHub" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16" />
+                <Border Classes="Card" Margin="0,0,12,24">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <hub:Icon Kind="FolderOpen" Size="28" Foreground="{DynamicResource AccentTextBrush}" />
+                        <StackPanel Grid.Column="1" Margin="16,0" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Classes="Heading" Text="Choose the folder of your repositories" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap"
+                                       Text="Every tool that scans repositories uses it, and this page shows what isn't committed, what is behind and what runs out of support." />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="accent" VerticalAlignment="Center" Command="{Binding ChooseWorkspaceCommand}">Choose a folder...</Button>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <Panel IsVisible="{Binding HasWorkspace}">
+                <ItemsControl ItemsSource="{Binding Home.Stats}" IsVisible="{Binding Home.HasStats}" Margin="0,0,0,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HomeStatViewModel">
+                            <Button Classes="CardButton" ToolTip.Tip="{Binding Tool.Title, StringFormat='Open {0}'}"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}" CommandParameter="{Binding Tool}">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock FontSize="13" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <hub:ToolIcon Grid.Column="1" Kind="{Binding Tool.Icon}" Group="{Binding Tool.GroupKey}" />
+                                    </Grid>
+                                    <TextBlock Classes="Number" Classes.Warn="{Binding IsWarn}" Classes.Bad="{Binding IsBad}" Text="{Binding Value}" />
+                                    <TextBlock Classes="Hint" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Panel>
+
+            <!-- Favourites -->
+            <StackPanel IsVisible="{Binding HasFavorites}" Margin="0,0,0,12">
+                <TextBlock Classes="Heading" Text="Favourites" Margin="0,0,0,10" />
+                <ItemsControl ItemsSource="{Binding Favorites}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToolItemViewModel">
+                            <Button Classes="CardButton" ToolTip.Tip="{Binding Description}"
+                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}" CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <hub:ToolIcon Kind="{Binding Icon}" Group="{Binding GroupKey}" Size="20" Tile="36" VerticalAlignment="Top" />
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="1">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="Hint" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <!-- Repositories with something to do, and the last tools used -->
+            <UniformGrid Rows="1" Margin="0,0,0,12">
+                <Border Classes="Card" Padding="8,12" Margin="0,0,12,12" IsVisible="{Binding Home.HasRepositories}">
+                    <StackPanel>
+                        <TextBlock Classes="Heading" Text="Repositories to look at" Margin="8,0,8,6" />
+                        <ItemsControl ItemsSource="{Binding Home.Attention}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="repos:RepoRowViewModel">
+                                    <Button Classes="RowButton" ToolTip.Tip="{Binding Path}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenRepositoriesCommand}">
+                                        <Grid ColumnDefinitions="3*,2*,3*">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Margin="8,0" Text="{Binding Branch}" TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                <Border Classes="Pill warn" IsVisible="{Binding HasChanges}"><TextBlock Text="{Binding ChangesText}" /></Border>
+                                                <Border Classes="Pill info" Margin="6,0,0,0" IsVisible="{Binding IsBehind}"><TextBlock Text="{Binding Status.Behind, StringFormat='{}{0} to pull'}" /></Border>
+                                                <Border Classes="Pill" Margin="6,0,0,0" IsVisible="{Binding IsAhead}"><TextBlock Text="{Binding Status.Ahead, StringFormat='{}{0} to push'}" /></Border>
+                                                <Border Classes="Pill bad" IsVisible="{Binding HasError}" ToolTip.Tip="{Binding Error}"><TextBlock Text="Not read" /></Border>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="Hint" Margin="8,4,8,0" Text="{Binding Home.AttentionText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Home.AttentionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card" Padding="8,12" Margin="0,0,12,12" IsVisible="{Binding HasRecent}">
+                    <StackPanel>
+                        <TextBlock Classes="Heading" Text="Recent tools" Margin="8,0,8,6" />
+                        <ItemsControl ItemsSource="{Binding RecentTools}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ToolItemViewModel">
+                                    <Button Classes="RowButton" ToolTip.Tip="{Binding Description}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}" CommandParameter="{Binding}">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <hub:ToolIcon Kind="{Binding Icon}" Group="{Binding GroupKey}" />
+                                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- First steps, until they are read -->
+            <Border Classes="Card" Margin="0,0,12,24" IsVisible="{Binding ShowsTips}">
+                <Grid ColumnDefinitions="*,24,*,24,*,24,*,16,Auto">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontWeight="SemiBold" Text="Ctrl K" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Finds a tool: type a word (jwt, base64, migration) and Enter." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="3">
+                        <TextBlock FontWeight="SemiBold" Text="Ctrl Shift V" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Pastes anything: the tool for what you copied opens with it." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Spacing="3">
+                        <TextBlock FontWeight="SemiBold" Text="Drop a file" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Anywhere on the window: a log, a .dll, web.config. Two files are compared." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="6" Spacing="3">
+                        <TextBlock FontWeight="SemiBold" Text="The star" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Next to a tool's name: keeps it here and at the top of the side bar." />
+                    </StackPanel>
+                    <Button Grid.Column="8" Classes="Small" VerticalAlignment="Center" Command="{Binding HideTipsCommand}" ToolTip.Tip="Don't show this again">Got it</Button>
+                </Grid>
+            </Border>
+
+            <!-- Every tool, for whoever is looking around -->
+            <Button Classes="Subtle" Margin="-8,0,12,8" Padding="8,6" Command="{Binding ToggleAllToolsCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <Panel>
+                        <hub:Icon Kind="ChevronRight" Size="14" IsVisible="{Binding !ShowsAllTools}" />
+                        <hub:Icon Kind="ChevronDown" Size="14" IsVisible="{Binding ShowsAllTools}" />
+                    </Panel>
+                    <TextBlock Classes="Heading" Text="{Binding AllToolsText}" />
+                </StackPanel>
+            </Button>
+            <ItemsControl ItemsSource="{Binding HomeGroups}" IsVisible="{Binding ShowsAllTools}" Margin="0,4,12,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HomeGroupViewModel">
+                        <StackPanel Margin="0,0,0,16">
+                            <TextBlock Classes="Section" Text="{Binding Title}" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding Tools}" Margin="-8,0,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ToolItemViewModel">
+                                        <Button Classes="RowButton" VerticalAlignment="Top" ToolTip.Tip="{Binding Description}"
+                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenToolCommand}" CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <hub:ToolIcon Kind="{Binding Icon}" Group="{Binding GroupKey}" VerticalAlignment="Top" />
+                                                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Classes="Hint" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

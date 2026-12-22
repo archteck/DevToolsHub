@@ -15,7 +15,7 @@ public sealed class KiotaModule : IToolModule
 
     public ToolGroup Group => ToolGroup.HttpAndApis;
 
-    public string Badge => "API";
+    public string Icon => "ApiClient";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["kiota", "openapi", "swagger", "client", "generate", "sdk", "rest", "api"];

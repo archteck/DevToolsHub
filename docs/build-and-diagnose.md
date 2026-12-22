@@ -1,0 +1,78 @@
+# Build and diagnose
+
+[← DevToolsHub](../README.md) · [Using the app](using-the-app.md)
+
+Building, testing and finding out what went wrong: coverage, pipelines, stack traces, logs, dependency injection and what a DLL was built from. Test coverage was the CollectorUI app.
+
+- [Test coverage](#test-coverage)
+- [Stack trace](#stack-trace)
+- [Clean bin and obj](#clean-bin-and-obj)
+- [Azure Pipelines](#azure-pipelines)
+- [Dependency injection](#dependency-injection)
+- [.NET assembly info](#net-assembly-info)
+- [Log viewer](#log-viewer)
+
+## Test coverage
+
+Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time).
+
+![Test coverage](images/coverage.png)
+
+## Stack trace
+
+Paste a .NET exception from a log, the event viewer or a yellow error page. The async and compiler-made parts go (`<CloseAsync>d__4.MoveNext()` becomes `CloseAsync`), inner exceptions show as **Caused by**, and **Only my code** hides the calls of .NET and libraries. **Copy clean** copies the short version for a work item or a message.
+
+A line with a file and line number opens it in Visual Studio, VS Code or Rider, whichever is installed. A path from a build server is looked up in the workspace folder by its last folders and name.
+
+![An exception without the async noise, with links to the code](images/stack-trace.png)
+
+## Clean bin and obj
+
+The `bin` and `obj` folders of every project of the workspace, with their size and when they were last built, the biggest first. Tick the ones to delete, all of them, or the ones **Not built for a month**. Only folders next to a project file are listed, never a link, and never one with files git tracks. They are deleted for good after a confirmation, and the next build makes them again; a folder in use by a running app is reported.
+
+![The bin and obj folders of the workspace, with their size](images/clean-output.png)
+
+## Azure Pipelines
+
+Writes an `azure-pipelines.yml` from a few options, starting from what the repository has: its solution, `global.json`, tests, code coverage and the project to publish. Pick when it runs, the agent, and the environments to deploy to: an IIS website, a Windows service, an Azure App Service, or steps of your own. Each environment has its own stage, its Library variable group and the branch that may deploy to it, and its variables can fill `appsettings.json` (`ConnectionStrings.Default` for `ConnectionStrings: Default`).
+
+For a repository that already has a pipeline, it says in plain words when it runs, where and what it uses, and warns about what is old or unsafe: hosted images that no longer exist, old tasks, passwords written in the file. The text is yours to edit; **Changes** shows it against the file, and nothing is saved until you say so.
+
+Nothing is sent anywhere. The environments, variable groups and service connections are made in Azure DevOps, with the names you wrote here.
+
+![A pipeline with a staging environment](images/azure-pipelines.png)
+
+## Dependency injection
+
+What the constructors of each app ask for, compared with what its start registers, for the mistakes that only show up while the app runs. It covers web apps, Windows services and other workers, Blazor and console apps under the workspace folder, with the projects they reference. It only reads the source: nothing is built, run or changed.
+
+| State | Means |
+|---|---|
+| **Not registered** | Something asks for it and nothing registers it ("Unable to resolve service for type..."). It says who asks, and what is close: a class that implements it, a method that registers it and that nobody calls, a registration with another key |
+| **Scoped in singleton** | A scoped service, such as a `DbContext`, kept by a singleton, a hosted service or a middleware, also through transient ones. In Development .NET refuses it; in production one object is shared by every request |
+| **Can't tell** | The code doesn't settle it: it is only registered inside an `if`, or it may be registered by a package, by reflection or by another container |
+| **Registered** | With its lifetime, where it is registered and who asks for it |
+
+It follows `Program.cs` or `Startup`, your own extension methods and modules, `AddDbContext` and its factories, typed `HttpClient`s, keyed and open generic services, and `ServiceDescriptor`. What asks for services: registered classes, hosted services, controllers, minimal API handlers, Razor Pages, `@inject`, SignalR hubs, gRPC services, middleware, filters, MediatR handlers, and `GetRequiredService`.
+
+Pick a service to see why and what usually solves it, and **Open** to go to the line, in the editor picked in the [stack trace](#stack-trace) tool. Filter by state, app or text, and export the list as CSV.
+
+An app that scans its assemblies for services (Scrutor, reflection) or uses another container (Autofac) shows **can't tell** where others show **not registered**: the list below the services says which call it was. Code under `#if` is read as in a Release build, `GetService` isn't checked because it may give null on purpose, and .NET Framework projects aren't read.
+
+![Services nobody registered and scoped ones in singletons, with what solves them](images/dependency-injection.png)
+
+## .NET assembly info
+
+Open or drop a DLL or EXE (from the IIS site folder, say) to see its assembly, file and product versions, target framework, Debug or Release, platform, strong name and references. The file is only read, never loaded.
+
+## Log viewer
+
+Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in, and the list filters by level (with counts), by text, by `Property=value` and to events with an exception; pick an event for its exception, properties and JSON. Opens files that are still being written, and **Follow** reads what the app adds every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). A file over 200 MB opens at its last 50 MB. Following keeps the newest 200,000 events (or as many as the file had when it was opened, if more), so it can stay on for days.
+
+![A Serilog file in the log viewer, showing only the errors](images/json-logs.png)
+
+![Following a Serilog file as the app writes it](images/json-logs-follow.png)
+
+A text log has no fixed format: it is whatever `outputTemplate` the app gives Serilog. The usual ones (Serilog's own for files and the console, and most lines that start with a time and a level, also from NLog and log4net) are worked out from the lines. The lines after an event, such as the SQL of EF Core or a stack trace, go with it. If times, levels or sources are read wrong, paste the `outputTemplate` (or the line of `Program.cs` or `appsettings.json` that sets it) and press Enter: each `{Property}` in it can then be searched with `Property=value`. The template is remembered, and a log it doesn't fit is read as if there was none. A text log only has what the template writes: properties that aren't in it are not in the file.
+
+![A Serilog text file, with the event that failed and its exception](images/text-logs.png)

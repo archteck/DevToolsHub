@@ -17,8 +17,11 @@ public sealed class GroupHeaderViewModel(string title, bool isCollapsed = false,
 
     public bool CanFold { get; } = canFold;
 
-    /// <summary>▸ when folded (with the number of tools hidden), ▾ when open.</summary>
-    public string Glyph => !CanFold ? string.Empty : IsCollapsed ? $"▸ {count}" : "▾";
+    /// <summary>The arrow at the end of the title: to the right when folded, down when open.</summary>
+    public string? Chevron => !CanFold ? null : IsCollapsed ? "ChevronRight" : "ChevronDown";
+
+    /// <summary>How many tools a folded group hides.</summary>
+    public string CountText => IsCollapsed ? count.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 
     public override bool IsSelectable => false;
 }
@@ -38,9 +41,9 @@ public sealed partial class ToolItemViewModel(IToolModule module) : NavEntry
 {
     public override bool IsSelectable => true;
 
-    public string Badge => Module.Badge;
+    public string Icon => Module.Icon;
 
-    /// <summary>Used by the styles to colour the tile: "Generate", "DotnetProject"...</summary>
+    /// <summary>Colours the icon: "Generate", "Repositories"...</summary>
     public string GroupKey => Module.Group.ToString();
 
     public IToolModule Module { get; } = module;
@@ -51,15 +54,21 @@ public sealed partial class ToolItemViewModel(IToolModule module) : NavEntry
 
     public string Description => Module.Description;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(FavoriteGlyph))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(FavoriteIcon), nameof(FavoriteTip))]
     private bool _isFavorite;
+
+    /// <summary>The first result of a search, the one Enter opens.</summary>
+    [ObservableProperty]
+    private bool _isBestMatch;
 
     public string GroupTitle => ModuleCatalog.GroupTitle(Module.Group);
 
     /// <summary>The header of the part of the list this tool is in (a group, or favourites).</summary>
     public string? Header { get; set; }
 
-    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+    public string FavoriteIcon => IsFavorite ? "StarFilled" : "Star";
+
+    public string FavoriteTip => IsFavorite ? "Take it out of Favourites" : "Keep it in Favourites";
 
     public bool Matches(string search) => string.IsNullOrWhiteSpace(search) || Score(search) > 0;
 

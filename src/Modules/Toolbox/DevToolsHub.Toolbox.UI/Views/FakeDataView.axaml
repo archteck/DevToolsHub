@@ -42,12 +42,14 @@
                 </Border>
                 <Border Grid.Column="2" Classes="Card" Padding="16,12">
                     <DockPanel>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
-                            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" MinWidth="130" />
-                            <TextBox Grid.Column="1" Margin="8,0" Text="{Binding TableName}" PlaceholderText="Table or class name" MaxWidth="220" HorizontalAlignment="Left"
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,4,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Label" Text="Format" />
+                            <TextBlock Classes="Label" Text="Table or class" Grid.Column="1" Margin="8,0" />
+                            <ComboBox Grid.Row="2" ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" MinWidth="130" />
+                            <TextBox Grid.Row="2" Grid.Column="1" Margin="8,0" Text="{Binding TableName}" PlaceholderText="Table or class name" MaxWidth="220" HorizontalAlignment="Left"
                                      ToolTip.Tip="The table of the SQL INSERT, the class of the C# list" />
-                            <Button Grid.Column="2" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
-                            <Button Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding DataText}">Copy</Button>
+                            <Button Grid.Row="2" Grid.Column="2" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
+                            <Button Grid.Row="2" Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding DataText}">Copy</Button>
                         </Grid>
                         <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
                                    Text="Everything is made up: names, emails at example.com, phone numbers, IBANs and tax numbers (with valid check digits, so validation passes)." />
@@ -102,13 +104,16 @@
                 </Grid>
                 <Border Grid.Column="2" Classes="Card" Padding="16,12">
                     <DockPanel>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" Margin="0,0,0,8">
-                            <ComboBox ItemsSource="{Binding Results}" SelectedItem="{Binding Result}" MinWidth="120" />
-                            <NumericUpDown Grid.Column="1" Value="{Binding JsonCount}" IsVisible="{Binding IsJsonList}" Minimum="1" Maximum="10000" FormatString="0"
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,4,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Label" Text="Result" />
+                            <TextBlock Classes="Label" Text="Objects" Grid.Column="1" Margin="8,0,0,0" IsVisible="{Binding IsJsonList}" />
+                            <TextBlock Classes="Label" Text="Names and places" Grid.Column="2" Margin="8,0,0,0" />
+                            <ComboBox Grid.Row="2" ItemsSource="{Binding Results}" SelectedItem="{Binding Result}" MinWidth="120" />
+                            <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding JsonCount}" IsVisible="{Binding IsJsonList}" Minimum="1" Maximum="10000" FormatString="0"
                                            Width="110" Margin="8,0,0,0" ToolTip.Tip="Objects in the list" />
-                            <ComboBox Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding Locales}" SelectedItem="{Binding Locale}" ToolTip.Tip="Names and places" />
-                            <Button Grid.Column="4" Classes="Small" Margin="8,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
-                            <Button Grid.Column="5" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding JsonText}">Copy</Button>
+                            <ComboBox Grid.Row="2" Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding Locales}" SelectedItem="{Binding Locale}" ToolTip.Tip="Names and places" />
+                            <Button Grid.Row="2" Grid.Column="4" Classes="Small" Margin="8,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
+                            <Button Grid.Row="2" Grid.Column="5" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding JsonText}">Copy</Button>
                         </Grid>
                         <hub:CodeEditor Language="Json" Text="{Binding JsonText}" IsReadOnly="True" />
                     </DockPanel>

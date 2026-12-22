@@ -18,6 +18,12 @@
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- The name of a field, above it -->
+    <Style Selector="TextBlock.Label">
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+    </Style>
     <Style Selector="TextBox.Mono, TextBox.Code">
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
         <Setter Property="FontSize" Value="12.5" />
@@ -113,6 +119,13 @@
     <Style Selector="Button.Subtle /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <!-- A button that is only an icon (its name goes in AutomationProperties.Name and the tip) -->
+    <Style Selector="Button.IconButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="9,8" />
+        <Setter Property="CornerRadius" Value="7" />
+    </Style>
     <!-- The gap between two panes: a line shows where to drag -->
     <Style Selector="hub|PaneSplitter">
         <Setter Property="MinWidth" Value="0" />
@@ -142,6 +155,9 @@
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Margin" Value="0,1" />
     </Style>
+    <Style Selector="ListBox.Plain > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
     <Style Selector="ListBox.Plain > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
     </Style>
@@ -157,7 +173,7 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.Nav > ListBoxItem">
-        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="Padding" Value="8,3.5" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="CornerRadius" Value="7" />

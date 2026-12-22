@@ -294,6 +294,16 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         StatusMessage = "File closed.";
     }
 
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (await _host.Dialogs.PickFolderAsync("Pick the folder with your .http files", RootFolder) is { } path)
+        {
+            RootFolder = path;
+            Scan();
+        }
+    }
+
     /// <summary>Forgets the folder and its file list, and closes the open file.</summary>
     [RelayCommand]
     private async Task CloseFolderAsync()

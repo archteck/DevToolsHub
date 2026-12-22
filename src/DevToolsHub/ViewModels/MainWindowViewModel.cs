@@ -41,6 +41,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         _settingsStore = settingsStore;
         _updates = updates;
         _settings = settingsStore.LoadShell();
+        _settings.CollapsedGroups = ModuleCatalog.CurrentGroups(_settings.CollapsedGroups);
         Workspace = new Workspace(_settings.WorkspaceFolder, folder =>
         {
             _settings.WorkspaceFolder = folder;
@@ -52,6 +53,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
             OnPropertyChanged(nameof(WorkspaceTip));
             OnPropertyChanged(nameof(HasWorkspace));
         };
+        Home = new HomeViewModel(Workspace, settingsStore);
         _everyTool = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)
@@ -71,6 +73,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         RefreshHome();
         RefreshList();
         RefreshRecent();
+        ShowsAllTools = Favorites.Count == 0 && RecentTools.Count == 0;
     }
 
     /// <summary>The folder of repositories the scanning tools share; given to modules through the host.</summary>
@@ -107,8 +110,108 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     /// <summary>Every tool that is turned on, by group: the home page's cards.</summary>
     public ObservableCollection<HomeGroupViewModel> HomeGroups { get; } = [];
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
+    /// <summary>How the workspace is: the numbers and repositories at the top of the home page.</summary>
+    public HomeViewModel Home { get; }
+
+    /// <summary>The tools with a star, to open from the home page.</summary>
+    public ObservableCollection<ToolItemViewModel> Favorites { get; } = [];
+
+    public bool HasFavorites => Favorites.Count > 0;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool), nameof(ShowsRecentTiles))]
     private bool _isHome;
+
+    /// <summary>The home page lists every tool with what it does; open only while there is nothing of the user's own to show.</summary>
+    [ObservableProperty]
+    private bool _showsAllTools;
+
+    public string AllToolsText => $"All {_allTools.Count} tools, and what each one does";
+
+    /// <summary>The first steps show until the user has read them.</summary>
+    public bool ShowsTips => !_settings.TipsHidden;
+
+    [RelayCommand]
+    private void HideTips()
+    {
+        _settings.TipsHidden = true;
+        _settingsStore.SaveShell(_settings);
+        OnPropertyChanged(nameof(ShowsTips));
+    }
+
+    [RelayCommand]
+    private void ToggleAllTools() => ShowsAllTools = !ShowsAllTools;
+
+    // ---------------------------------------------------------------- side bar width
+
+    private bool _openedWhileNarrow;
+    private bool _openedToSearch;
+
+    /// <summary>Set by the window when it is too narrow for the whole side bar and a tool.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsRail), nameof(SideBarWidth), nameof(RailTip))]
+    private bool _isNarrow;
+
+    partial void OnIsNarrowChanged(bool value) => _openedWhileNarrow = false;
+
+    /// <summary>The side bar shows only the icons.</summary>
+    public bool IsRail => !_openedToSearch && (IsNarrow ? !_openedWhileNarrow : _settings.SideBarCollapsed);
+
+    public double SideBarWidth => IsRail ? 60 : 264;
+
+    public string RailTip => IsRail ? "Show the names in the side bar (Ctrl+B)" : "Only the icons in the side bar (Ctrl+B)";
+
+    [RelayCommand]
+    private void ToggleSideBar()
+    {
+        _openedToSearch = false;
+        if (IsNarrow)
+        {
+            _openedWhileNarrow = !_openedWhileNarrow;
+        }
+        else
+        {
+            _settings.SideBarCollapsed = !_settings.SideBarCollapsed;
+            _settingsStore.SaveShell(_settings);
+        }
+
+        if (IsRail)
+        {
+            // The search box goes away with the names: so does what it was filtering.
+            SearchText = string.Empty;
+        }
+
+        OnRailChanged();
+    }
+
+    /// <summary>Ctrl+K on the rail opens the whole side bar for the search; it closes again with it.</summary>
+    public void OpenSearch()
+    {
+        if (IsRail)
+        {
+            _openedToSearch = true;
+            OnRailChanged();
+        }
+    }
+
+    public void CloseSearch()
+    {
+        SearchText = string.Empty;
+        if (_openedToSearch)
+        {
+            _openedToSearch = false;
+            OnRailChanged();
+        }
+    }
+
+    private void OnRailChanged()
+    {
+        OnPropertyChanged(nameof(IsRail));
+        OnPropertyChanged(nameof(SideBarWidth));
+        OnPropertyChanged(nameof(RailTip));
+    }
+
+    /// <summary>From a repository on the home page to the tool that has them all.</summary>
+    [RelayCommand]
+    private void OpenRepositories() => OpenTool(_allTools.FirstOrDefault(t => t.Id == "git-repos"));
 
     private void RefreshHome()
     {
@@ -117,6 +220,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         {
             HomeGroups.Add(new HomeGroupViewModel(group.Key, group.First().GroupKey, [.. group]));
         }
+
+        Home.SetTools(_allTools);
+        OnPropertyChanged(nameof(AllToolsText));
     }
 
     [RelayCommand]
@@ -290,7 +396,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     /// <summary>The other tools that fit what was just pasted or dropped.</summary>
     public ObservableCollection<SuggestionViewModel> Suggestions { get; } = [];
 
-    public bool HasRecent => RecentTools.Count > 0 && SearchText.Length == 0;
+    public bool HasRecent => RecentTools.Count > 0;
+
+    /// <summary>The tiles in the side bar: not while searching, nor on the home page, which has the same tools by name.</summary>
+    public bool ShowsRecentTiles => HasRecent && SearchText.Length == 0 && !IsHome;
 
     public bool HasSuggestions => Suggestions.Count > 0;
 
@@ -307,7 +416,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     private NavEntry? _selectedEntry;
 
     [ObservableProperty]
-    private string _currentBadge = string.Empty;
+    private string _currentIcon = string.Empty;
 
     [ObservableProperty]
     private string _currentGroupKey = string.Empty;
@@ -321,8 +430,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     [ObservableProperty]
     private string _currentDescription = string.Empty;
 
-    [ObservableProperty]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ThemeIcon), nameof(ThemeTip))]
     private string _selectedTheme = "System";
+
+    public string ThemeIcon => "Theme" + SelectedTheme;
+
+    public string ThemeTip => $"Theme: {SelectedTheme}";
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStatus))]
     private string _statusMessage = string.Empty;
@@ -369,6 +482,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     {
         RefreshList();
         OnPropertyChanged(nameof(HasRecent));
+        OnPropertyChanged(nameof(ShowsRecentTiles));
     }
 
     partial void OnSelectedEntryChanged(NavEntry? value)
@@ -393,6 +507,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         if (value is null)
         {
             return;
+        }
+
+        if (_openedToSearch)
+        {
+            CloseSearch();
         }
 
         IsHome = false;
@@ -423,7 +542,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
         CurrentTool = viewModel;
         CurrentTitle = value.Title;
-        CurrentBadge = value.Badge;
+        CurrentIcon = value.Icon;
         CurrentGroupKey = value.GroupKey;
         CurrentDescription = value.Description;
         OnPropertyChanged(nameof(HasExample));
@@ -456,6 +575,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         }
 
         OnPropertyChanged(nameof(HasRecent));
+        OnPropertyChanged(nameof(ShowsRecentTiles));
     }
 
     [RelayCommand]
@@ -691,6 +811,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
             : _allTools.OrderByDescending(t => t.IsFavorite).ToList();
         Tools.Clear();
         Entries.Clear();
+        foreach (var tool in _everyTool)
+        {
+            tool.IsBestMatch = searching && ordered.Count > 0 && ReferenceEquals(tool, ordered[0]);
+        }
+
+        Favorites.Clear();
+        foreach (var tool in _allTools.Where(t => t.IsFavorite))
+        {
+            Favorites.Add(tool);
+        }
+
+        OnPropertyChanged(nameof(HasFavorites));
         string? lastHeader = null;
         foreach (var tool in ordered)
         {
@@ -759,6 +891,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
     /// <summary>Called when the window closes: tools that hold processes or files let go of them.</summary>
     public void CloseTools()
     {
+        Home.Dispose();
         foreach (var id in _openTools.Keys.ToList())
         {
             Release(id);

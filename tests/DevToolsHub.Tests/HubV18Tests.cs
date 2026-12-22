@@ -76,7 +76,7 @@ public sealed class HubV18Tests : IDisposable
         vm.OpenInitialTool();
         Assert.True(vm.IsHome);
         Assert.False(vm.HasCurrentTool);
-        Assert.Contains(vm.HomeGroups, g => g.Title == "Repositories" && g.Tools.Count == 7);
+        Assert.Contains(vm.HomeGroups, g => g.Title == "Repositories" && g.Tools.Count == 6);
 
         var header = vm.Entries.OfType<GroupHeaderViewModel>().First(h => h.Title == "Text");
         var textTools = vm.Tools.Count(t => t.GroupTitle == "Text");

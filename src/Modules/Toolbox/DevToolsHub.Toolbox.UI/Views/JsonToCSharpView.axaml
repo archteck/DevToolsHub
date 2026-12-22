@@ -22,9 +22,11 @@
         <Border Grid.Column="2" Classes="Card" Padding="16,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
-                    <Grid ColumnDefinitions="*,10,*">
-                        <TextBox Text="{Binding RootName}" PlaceholderText="Root class name" ToolTip.Tip="Name of the root class" />
-                        <TextBox Grid.Column="2" Text="{Binding Namespace}" PlaceholderText="Namespace (optional)" />
+                    <Grid ColumnDefinitions="*,10,*" RowDefinitions="Auto,4,Auto">
+                        <TextBlock Classes="Label" Text="Root class" />
+                        <TextBlock Classes="Label" Text="Namespace" Grid.Column="2" />
+                        <TextBox Grid.Row="2" Text="{Binding RootName}" PlaceholderText="Root class name" ToolTip.Tip="Name of the root class" />
+                        <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding Namespace}" PlaceholderText="None" />
                     </Grid>
                     <StackPanel Orientation="Horizontal" Spacing="14">
                         <CheckBox IsChecked="{Binding Records}">Records</CheckBox>

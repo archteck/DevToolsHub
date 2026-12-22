@@ -54,7 +54,7 @@ Every route and page of the ASP.NET Core and Blazor apps under the workspace fol
 
 It follows groups (`MapGroup`), your own extension methods and `Startup`, base classes, `_Imports.razor`, the conventions of Razor Pages, filters for all controllers, and policies. The rules are the ones ASP.NET Core has: `AllowAnonymous` wins over any `[Authorize]`, the fallback policy only covers what has neither, and an `[Authorize]` page needs `AuthorizeRouteView` when the Blazor router is interactive.
 
-Pick an endpoint to see why, and **Open code** to go to its line, in the editor picked in the [stack trace](dotnet-projects.md#stack-trace) tool. Filter by authorization, app or text, and export the list as CSV.
+Pick an endpoint to see why, and **Open code** to go to its line, in the editor picked in the [stack trace](build-and-diagnose.md#stack-trace) tool. Filter by authorization, app or text, and export the list as CSV.
 
 A few things aren't read, and the tool says so under the list when it finds them: middleware of your own that checks users, endpoints that packages such as FastEndpoints add, code under `#if DEBUG`, and .NET Framework projects. **Protected** means that a login is asked for, not that the right people pass: the roles and policies are yours to check.
 

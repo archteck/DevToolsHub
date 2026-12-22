@@ -17,7 +17,28 @@ public sealed class AppSettings
     public int BulkLevel { get; set; } = 1;
 }
 
+/// <summary>
+/// What the last finished check of a folder found: the home page shows it with its date, so it says how things were
+/// without going on the network by itself. Only counts, no package names.
+/// </summary>
+public sealed class PackageCheckResult
+{
+    public string Folder { get; set; } = string.Empty;
+
+    public DateTimeOffset CheckedAt { get; set; }
+
+    public int Packages { get; set; }
+
+    public int Vulnerable { get; set; }
+
+    public int Outdated { get; set; }
+
+    /// <summary>Packages no feed answered for: with some, "none vulnerable" isn't the whole story.</summary>
+    public int NotChecked { get; set; }
+}
+
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(PackageCheckResult))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 
 /// <summary>
@@ -27,6 +48,7 @@ internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 public sealed class SettingsStore(ISettingsStore store, string? legacyFilePath = null)
 {
     public const string ModuleId = "nuget-packages";
+    private const string LastCheckId = "nuget-packages-last-check";
 
     private readonly string _legacyFilePath = legacyFilePath ?? Path.Combine(
         System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "PackagesUI", "settings.json");
@@ -35,6 +57,10 @@ public sealed class SettingsStore(ISettingsStore store, string? legacyFilePath =
         store.Load(ModuleId, SettingsJsonContext.Default.AppSettings) ?? LoadLegacy() ?? new AppSettings();
 
     public void Save(AppSettings settings) => store.Save(ModuleId, settings, SettingsJsonContext.Default.AppSettings);
+
+    public PackageCheckResult? LoadLastCheck() => store.Load(LastCheckId, SettingsJsonContext.Default.PackageCheckResult);
+
+    public void SaveLastCheck(PackageCheckResult result) => store.Save(LastCheckId, result, SettingsJsonContext.Default.PackageCheckResult);
 
     private AppSettings? LoadLegacy()
     {

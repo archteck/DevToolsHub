@@ -11,24 +11,18 @@
         <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
         <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
     </UserControl.KeyBindings>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
-                            ToolTip.Tip="Look for repositories (F5)">Scan</Button>
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
-                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
-                            Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
-                </Grid>
-                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                        Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
+                <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" IsVisible="{Binding !IsScanning}"
+                        ToolTip.Tip="Look for repositories (F5)">Scan</Button>
+                <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                        ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
             </StackPanel>
-        </Border>
+        </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
                 <TextBlock Classes="Title" Text="nuget.config" HorizontalAlignment="Center" />
@@ -90,12 +84,14 @@
                                     <DataTemplate x:DataType="vm:NuGetSourceViewModel">
                                         <Border Classes="CodeBox" Padding="10" Margin="0,0,0,8">
                                             <StackPanel Spacing="6">
+                                                <TextBlock Classes="Label" Text="Name" />
                                                 <Grid ColumnDefinitions="*,Auto,Auto">
-                                                    <TextBox Text="{Binding Name}" PlaceholderText="Name" />
+                                                    <TextBox Text="{Binding Name}" PlaceholderText="nuget.org" />
                                                     <CheckBox Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding IsEnabled}">Enabled</CheckBox>
                                                     <Button Grid.Column="2" Classes="Small Subtle" Margin="6,0,0,0" Content="✕" CommandParameter="{Binding}"
                                                             Command="{Binding $parent[ItemsControl].((vm:NuGetConfigViewModel)DataContext).RemoveSourceCommand}" ToolTip.Tip="Remove the source, its login and its packages" />
                                                 </Grid>
+                                                <TextBlock Classes="Label" Text="Address or folder" />
                                                 <TextBox Classes="Mono" Text="{Binding Url}" PlaceholderText="https://.../index.json, or a folder" />
                                                 <CheckBox IsChecked="{Binding AllowInsecure}" IsVisible="{Binding IsHttp}">Allow http for this source</CheckBox>
                                                 <TextBlock Classes="Label" Text="Packages that may come from here" />
@@ -164,5 +160,5 @@
                 </TabControl>
             </Border>
         </Grid>
-    </DockPanel>
+    </Panel>
 </UserControl>

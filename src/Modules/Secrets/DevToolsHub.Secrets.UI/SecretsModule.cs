@@ -12,9 +12,9 @@ public sealed class SecretsModule : IToolModule
 
     public string Description => "See and edit the user secrets of every project in your repositories";
 
-    public ToolGroup Group => ToolGroup.DotnetProject;
+    public ToolGroup Group => ToolGroup.Configuration;
 
-    public string Badge => "KEY";
+    public string Icon => "UserSecrets";
 
     public IReadOnlyList<string> Keywords { get; } =
         ["secrets", "user-secrets", "usersecretsid", "secrets.json", "connection string", "api key", "config"];

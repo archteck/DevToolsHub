@@ -339,8 +339,8 @@ public sealed class HubV19Tests : IDisposable
     [Fact]
     public void New_tools_are_in_the_catalog()
     {
-        Assert.Contains(ModuleCatalog.All, m => m.Id == "sln-to-slnx" && m.Group == ToolGroup.DotnetProject);
-        Assert.Contains(ModuleCatalog.All, m => m.Id == "central-packages" && m.Group == ToolGroup.DotnetProject);
+        Assert.Contains(ModuleCatalog.All, m => m.Id == "sln-to-slnx" && m.Group == ToolGroup.Upgrade);
+        Assert.Contains(ModuleCatalog.All, m => m.Id == "central-packages" && m.Group == ToolGroup.PackagesAndSdks);
         Assert.Equal(ModuleCatalog.All.Count, ModuleCatalog.All.Select(m => m.Id).Distinct().Count());
     }
 

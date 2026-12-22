@@ -457,6 +457,28 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         StatusMessage = firstError is null
             ? $"Checked {pending.Count} package(s)."
             : $"Checked {pending.Count - failed} of {pending.Count} package(s). {firstError.Split(Environment.NewLine)[0]}";
+        if (_settings.ProjectRoot is { } root)
+        {
+            _settingsStore.SaveLastCheck(new PackageCheckResult
+            {
+                Folder = root,
+                CheckedAt = DateTimeOffset.Now,
+                Packages = _allRows.Count,
+                Vulnerable = _allRows.Count(r => r.IsVulnerable),
+                Outdated = _allRows.Count(r => r.IsOutdated),
+                NotChecked = _allRows.Count(r => r.Lookup is LookupState.Failed or LookupState.Pending),
+            });
+        }
+    }
+
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (await _host.Dialogs.PickFolderAsync("Pick the folder with your projects", ProjectRoot) is { } path)
+        {
+            ProjectRoot = path;
+            await ScanCommand.ExecuteAsync(null);
+        }
     }
 
     private void UpdateSummary()

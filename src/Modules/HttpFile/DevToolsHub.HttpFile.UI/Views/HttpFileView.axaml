@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.HttpFile.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              xmlns:ae="using:AvaloniaEdit"
              x:Class="DevToolsHub.HttpFile.UI.Views.HttpFileView"
              x:DataType="vm:HttpFileViewModel">
@@ -59,44 +60,34 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="240,10,6*,10,5*">
+        <hub:ToolHeader>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <hub:FolderPicker Folder="{Binding RootFolder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
+                                  CloseCommand="{Binding CloseFolderCommand}" />
+                <Button Classes="accent" Command="{Binding ScanCommand}" ToolTip.Tip="Find the .http and .rest files in the folder">Scan</Button>
+                <DropDownButton Content="File">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="New .http file..." Command="{Binding NewFileCommand}" InputGesture="Ctrl+N" />
+                            <MenuItem Header="New .http file from OpenAPI..." Command="{Binding NewFromOpenApiCommand}"
+                                      ToolTip.Tip="One request per operation of an OpenAPI description (a file or a URL)" />
+                            <MenuItem Header="Open file..." Click="OpenFile_OnClick" />
+                            <MenuItem Header="Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
+                            <MenuItem Header="Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
+                            <MenuItem Header="Open containing folder" Click="OpenFolder_OnClick" IsEnabled="{Binding HasFile}" />
+                            <Separator />
+                            <MenuItem Header="Close file" Command="{Binding CloseFileCommand}" IsEnabled="{Binding HasFile}" />
+                            <MenuItem Header="Close folder" Command="{Binding CloseFolderCommand}"
+                                      ToolTip.Tip="Forget the folder and its files" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </StackPanel>
+        </hub:ToolHeader>
         <!-- Left: folder, files and requests -->
         <Border Classes="Card" Padding="12">
             <Grid RowDefinitions="Auto,Auto,*,Auto,1.6*">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="Section" Text="FOLDER" Margin="4,2,0,0" />
-                    <TextBox Text="{Binding RootFolder}" PlaceholderText="Repository or folder of repositories"
-                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
-                    <Grid ColumnDefinitions="*,*">
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="BrowseRoot_OnClick"
-                                ToolTip.Tip="Pick the folder">Browse...</Button>
-                        <Button Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                Command="{Binding CloseFolderCommand}"
-                                ToolTip.Tip="Forget the folder, its files and the open file">Close</Button>
-                    </Grid>
-                    <Grid ColumnDefinitions="*,*">
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Classes="accent"
-                                Command="{Binding ScanCommand}" ToolTip.Tip="Find the .http and .rest files in the folder">Search</Button>
-                        <DropDownButton Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Content="File">
-                            <DropDownButton.Flyout>
-                                <MenuFlyout>
-                                    <MenuItem Header="New .http file..." Command="{Binding NewFileCommand}" InputGesture="Ctrl+N" />
-                                    <MenuItem Header="New .http file from OpenAPI..." Command="{Binding NewFromOpenApiCommand}"
-                                              ToolTip.Tip="One request per operation of an OpenAPI description (a file or a URL)" />
-                                    <MenuItem Header="Open file..." Click="OpenFile_OnClick" />
-                                    <MenuItem Header="Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
-                                    <MenuItem Header="Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
-                                    <MenuItem Header="Open containing folder" Click="OpenFolder_OnClick" IsEnabled="{Binding HasFile}" />
-                                    <Separator />
-                                    <MenuItem Header="Close file" Command="{Binding CloseFileCommand}" IsEnabled="{Binding HasFile}" />
-                                    <MenuItem Header="Close folder" Command="{Binding CloseFolderCommand}"
-                                              ToolTip.Tip="Forget the folder and its files" />
-                                </MenuFlyout>
-                            </DropDownButton.Flyout>
-                        </DropDownButton>
-                    </Grid>
-                </StackPanel>
-                <TextBlock Grid.Row="1" Classes="Section" Margin="4,14,0,4" Text="FILES" />
+                <TextBlock Grid.Row="1" Classes="Section" Margin="4,2,0,4" Text="FILES" />
                 <ListBox Grid.Row="2" Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:FileItemViewModel">
@@ -176,7 +167,7 @@
                                 Spacing="6" MaxWidth="400" Margin="24">
                         <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No file open" />
                         <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                                   Text="Pick a folder and press Search to list its .http files, or create one from the File menu. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, as in Visual Studio and Rider." />
+                                   Text="Pick a folder and press Scan to list its .http files, or create one from the File menu. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, as in Visual Studio and Rider." />
                     </StackPanel>
                 </Panel>
             </DockPanel>

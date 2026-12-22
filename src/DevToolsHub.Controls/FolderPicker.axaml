@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Controls.FolderPicker"
+             x:DataType="hub:FolderPicker"
+             Name="Root">
+    <Button Name="Opener" ToolTip.Tip="{Binding #Root.Tip}" AutomationProperties.Name="Folder">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <hub:Icon Kind="Folder" />
+            <TextBlock Grid.Column="1" Margin="7,0,6,0" MaxWidth="150" Text="{Binding #Root.FolderName}" TextTrimming="CharacterEllipsis" />
+            <hub:Icon Grid.Column="2" Kind="ChevronDown" Size="12" Foreground="{DynamicResource SubtleForegroundBrush}" />
+        </Grid>
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="420" Margin="4" Spacing="8">
+                    <TextBlock FontWeight="SemiBold" Text="Folder that holds your repositories" />
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBox Name="PathBox" Text="{Binding #Root.Folder, Mode=TwoWay}" PlaceholderText="Type or paste a path"
+                                 AutomationProperties.Name="Folder that holds your repositories" />
+                        <Button Name="BrowseButton" Grid.Column="1" Margin="6,0,0,0" ToolTip.Tip="Pick the folder">Browse...</Button>
+                        <Button Name="UseButton" Grid.Column="2" Margin="6,0,0,0" Classes="accent" ToolTip.Tip="Scan this folder (Enter)">Scan</Button>
+                    </Grid>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap"
+                               Text="This is the workspace: every tool that scans repositories uses the same folder." />
+                    <Button Name="CloseButton" IsVisible="{Binding #Root.CloseCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            ToolTip.Tip="This tool forgets the folder and its results. Nothing on the disk changes.">Close the folder</Button>
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

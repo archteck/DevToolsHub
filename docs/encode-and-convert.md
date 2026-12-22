@@ -2,17 +2,18 @@
 
 [← DevToolsHub](../README.md) · [Using the app](using-the-app.md)
 
-Small converters: Base64, tokens, timestamps, certificates, number bases, colours, compression and string literals.
+Small converters: Base64, tokens, timestamps, C# classes from JSON, certificates, number bases, colours, compression and string literals.
 
 - [File ↔ Base64](#file--base64)
 - [Text encoder](#text-encoder)
 - [JWT decoder](#jwt-decoder)
 - [Timestamps](#timestamps)
-- [String escaper](#string-escaper)
+- [JSON to C# classes](#json-to-c-classes)
 - [Certificates](#certificates)
 - [Number bases](#number-bases)
 - [Colour converter](#colour-converter)
 - [GZip and Brotli](#gzip-and-brotli)
+- [String escaper](#string-escaper)
 
 ## File ↔ Base64
 
@@ -34,9 +35,9 @@ Paste a token (with or without `Bearer`) to see its header, its claims with read
 
 Unix seconds, milliseconds or microseconds, .NET ticks or a date, shown as ISO 8601 (UTC and local), RFC 1123, ticks and "3 days ago".
 
-## String escaper
+## JSON to C# classes
 
-Text to a string literal and back for C# (`"..."` and `@"..."`), JSON, SQL (`N'...'`), XML/HTML, regex and CSV, with or without the quotes. Unescaping takes the literal as it is in the code, quotes included.
+Paste JSON to get C# classes or records: types inferred from the values (int, long, double, bool, Guid, dates, lists, nested classes), properties missing from some items become nullable, and `[JsonPropertyName]` where the JSON name differs.
 
 ## Certificates
 
@@ -55,3 +56,7 @@ Type or paste a colour as HEX (`#3b82f6`, `#f80`, `#3b82f680`), `rgb()`/`rgba()`
 ## GZip and Brotli
 
 Text to compressed Base64 and back with GZip, Deflate, zlib or Brotli; the format of pasted data is recognised.
+
+## String escaper
+
+Text to a string literal and back for C# (`"..."` and `@"..."`), JSON, SQL (`N'...'`), XML/HTML, regex and CSV, with or without the quotes. Unescaping takes the literal as it is in the code, quotes included.
