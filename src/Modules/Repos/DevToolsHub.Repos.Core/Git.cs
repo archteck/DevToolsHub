@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Unicode;
 
 namespace DevToolsHub.Repos.Core;
 
@@ -9,6 +10,9 @@ namespace DevToolsHub.Repos.Core;
 public sealed record GitResult(int ExitCode, string Output, string Error)
 {
     public bool Success => ExitCode == 0;
+
+    /// <summary>The output was longer than the limit asked for: only its start is here.</summary>
+    public bool Truncated { get; init; }
 
     /// <summary>The first line git wrote to stderr (or stdout), for a short message.</summary>
     public string FirstLine => (Error.Length > 0 ? Error : Output).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -20,12 +24,138 @@ public interface IGitRunner
 {
     /// <summary>Null when git isn't installed.</summary>
     Task<GitResult?> RunAsync(string repository, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// For output with the contents of files: git is stopped after <paramref name="maxBytes"/>, and lines that
+    /// aren't UTF-8 are read as Latin-1.
+    /// </summary>
+    Task<GitResult?> RunLimitedAsync(string repository, IReadOnlyList<string> arguments, TimeSpan timeout, int maxBytes, CancellationToken cancellationToken = default) =>
+        RunAsync(repository, arguments, timeout, cancellationToken);
 }
 
 /// <summary>The git on PATH, never asking for anything: a command that needs a password fails instead of waiting.</summary>
 public sealed class GitRunner : IGitRunner
 {
     public async Task<GitResult?> RunAsync(string repository, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        var start = StartInfo(repository, arguments);
+        try
+        {
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                return null;
+            }
+
+            var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var error = process.StandardError.ReadToEndAsync(cancellationToken);
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(timeout);
+            try
+            {
+                await process.WaitForExitAsync(timeoutSource.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                cancellationToken.ThrowIfCancellationRequested();
+                return TimedOut(timeout);
+            }
+
+            return new GitResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    public async Task<GitResult?> RunLimitedAsync(string repository, IReadOnlyList<string> arguments, TimeSpan timeout, int maxBytes, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var process = Process.Start(StartInfo(repository, arguments));
+            if (process is null)
+            {
+                return null;
+            }
+
+            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(timeout);
+
+            // Stopping git ends its output, and with it the reads below: a read from a pipe can't be cancelled everywhere.
+            using var stop = timeoutSource.Token.Register(() => Stop(process));
+            var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
+            using var output = new MemoryStream();
+            var buffer = new byte[32 * 1024];
+            var truncated = false;
+            int read;
+            while ((read = await process.StandardOutput.BaseStream.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false)) > 0)
+            {
+                if (output.Length + read > maxBytes)
+                {
+                    output.Write(buffer, 0, maxBytes - (int)output.Length);
+                    truncated = true;
+                    Stop(process);
+                    break;
+                }
+
+                output.Write(buffer, 0, read);
+            }
+
+            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            var errorText = await error.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (timeoutSource.IsCancellationRequested && !truncated)
+            {
+                return TimedOut(timeout);
+            }
+
+            return new GitResult(truncated ? 0 : process.ExitCode, Decode(output.GetBuffer().AsSpan(0, (int)output.Length)), errorText) { Truncated = truncated };
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>UTF-8, or Latin-1 for the lines that aren't: old source files are often in the Windows code page.</summary>
+    internal static string Decode(ReadOnlySpan<byte> bytes)
+    {
+        if (Utf8.IsValid(bytes))
+        {
+            return Encoding.UTF8.GetString(bytes);
+        }
+
+        var text = new StringBuilder(bytes.Length);
+        while (!bytes.IsEmpty)
+        {
+            var end = bytes.IndexOf((byte)'\n');
+            var line = end < 0 ? bytes : bytes[..(end + 1)];
+            text.Append((Utf8.IsValid(line) ? Encoding.UTF8 : Encoding.Latin1).GetString(line));
+            bytes = bytes[line.Length..];
+        }
+
+        return text.ToString();
+    }
+
+    private static GitResult TimedOut(TimeSpan timeout) =>
+        new(-1, string.Empty, string.Create(CultureInfo.InvariantCulture, $"git didn't finish in {timeout.TotalSeconds:0} s."));
+
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            // It ended by itself.
+        }
+    }
+
+    private static ProcessStartInfo StartInfo(string repository, IReadOnlyList<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         var start = new ProcessStartInfo("git")
@@ -47,35 +177,7 @@ public sealed class GitRunner : IGitRunner
         start.Environment["GCM_INTERACTIVE"] = "never";
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         start.Environment["LC_ALL"] = "C";
-        try
-        {
-            using var process = Process.Start(start);
-            if (process is null)
-            {
-                return null;
-            }
-
-            var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var error = process.StandardError.ReadToEndAsync(cancellationToken);
-            using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutSource.CancelAfter(timeout);
-            try
-            {
-                await process.WaitForExitAsync(timeoutSource.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                process.Kill(entireProcessTree: true);
-                cancellationToken.ThrowIfCancellationRequested();
-                return new GitResult(-1, string.Empty, string.Create(CultureInfo.InvariantCulture, $"git didn't finish in {timeout.TotalSeconds:0} s."));
-            }
-
-            return new GitResult(process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
-        }
-        catch (Win32Exception)
-        {
-            return null;
-        }
+        return start;
     }
 }
 
@@ -167,13 +269,17 @@ public sealed record GitStatus(
 
 /// <summary>
 /// The git commands of the repositories tool. Nothing here changes work in progress: pull is fast-forward only,
-/// switching branch needs a clean work tree, and only merged branches are deleted.
+/// switching branch needs a clean work tree, and only merged local branches are deleted. Nothing is ever pushed, so
+/// the remotes stay as they are.
 /// </summary>
 public sealed class GitRepositories(IGitRunner git)
 {
     private static readonly TimeSpan s_local = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_network = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan s_checkout = TimeSpan.FromMinutes(10);
+
+    /// <summary>The commits of a repository, only to read.</summary>
+    public GitHistory History { get; } = new(git);
 
     public async Task<RepoState> StatusAsync(string repository, CancellationToken cancellationToken = default)
     {
@@ -291,7 +397,7 @@ public sealed class GitRepositories(IGitRunner git)
             return new BranchOutcome(false, reason);
         }
 
-        var result = await git.RunAsync(repository, ["branch", "-d", branch.Name], s_local, cancellationToken).ConfigureAwait(false);
+        var result = await git.RunAsync(repository, ["branch", "-d", "--", branch.Name], s_local, cancellationToken).ConfigureAwait(false);
         return result is { Success: true }
             ? new BranchOutcome(true, $"Deleted {branch.Name} (it was at {branch.Hash}).")
             : new BranchOutcome(false, result?.FirstLine ?? "git isn't installed.");
@@ -312,9 +418,51 @@ public sealed class GitRepositories(IGitRunner git)
         };
     }
 
-    /// <summary><c>git fetch --all --prune</c>: updates ahead/behind without touching the work tree.</summary>
-    public Task<GitResult?> FetchAsync(string repository, CancellationToken cancellationToken = default) =>
-        git.RunAsync(repository, ["fetch", "--all", "--prune", "--quiet"], s_network, cancellationToken);
+    /// <summary>
+    /// <c>git fetch --all --prune</c>: updates ahead/behind without touching the work tree. Prune forgets the remote
+    /// branches that no longer exist, and only those: local tags stay even when the git configuration says to prune them.
+    /// </summary>
+    public async Task<GitResult?> FetchAsync(string repository, CancellationToken cancellationToken = default)
+    {
+        var target = await FetchTargetAsync(repository, cancellationToken).ConfigureAwait(false);
+        return target == FetchTarget.LocalBranches
+            ? new GitResult(-1, string.Empty, OverwritesBranches)
+            : await git.RunAsync(repository, ["fetch", "--all", target == FetchTarget.Remotes ? "--prune" : "--no-prune", "--no-prune-tags", "--quiet"],
+                s_network, cancellationToken).ConfigureAwait(false);
+    }
+
+    private const string OverwritesBranches = "Its remote is set up to write over the local branches (a mirror): fetch it yourself.";
+
+    /// <summary>What a fetch may write to, by the refspecs of the remotes ("+refs/heads/*:refs/remotes/origin/*").</summary>
+    private enum FetchTarget
+    {
+        Remotes,
+        Other,
+        LocalBranches,
+    }
+
+    private async Task<FetchTarget> FetchTargetAsync(string repository, CancellationToken cancellationToken)
+    {
+        var config = await git.RunAsync(repository, ["config", "--get-regexp", @"^remote\..*\.fetch$"], s_local, cancellationToken).ConfigureAwait(false);
+        var target = FetchTarget.Remotes;
+        foreach (var line in config is { Success: true } ? config.Output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [])
+        {
+            // A remote's name can have a space, a refspec can't. Without ":" nothing here is written.
+            var refspec = line[(line.LastIndexOf(' ') + 1)..];
+            var to = refspec.IndexOf(':', StringComparison.Ordinal) is >= 0 and var colon ? refspec[(colon + 1)..] : string.Empty;
+            if (to.StartsWith("refs/heads/", StringComparison.Ordinal) || to.StartsWith("refs/*", StringComparison.Ordinal))
+            {
+                return FetchTarget.LocalBranches;
+            }
+
+            if (to.Length > 0 && !to.StartsWith("refs/remotes/", StringComparison.Ordinal))
+            {
+                target = FetchTarget.Other;
+            }
+        }
+
+        return target;
+    }
 
     /// <summary>
     /// <c>git pull --ff-only</c>, and only when it can't hurt: a branch with an upstream, behind it, nothing
@@ -328,7 +476,12 @@ public sealed class GitRepositories(IGitRunner git)
             return new PullOutcome(false, reason);
         }
 
-        var result = await git.RunAsync(repository, ["pull", "--ff-only", "--quiet"], s_network, cancellationToken).ConfigureAwait(false);
+        if (await FetchTargetAsync(repository, cancellationToken).ConfigureAwait(false) == FetchTarget.LocalBranches)
+        {
+            return new PullOutcome(false, OverwritesBranches);
+        }
+
+        var result = await git.RunAsync(repository, ["pull", "--ff-only", "--no-prune", "--quiet"], s_network, cancellationToken).ConfigureAwait(false);
         return result switch
         {
             null => new PullOutcome(false, "git isn't installed."),
