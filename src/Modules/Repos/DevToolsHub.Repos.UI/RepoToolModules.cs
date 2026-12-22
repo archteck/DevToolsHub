@@ -10,7 +10,7 @@ public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
-        new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool()];
+        new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -315,4 +315,22 @@ public sealed class DependabotTool : IToolModule
         ["dependabot", "dependabot.yml", "github", "update packages", "nuget", "github actions", "schedule", "calendar", "pull requests", "yaml"];
 
     public object CreateViewModel(IToolHost host) => new DependabotViewModel(host, new GitRunner(), TimeProvider.System);
+}
+
+public sealed class EndpointMapTool : IToolModule
+{
+    public string Id => "endpoint-map";
+
+    public string Title => "Endpoint map";
+
+    public string Description => "Every route and page of your ASP.NET Core and Blazor apps, and the ones with no authorization defined";
+
+    public ToolGroup Group => ToolGroup.HttpAndApis;
+
+    public string Badge => "MAP";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["endpoints", "routes", "routing", "authorize", "authorization", "allowanonymous", "requireauthorization", "minimal api", "controller", "blazor", "razor pages", "signalr", "security", "asp.net core"];
+
+    public object CreateViewModel(IToolHost host) => new EndpointMapViewModel(host);
 }

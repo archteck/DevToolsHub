@@ -1,0 +1,147 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.EndpointMapView"
+             x:DataType="vm:EndpointMapViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding ScanCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelScanCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Folder}" PlaceholderText="Folder that holds your repositories"
+                             ToolTip.Tip="The workspace: the other tools that scan repositories use the same folder" />
+                    <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">Browse...</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                            IsVisible="{Binding !IsScanning}"
+                            ToolTip.Tip="Read the code again (F5). Nothing is built or changed">Scan</Button>
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
+                            ToolTip.Tip="Stop the scan (Esc)">Cancel</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Border Classes="Card" Padding="24" IsVisible="{Binding !HasEndpoints}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                <TextBlock Classes="Title" Text="Every route and page, and who can open it" HorizontalAlignment="Center" />
+                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: the controllers, minimal APIs, Razor Pages, Blazor pages, SignalR hubs and gRPC services of each ASP.NET Core app are listed with what protects them. The ones with no authorization defined come first, and what the code doesn't settle is shown as can't tell. It only reads the source." />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasEndpoints}">
+            <hub:PaneSplitter Grid.Column="1" Key="EndpointMap" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Chips}" Margin="8,6,8,4">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AccessChipViewModel">
+                                <ToggleButton Classes="Small" Margin="0,0,6,6" Padding="8,3" IsChecked="{Binding IsSelected, Mode=OneWay}" IsVisible="{Binding IsVisible}"
+                                              Command="{Binding $parent[ItemsControl].((vm:EndpointMapViewModel)DataContext).ToggleAccessCommand}"
+                                              CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Border Classes="Pill" Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}" Padding="5,0">
+                                            <TextBlock Text="●" FontSize="9" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="8,2,8,8">
+                        <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by route, method, code, file or policy" />
+                        <ComboBox Grid.Column="1" Margin="10,0,0,0" MinWidth="150" MaxWidth="260" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp}"
+                                  ToolTip.Tip="Show the endpoints of one app" />
+                        <DropDownButton Grid.Column="2" Margin="10,0,0,0" Content="Export">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="Copy as CSV" Command="{Binding CopyCsvCommand}" />
+                                    <MenuItem Header="Save as CSV..." Command="{Binding SaveCsvCommand}" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </Grid>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="64,*,110,110" Margin="12,0,12,6">
+                        <TextBlock Classes="Section" Text="METHOD" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="ROUTE" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="KIND" />
+                        <TextBlock Grid.Column="3" Classes="Section" Text="AUTHORIZATION" />
+                    </Grid>
+                    <Expander DockPanel.Dock="Bottom" Margin="4,8,4,2" HorizontalAlignment="Stretch" IsVisible="{Binding HasNotices}" Header="{Binding NoticesTitle}">
+                        <ScrollViewer MaxHeight="180">
+                            <ItemsControl ItemsSource="{Binding Notices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Expander>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding Selected}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EndpointRowViewModel">
+                                <Grid ColumnDefinitions="64,*,110,110" Margin="4,3">
+                                    <TextBlock Classes="Mono" FontSize="12" Text="{Binding Method}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Classes="Mono" Text="{Binding Route}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Route}" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="3" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                            Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                            Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                        <TextBlock Text="{Binding AccessText}" ToolTip.Tip="{Binding Explanation}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="16,14">
+                <Panel>
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                               Text="Pick an endpoint to see why it is protected or not, and to open its code." />
+                    <ScrollViewer IsVisible="{Binding HasSelection}">
+                        <StackPanel Spacing="10">
+                            <SelectableTextBlock Classes="Mono" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Route}" TextWrapping="Wrap" />
+                            <Border Classes="Pill" HorizontalAlignment="Left"
+                                    Classes.good="{Binding Selected.StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                    Classes.warn="{Binding Selected.StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                    Classes.bad="{Binding Selected.StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                    Classes.info="{Binding Selected.StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                <TextBlock Text="{Binding Selected.AccessText}" />
+                            </Border>
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Explanation}" />
+                            <WrapPanel Classes="Toolbar">
+                                <Button Classes="Small" Command="{Binding OpenCodeCommand}" CommandParameter="{Binding Selected}"
+                                        ToolTip.Tip="Open the file at its line, in the editor picked in the Stack trace tool">Open code</Button>
+                                <Button Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Selected.Route}">Copy route</Button>
+                            </WrapPanel>
+                            <TextBlock Classes="Section" Text="WHY" />
+                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.ReasonsText}" />
+                            <TextBlock Classes="Section" Text="ALSO" IsVisible="{Binding Selected.HasNotes}" />
+                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.NotesText}" IsVisible="{Binding Selected.HasNotes}" />
+                            <TextBlock Classes="Section" Text="CODE" />
+                            <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Handler}" />
+                            <SelectableTextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Place}" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.App.Name}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

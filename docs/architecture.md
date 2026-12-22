@@ -5,7 +5,7 @@
 - `src/DevToolsHub`: the shell. Side bar, search, favourites, theme, status bar, settings file, updates.
 - `src/DevToolsHub.Abstractions`: the contract with the modules (`IToolModule`, `IToolHost`, settings, dialogs, clipboard, status messages). No UI framework, no packages.
 - `src/DevToolsHub.Controls`: Avalonia controls the modules share: the code editor with colours (AvaloniaEdit) and the splitter between panes.
-- `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads OpenAPI descriptions with Microsoft.OpenApi, test coverage keeps its history with EF Core and SQLite, the connection test uses Microsoft.Data.SqlClient).
+- `src/Modules/<Name>/DevToolsHub.<Name>.Core`: what a module does, without any UI. The .NET base library, plus a package only where it's needed (the `.http` module reads OpenAPI descriptions with Microsoft.OpenApi, test coverage keeps its history with EF Core and SQLite, the connection test uses Microsoft.Data.SqlClient, the endpoint map reads C# with Roslyn).
 - `src/Modules/<Name>/DevToolsHub.<Name>.UI`: its view models and Avalonia views.
 - `external/AppKit`: shared updater and helpers ([archteck/AppKit](https://github.com/archteck/AppKit)), as a git submodule.
 
