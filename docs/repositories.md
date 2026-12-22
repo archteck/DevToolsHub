@@ -18,9 +18,19 @@ Every git repository under the workspace folder in one list: branch and upstream
 Select a repository to see its branches below: the local ones and the ones without a local branch yet, each with its upstream, commits to pull and push, and last commit. *merged* means everything in the branch is already in the default branch, and *gone* that its remote branch was deleted.
 
 - **Switch** changes to a branch, and **Check out** makes a local branch from a remote one. Both only run with no uncommitted changes.
-- **Delete** shows on merged local branches only and runs `git branch -d`, after asking. Branches on the remote are never touched.
+- **Delete** shows on merged local branches only and runs `git branch -d`, after asking. Branches on the remote are never touched: the tool has no command that pushes.
+
+**Fetch all** also forgets the remote branches that no longer exist, and only those: your local tags and branches stay, even when the git configuration says to prune tags. A repository whose remote is set up to write over the local branches (a mirror) is left alone.
 
 ![The repositories of the workspace, and the branches of the selected one](images/git-repos.png)
+
+**History** shows the commits of a branch, or of all of them, newest first. Select a commit to see its whole message, the files it added, changed, renamed or deleted, and the lines that changed in each one. A merge shows what it brought into the branch.
+
+- Search every commit by message, hash, author or file. For a file, part of its path is enough.
+- **Ignore spaces** leaves out the lines where only the indentation or other spaces changed.
+- The history only reads. Diff programs set up in your git configuration aren't run, and a very long diff is cut after its first 5,000 lines.
+
+![The commits of a branch, and what one of them changed](images/git-history.png)
 
 ## Forgotten secrets
 

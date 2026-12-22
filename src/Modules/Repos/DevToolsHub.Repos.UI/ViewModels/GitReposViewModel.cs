@@ -146,6 +146,7 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
 
     protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
+        CloseHistory();
         Summary = $"Looking for repositories under {folder}...";
         var paths = await Task.Run(() => FolderWalker.Repositories(folder, cancellationToken: cancellationToken)).ConfigureAwait(true);
         _all = [.. paths.Select(p => new RepoRowViewModel(p, FolderWalker.Relative(folder, p)))];
@@ -302,12 +303,15 @@ public sealed partial class GitReposViewModel(IToolHost host, GitRepositories gi
         }
     }
 
-    private string Ago(DateTimeOffset when)
+    private string Ago(DateTimeOffset when) => Ago(when, _clock);
+
+    internal static string Ago(DateTimeOffset when, TimeProvider clock)
     {
-        var age = _clock.GetUtcNow() - when;
+        var age = clock.GetUtcNow() - when;
         return age.TotalMinutes < 1 ? "just now"
             : age.TotalHours < 1 ? $"{(int)age.TotalMinutes} min ago"
             : age.TotalDays < 1 ? $"{(int)age.TotalHours} h ago"
+            : age.TotalDays < 2 ? "1 day ago"
             : age.TotalDays < 60 ? $"{(int)age.TotalDays} days ago"
             : when.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
     }
