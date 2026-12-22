@@ -10,7 +10,7 @@ public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
-        new DotnetUpgradeTool(), new NuGetConfigTool(), new AzurePipelinesTool()];
+        new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool()];
 }
 
 public sealed class GitReposTool : IToolModule
@@ -224,6 +224,24 @@ public sealed class DotnetUpgradeTool : IToolModule
 
     public object CreateViewModel(IToolHost host) =>
         new DotnetUpgradeViewModel(host, new DotnetCli(), new NuGetClient(credentialProvider: new AzureArtifactsCredentialProvider()), TimeProvider.System);
+}
+
+public sealed class FrameworkMigrationTool : IToolModule
+{
+    public string Id => "framework-migration";
+
+    public string Title => ".NET Framework migration";
+
+    public string Description => "What keeps a .NET Framework solution from modern .NET, project by project, and which one to move first";
+
+    public ToolGroup Group => ToolGroup.DotnetProject;
+
+    public string Badge => "FX";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["migrate", "migration", "port", "porting", "net48", "net472", "legacy", "system.web", "web forms", "webforms", "wcf", "asmx", "packages.config", "web.config", "mvc 5", "modernize"];
+
+    public object CreateViewModel(IToolHost host) => new FrameworkMigrationViewModel(host);
 }
 
 public sealed class NuGetConfigTool : IToolModule

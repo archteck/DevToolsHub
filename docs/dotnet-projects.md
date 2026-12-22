@@ -17,6 +17,7 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [Settings matrix](#settings-matrix)
 - [Stack trace](#stack-trace)
 - [.NET upgrade](#net-upgrade)
+- [.NET Framework migration](#net-framework-migration)
 - [nuget.config](#nugetconfig)
 - [Azure Pipelines](#azure-pipelines)
 - [SQL table to C#](#sql-table-to-c)
@@ -156,6 +157,24 @@ What to change to move a repository to a newer .NET, such as `net8.0` to `net11.
 **By hand** has the breaking changes from .NET 8 to 11 that touch this repository: the tool looks for the packages and the code each one is about, links to the lines, and to Microsoft's page. It is a short list of the ones that matter most in web apps, services and EF Core, and the complete lists are one click away. **Copy as a checklist** gives it all as Markdown for a work item.
 
 ![The files that change and the breaking changes that touch the code](images/dotnet-upgrade.png)
+
+## .NET Framework migration
+
+What keeps a .NET Framework solution from modern .NET, and which project to start with. It only reads: no file changes and nothing is built. Once a project is on modern .NET, **.NET upgrade** takes it from there.
+
+**In this order** lists the .NET Framework projects so that each one comes after the ones it references, the easiest first, and says why the first one is first. A DLL taken from another project's `bin` folder counts as a reference. Each project has its steps: libraries that others still need are built for both (`net48;net11.0`) until the last one moves, and a web project gets a new ASP.NET Core project next to it.
+
+**In the way** has what the project uses that modern .NET doesn't have, or has in another way, with the lines:
+
+- **Rewrite**: nothing like it exists, such as Web Forms, ASMX, Workflow Foundation, Remoting, MSMQ, LINQ to SQL and ReportViewer.
+- **Change**: there is a direct replacement, such as MVC, Web API, `HttpContext.Current`, `Global.asax`, WCF, Windows services, EF6, `System.Data.SqlClient` and `ConfigurationManager`.
+- **Convert**: only files take another format, such as `packages.config`, `web.config` and the old project file.
+
+It also lists the DLLs referenced by file, and the packages whose version in use only has a .NET Framework build. That is read from the packages already downloaded, so restore the solution first; packages that aren't on the computer are left out. **Copy the plan** gives everything as a Markdown checklist.
+
+The tool looks for names in the code, without compiling it: it covers what matters most in web sites, services and libraries, not every API that is gone. Building a project for the new framework shows the rest.
+
+![A solution in the order to move it, and what is in the way of one project](images/framework-migration.png)
 
 ## nuget.config
 
