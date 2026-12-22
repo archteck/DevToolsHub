@@ -157,7 +157,8 @@ public sealed class DotnetUpdatesViewModelTests : IDisposable
     {
         using var vm = Create();
         await vm.InitializeAsync();
-        vm.IncludePrerelease = true;
+        vm.IncludePrerelease = true; // checks again on its own
+        await vm.CheckCommand.ExecutionTask!;
         Assert.Equal("11.0.0-preview.1", vm.Tools[0].LatestText);
     }
 
