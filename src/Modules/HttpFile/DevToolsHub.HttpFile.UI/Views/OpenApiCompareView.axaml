@@ -1,0 +1,145 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.HttpFile.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.HttpFile.UI.Views.OpenApiCompareView"
+             x:DataType="vm:OpenApiCompareViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding CompareCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+    </UserControl.KeyBindings>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,6,Auto">
+                    <TextBlock Text="Clients use" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox Grid.Column="1" Text="{Binding OldSource}" PlaceholderText="Path or URL of the old version" />
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding BrowseOldCommand}" ToolTip.Tip="Pick the file of the old version">Browse...</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SwapCommand}"
+                            ToolTip.Tip="The old version becomes the new one, and the new one the old">Swap</Button>
+                    <TextBlock Grid.Row="2" Text="New version" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NewSource}" PlaceholderText="Path or URL of the new version" />
+                    <Button Grid.Row="2" Grid.Column="2" Margin="6,0,0,0" Command="{Binding BrowseNewCommand}" ToolTip.Tip="Pick the file of the new version">Browse...</Button>
+                    <Button Grid.Row="2" Grid.Column="3" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Classes="accent" Command="{Binding CompareCommand}" IsVisible="{Binding !IsBusy}"
+                            ToolTip.Tip="Read both and compare them (F5)">Compare</Button>
+                    <Button Grid.Row="2" Grid.Column="3" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
+                            ToolTip.Tip="Stop (Esc)">Cancel</Button>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding !HasError}" />
+                <SelectableTextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource BadBrush}" IsVisible="{Binding HasError}" />
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+            </StackPanel>
+        </Border>
+        <Panel>
+            <Border Classes="Card" Padding="24" IsVisible="{Binding !HasResult}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
+                    <TextBlock Classes="Title" Text="Will the new version break who uses the API?" HorizontalAlignment="Center" />
+                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Pick the OpenAPI description your clients were made for and the new one, or drop both files here. What breaks a client, generated with Kiota or any other, comes first; then what may break it, and what is only new." />
+                </StackPanel>
+            </Border>
+            <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasResult}">
+                <hub:PaneSplitter Grid.Column="1" Key="OpenApiCompare" ResizeDirection="Columns" Background="Transparent" />
+                <Border Classes="Card" Padding="8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Margin="10,6,8,2" FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Chips}" Margin="8,6,8,4">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OpenApiImpactChipViewModel">
+                                    <ToggleButton Classes="Small" Margin="0,0,6,6" Padding="8,3" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                  Command="{Binding $parent[ItemsControl].((vm:OpenApiCompareViewModel)DataContext).ToggleImpactCommand}"
+                                                  CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Classes="Pill" Classes.bad="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsBreaks}}"
+                                                    Classes.warn="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsMayBreak}}"
+                                                    Classes.good="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsSafe}}" Padding="5,0">
+                                                <TextBlock Text="●" FontSize="9" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Text}" FontSize="12" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,2,8,8">
+                            <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by operation, schema, property or change" />
+                            <DropDownButton Grid.Column="1" Margin="10,0,0,0" Content="Export">
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout>
+                                        <MenuItem Header="Copy as Markdown" Command="{Binding CopyMarkdownCommand}" />
+                                        <MenuItem Header="Save as Markdown..." Command="{Binding SaveMarkdownCommand}" />
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </Grid>
+                        <Expander DockPanel.Dock="Bottom" Margin="4,8,4,2" HorizontalAlignment="Stretch" IsVisible="{Binding HasNotices}" Header="{Binding NoticesTitle}">
+                            <ScrollViewer MaxHeight="180">
+                                <ItemsControl ItemsSource="{Binding Notices}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Expander>
+                        <ListBox Classes="Plain" ItemsSource="{Binding Changes}" SelectedItem="{Binding Selected}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:OpenApiChangeViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="4,3">
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Classes="Mono" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock FontSize="12" Text="{Binding What}" />
+                                                <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding OperationsText}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Classes="Pill" VerticalAlignment="Center"
+                                                Classes.bad="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsBreaks}}"
+                                                Classes.warn="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsMayBreak}}"
+                                                Classes.good="{Binding Impact, Converter={x:Static vm:OpenApiImpactConverters.IsSafe}}">
+                                            <TextBlock Text="{Binding ImpactText}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="Card" Padding="16,14">
+                    <Panel>
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+                                   Text="Pick a change to see what it does to a client and the operations it reaches." />
+                        <ScrollViewer IsVisible="{Binding HasSelection}">
+                            <StackPanel Spacing="10">
+                                <SelectableTextBlock Classes="Mono" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
+                                <Border Classes="Pill" HorizontalAlignment="Left"
+                                        Classes.bad="{Binding Selected.Impact, Converter={x:Static vm:OpenApiImpactConverters.IsBreaks}}"
+                                        Classes.warn="{Binding Selected.Impact, Converter={x:Static vm:OpenApiImpactConverters.IsMayBreak}}"
+                                        Classes.good="{Binding Selected.Impact, Converter={x:Static vm:OpenApiImpactConverters.IsSafe}}">
+                                    <TextBlock Text="{Binding Selected.ImpactText}" />
+                                </Border>
+                                <SelectableTextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Selected.What}" />
+                                <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.Why}" />
+                                <StackPanel Spacing="4" IsVisible="{Binding Selected.HasBefore}">
+                                    <TextBlock Classes="Section" Text="BEFORE" />
+                                    <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Change.Before}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding Selected.HasAfter}">
+                                    <TextBlock Classes="Section" Text="NOW" />
+                                    <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Change.After}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding Selected.HasList}">
+                                    <TextBlock Classes="Section" Text="{Binding Selected.ListTitle}" />
+                                    <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.List}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Panel>
+                </Border>
+            </Grid>
+        </Panel>
+    </DockPanel>
+</UserControl>

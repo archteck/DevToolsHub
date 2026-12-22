@@ -11,6 +11,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | The app starts, or you check for updates | `api.github.com`; the download comes from `github.com` | The app's name and version, as in any GitHub request |
 | NuGet packages, .NET upgrade, .NET tools and templates | The feeds of your `NuGet.Config` | Package names, and your login for that feed over HTTPS |
 | `.http` files: Send, or an OpenAPI address | The address in your request | Your request |
+| Compare APIs, when you give an address instead of a file | That address | A request for the description, without any login |
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
 

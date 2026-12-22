@@ -528,7 +528,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
             var bothJson = files.TrueForAll(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
             var bothConfig = files.TrueForAll(f => f.EndsWith(".config", StringComparison.OrdinalIgnoreCase));
             var list = new List<ContentMatch>();
-            if (bothJson)
+            if (files.TrueForAll(ContentDetector.IsOpenApi))
+            {
+                list.Add(new("openapi-compare", "two OpenAPI descriptions"));
+            }
+            else if (bothJson)
             {
                 list.Add(new("appsettings", "two settings files"));
             }

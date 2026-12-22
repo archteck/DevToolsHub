@@ -5,7 +5,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.OpenApi;
-using Microsoft.OpenApi.Reader;
 
 namespace DevToolsHub.HttpFile.Core.Services.OpenApi;
 
@@ -61,58 +60,16 @@ public static partial class OpenApiHttpGenerator
     public static async Task<OpenApiHttpResult> GenerateAsync(string pathOrUrl, HttpClient? http = null, OpenApiSplit split = OpenApiSplit.OneFile,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pathOrUrl);
-        pathOrUrl = pathOrUrl.Trim();
-        byte[] bytes;
-        Uri? source = null;
-        if (Uri.TryCreate(pathOrUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
-        {
-            source = uri;
-            if (http is null)
-            {
-                using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                bytes = await client.GetByteArrayAsync(uri, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                bytes = await http.GetByteArrayAsync(uri, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        else
-        {
-            bytes = await File.ReadAllBytesAsync(pathOrUrl, cancellationToken).ConfigureAwait(false);
-        }
-
-        return await GenerateAsync(bytes, source, Path.GetFileName(source?.AbsolutePath ?? pathOrUrl), split, cancellationToken).ConfigureAwait(false);
+        var description = await OpenApiSource.ReadAsync(pathOrUrl, http, cancellationToken).ConfigureAwait(false);
+        return Generate(description.Document, description.Source, description.Name, [.. description.Warnings], split);
     }
 
     /// <summary>Reads a description from its bytes. <paramref name="source"/> resolves relative server URLs.</summary>
     public static async Task<OpenApiHttpResult> GenerateAsync(byte[] description, Uri? source, string sourceName, OpenApiSplit split = OpenApiSplit.OneFile,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(description);
-        var settings = new OpenApiReaderSettings
-        {
-            // Never fetch other files or URLs that the description points to.
-            LoadExternalRefs = false,
-        };
-        settings.AddYamlReader();
-        using var stream = new MemoryStream(description);
-        var format = LooksLikeJson(description) ? OpenApiConstants.Json : OpenApiConstants.Yaml;
-        var result = await OpenApiDocument.LoadAsync(stream, format, settings, cancellationToken).ConfigureAwait(false);
-        if (result.Document is not { } document || document.Paths is null)
-        {
-            var errors = result.Diagnostic?.Errors.Select(e => e.Message).Take(3) ?? [];
-            throw new InvalidDataException($"Not an OpenAPI description. {string.Join(" ", errors)}".Trim());
-        }
-
-        var warnings = new List<string>();
-        if (result.Diagnostic?.Errors is { Count: > 0 } readErrors)
-        {
-            warnings.Add($"The description has {readErrors.Count} problem(s); the first: {readErrors[0].Message}");
-        }
-
-        return Generate(document, source, sourceName, warnings, split);
+        var read = await OpenApiSource.ParseAsync(description, source, sourceName, cancellationToken).ConfigureAwait(false);
+        return Generate(read.Document, read.Source, read.Name, [.. read.Warnings], split);
     }
 
     internal static OpenApiHttpResult Generate(OpenApiDocument document, Uri? source, string sourceName, List<string> warnings,
@@ -467,7 +424,7 @@ public static partial class OpenApiHttpGenerator
         return LocalBaseUrl + (url.StartsWith('/') ? url : "/" + url);
     }
 
-    private static List<IOpenApiParameter> MergeParameters(IList<IOpenApiParameter>? pathLevel, IList<IOpenApiParameter>? operationLevel)
+    internal static List<IOpenApiParameter> MergeParameters(IList<IOpenApiParameter>? pathLevel, IList<IOpenApiParameter>? operationLevel)
     {
         var merged = new List<IOpenApiParameter>(operationLevel ?? []);
         foreach (var parameter in pathLevel ?? [])
@@ -532,21 +489,6 @@ public static partial class OpenApiHttpGenerator
         && (type.Equals("application/json", StringComparison.OrdinalIgnoreCase)
             || type.EndsWith("+json", StringComparison.OrdinalIgnoreCase)
             || type.Equals("text/json", StringComparison.OrdinalIgnoreCase));
-
-    private static bool LooksLikeJson(byte[] bytes)
-    {
-        foreach (var b in bytes)
-        {
-            if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or 0xEF or 0xBB or 0xBF)
-            {
-                continue;
-            }
-
-            return b is (byte)'{' or (byte)'[';
-        }
-
-        return false;
-    }
 
     private static JsonNode? Example(IOpenApiMediaType? media)
     {

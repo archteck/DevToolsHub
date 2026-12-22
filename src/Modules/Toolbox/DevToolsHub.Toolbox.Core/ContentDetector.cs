@@ -242,6 +242,13 @@ public static partial class ContentDetector
         }
     }
 
+    /// <summary>True for a JSON or YAML file that says it is an OpenAPI (or Swagger) description near its start.</summary>
+    public static bool IsOpenApi(string path) =>
+        Path.GetExtension(path).ToUpperInvariant() is ".JSON" or ".YAML" or ".YML" && LogFile(path, text => OpenApiVersion().IsMatch(text));
+
+    [GeneratedRegex(@"^[\s{]*[""']?(?:openapi|swagger)[""']?\s*:\s*[""']?[23]\.", RegexOptions.Multiline)]
+    private static partial Regex OpenApiVersion();
+
     /// <summary>Looks at the start of a log, of any size and also while the app that writes it has it open.</summary>
     private static bool LogFile(string path, Func<string, bool> looks)
     {
