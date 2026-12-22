@@ -8,6 +8,7 @@ Tools for the projects and solutions under your workspace folder: EF Core, user 
 - [User secrets](#user-secrets)
 - [NuGet packages](#nuget-packages)
 - [.NET SDKs and runtimes](#net-sdks-and-runtimes)
+- [.NET tools and templates](#net-tools-and-templates)
 - [Test coverage](#test-coverage)
 - [.sln to .slnx](#sln-to-slnx)
 - [Central package versions](#central-package-versions)
@@ -46,6 +47,14 @@ Reads the package versions from the project files, `Directory.Build.props` and `
 Lists the installed SDKs and runtimes, shows which SDK each `global.json` picks, selects the superseded patches and removes them the right way for how they were installed. Was the DotnetEnvUI app.
 
 ![.NET SDKs and runtimes](images/dotnet-sdks.png)
+
+## .NET tools and templates
+
+The global tools (`dotnet tool install -g`) and the template packages of `dotnet new` on this machine, with the version installed and the newest on your NuGet feeds. **Update** takes the ticked ones there, one after the other, and shows each command and what `dotnet` answers; every row also has its own **Update**. Untick a package to leave it alone, now and the next times. **Stop** lets the one in progress finish, because stopping `dotnet` halfway could break a tool. Previews are only offered when you ask, or for a package already on one.
+
+`dotnet new` removes the installed templates before it downloads the new ones. When that download fails, the tool puts the old ones back. Templates installed from a file are listed but not updated, and the ones that come with the SDK are updated with it.
+
+![Global tools and templates after an update](images/dotnet-tools-templates.png)
 
 ## Test coverage
 
