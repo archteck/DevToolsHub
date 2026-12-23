@@ -243,14 +243,14 @@
                                             <TextBlock Text="{Binding BranchCoverageText}" Classes="CoverageValue" />
                                             <TextBlock Text="{Binding CoverageDeltaText}" Classes="Hint" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="2" Margin="0,0,28,0" IsVisible="{Binding HasMethodCoverage}">
+                                        <StackPanel Grid.Column="2" Margin="0,0,36,0" IsVisible="{Binding HasMethodCoverage}">
                                             <TextBlock Text="Method coverage" Classes="Hint" />
                                             <TextBlock Text="{Binding MethodCoverageText}" Classes="CoverageValue" />
                                             <TextBlock Text="{Binding MethodsDetailText}" Classes="Hint" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="3" Margin="0,0,20,0" Spacing="2" IsVisible="{Binding HasCoverageHistory}">
                                             <TextBlock Text="{Binding CoverageHistoryText}" Classes="Hint" TextTrimming="CharacterEllipsis" />
-                                            <controls:TrendChart Values="{Binding CoverageHistory}" Height="64" MinWidth="160"
+                                            <controls:TrendChart Values="{Binding CoverageHistory}" Height="64" MinWidth="90"
                                                                  LineBrush="{DynamicResource TrendLineBrush}"
                                                                  GridBrush="{DynamicResource DividerBrush}"
                                                                  TextBrush="{DynamicResource SubtleForegroundBrush}"
@@ -270,7 +270,7 @@
                                 <TextBox Grid.Row="3" Margin="0,0,0,10" PlaceholderText="Filter namespaces..."
                                          Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=220}" />
 
-                                <TreeView Grid.Row="4" x:CompileBindings="False" ItemsSource="{Binding NamespaceTree}" MinHeight="200">
+                                <TreeView Grid.Row="4" x:CompileBindings="False" ItemsSource="{Binding NamespaceTree}" MinHeight="40">
                                     <TreeView.Styles>
                                         <Style Selector="TreeViewItem">
                                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />

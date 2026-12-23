@@ -26,6 +26,9 @@ public sealed record TailRead(TailChange Change, string Text, int FirstLine, str
 {
     /// <summary>The line number of <see cref="Partial"/>.</summary>
     public int PartialLine => FirstLine + Text.Count(c => c == '\n');
+
+    /// <summary>The file has more than was asked for: <see cref="Partial"/> is only where the read stopped.</summary>
+    public bool HasMore { get; init; }
 }
 
 /// <summary>
@@ -59,6 +62,16 @@ public sealed class LogTail(string path)
     /// </summary>
     public TailRead ReadLast(long maxBytes)
     {
+        GoToLast(maxBytes);
+        return ReadNew(long.MaxValue, includePartial: true);
+    }
+
+    /// <summary>
+    /// Makes the next read start at the first line inside the last <paramref name="maxBytes"/>, or at the start of a
+    /// smaller file.
+    /// </summary>
+    public void GoToLast(long maxBytes)
+    {
         long start;
         using (var stream = Open())
         {
@@ -76,7 +89,6 @@ public sealed class LogTail(string path)
 
         _offset = start;
         _nextLine = 1;
-        return ReadNew(long.MaxValue, includePartial: true);
     }
 
     /// <summary>The lines written since the last read.</summary>
@@ -123,14 +135,14 @@ public sealed class LogTail(string path)
         var partial = includePartial && partialStart < read ? Encoding.UTF8.GetString(buffer, partialStart, read - partialStart) : string.Empty;
         if (end < 0)
         {
-            return new TailRead(partial.Length > 0 ? TailChange.Appended : TailChange.None, string.Empty, _nextLine, partial);
+            return new TailRead(partial.Length > 0 ? TailChange.Appended : TailChange.None, string.Empty, _nextLine, partial) { HasMore = available > length };
         }
 
         var text = Encoding.UTF8.GetString(buffer, skip, end + 1 - skip);
         var first = _nextLine;
         _offset += end + 1;
         _nextLine += text.Count(c => c == '\n');
-        return new TailRead(TailChange.Appended, text, first, partial);
+        return new TailRead(TailChange.Appended, text, first, partial) { HasMore = available > length };
     }
 
     private FileStream Open() => new(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);

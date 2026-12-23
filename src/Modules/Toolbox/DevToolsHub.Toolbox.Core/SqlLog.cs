@@ -70,24 +70,22 @@ public static partial class SqlLog
         ArgumentNullException.ThrowIfNull(entry);
 
         // Asked of every event of a log that may have a million.
-        if (!entry.Message.Contains("DbCommand", StringComparison.Ordinal))
+        if (!entry.IsAboutCommand)
         {
             return null;
         }
 
         // A JSON log has the pieces, written as they were; its message may have them in quotes.
-        if (Property("commandText") is { Length: > 0 } sql)
+        if (entry.Property("commandText") is { Length: > 0 } sql)
         {
             var failed = entry.Message.StartsWith("Failed", StringComparison.Ordinal);
-            return new($"{(failed ? "Failed executing" : "Executed")} DbCommand ({Property("elapsed")}ms) [Parameters=[{Property("parameters")}], CommandType='{Property("commandType") ?? "Text"}', CommandTimeout='{Property("commandTimeout") ?? "30"}']\n{sql}",
-                sql, entry.Time, Duration(Property("elapsed") ?? string.Empty), failed);
+            return new($"{(failed ? "Failed executing" : "Executed")} DbCommand ({entry.Property("elapsed")}ms) [Parameters=[{entry.Property("parameters")}], CommandType='{entry.Property("commandType") ?? "Text"}', CommandTimeout='{entry.Property("commandTimeout") ?? "30"}']\n{sql}",
+                sql, entry.Time, Duration(entry.Property("elapsed") ?? string.Empty), failed);
         }
 
         return EfEntry().Match(entry.Message) is { Success: true } match && Dedent(entry.Message[(match.Index + match.Length)..]) is { Length: > 0 } text
             ? new(match.Value + "\n" + text, text, entry.Time, Duration(match.Groups["ms"].Value), match.Groups["failed"].Success)
             : null;
-
-        string? Property(string name) => entry.Properties.FirstOrDefault(p => p.Key == name).Value;
     }
 
     /// <summary>The query without what changes from one run to the next: its values, how many there are in a list, and the spaces.</summary>
@@ -237,5 +235,5 @@ public static class LogQueries
     }
 
     private static string? RequestOf(LogEntry entry) =>
-        s_requestKeys.Select(k => entry.Properties.FirstOrDefault(p => p.Key == k).Value).FirstOrDefault(v => !string.IsNullOrEmpty(v));
+        s_requestKeys.Select(entry.Property).FirstOrDefault(v => !string.IsNullOrEmpty(v));
 }

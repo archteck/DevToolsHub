@@ -31,7 +31,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Narrower than this, the side bar shows only its icons so the tool keeps its room.</summary>
-    private const double NarrowWidth = 1080;
+    private const double NarrowWidth = 1200;
 
     private void FollowWidth(double width)
     {

@@ -6,79 +6,6 @@ using System.Text.RegularExpressions;
 
 namespace DevToolsHub.Toolbox.Core;
 
-public enum LogLevel
-{
-    Trace,
-    Debug,
-    Information,
-    Warning,
-    Error,
-    Fatal,
-    Unknown,
-}
-
-/// <summary>One log event: a JSON line, or a line of a text log and the ones that go with it.</summary>
-public sealed record LogEntry(
-    int Line,
-    DateTimeOffset? Timestamp,
-    LogLevel Level,
-    string Message,
-    string? Exception,
-    string? Category,
-    IReadOnlyList<KeyValuePair<string, string>> Properties,
-    string Raw)
-{
-    // A month of logs is over a million events, and this is only read for the picked one or to export: as UTF-8 it takes half.
-    private readonly byte[] _raw = Encoding.UTF8.GetBytes(Raw);
-
-    /// <summary>The event as the log has it.</summary>
-    public string Raw
-    {
-        get => Encoding.UTF8.GetString(_raw);
-        init => _raw = Encoding.UTF8.GetBytes(value);
-    }
-
-    /// <summary>Read from a plain text log: <see cref="Raw"/> is its lines, not JSON.</summary>
-    public bool IsText { get; init; }
-
-    /// <summary>The log has the time of day and no date (Serilog's console format).</summary>
-    public bool IsTimeOnly { get; init; }
-
-    /// <summary>The name of its file, when several are read together.</summary>
-    public string? File { get; init; }
-
-    public string Time => Timestamp?.ToLocalTime().ToString(IsTimeOnly ? "HH:mm:ss.fff" : "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) ?? string.Empty;
-
-    public string LevelText => Level switch
-    {
-        LogLevel.Trace => "TRC",
-        LogLevel.Debug => "DBG",
-        LogLevel.Information => "INF",
-        LogLevel.Warning => "WRN",
-        LogLevel.Error => "ERR",
-        LogLevel.Fatal => "FTL",
-        _ => "???",
-    };
-
-    public string ShortCategory => Category is null ? string.Empty : Category[(Category.LastIndexOf('.') + 1)..];
-
-    public bool HasException => !string.IsNullOrEmpty(Exception);
-
-    public bool IsBad => Level is LogLevel.Error or LogLevel.Fatal;
-
-    public bool IsWarning => Level == LogLevel.Warning;
-
-    /// <summary>The first line of the message, for the list.</summary>
-    public string Summary
-    {
-        get
-        {
-            var newLine = Message.IndexOf('\n', StringComparison.Ordinal);
-            return newLine < 0 ? Message : Message[..newLine].TrimEnd('\r') + " …";
-        }
-    }
-}
-
 public sealed record JsonLogResult(IReadOnlyList<LogEntry> Entries, int SkippedLines, string Format);
 
 /// <summary>A filter on log entries: levels, time, text anywhere, and "Property=value" terms ("Property==value" for all of it).</summary>
@@ -121,9 +48,10 @@ public static partial class JsonLogs
     {
         var entries = new List<LogEntry>();
         var skipped = 0;
+        var pack = new LogPack(text.Length);
         if (format is not null)
         {
-            skipped = TextLogs.ParseLines(text, 1, entries, format);
+            skipped = TextLogs.ParseLines(text, 1, entries, format, pack);
             return new(entries, skipped, Describe(entries));
         }
 
@@ -140,7 +68,7 @@ public static partial class JsonLogs
                         n++;
                         if (item is JsonObject obj)
                         {
-                            entries.Add(Read(obj, n));
+                            entries.Add(Read(obj, n, pack));
                         }
                         else
                         {
@@ -157,7 +85,7 @@ public static partial class JsonLogs
             }
         }
 
-        skipped += ParseLines(text, 1, entries);
+        skipped += ParseLines(text, 1, entries, pack);
         return new(entries, skipped, Describe(entries));
     }
 
@@ -166,11 +94,14 @@ public static partial class JsonLogs
     /// log that is still being written adds goes after what was read before. A line that is no JSON (a stack
     /// trace printed after the event) goes with the event before it, also one read earlier. Returns the lines skipped.
     /// </summary>
-    public static int ParseLines(string text, int firstLine, List<LogEntry> entries)
+    /// <param name="pack">Where the texts of the events go; a new one when null. The same for all of a log read in pieces.</param>
+    public static int ParseLines(string text, int firstLine, List<LogEntry> entries, LogPack? pack = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(entries);
+        pack ??= new LogPack(text.Length);
         var skipped = 0;
+        StringBuilder? more = null;
         var lines = text.Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
@@ -184,8 +115,8 @@ public static partial class JsonLogs
             {
                 if (entries.Count > 0)
                 {
-                    var last = entries[^1];
-                    entries[^1] = last with { Exception = (last.Exception is null ? string.Empty : last.Exception + "\n") + lines[i].TrimEnd('\r') };
+                    more ??= new StringBuilder(entries[^1].Exception);
+                    more.Append(more.Length > 0 ? "\n" : string.Empty).Append(lines[i].AsSpan().TrimEnd('\r'));
                 }
                 else
                 {
@@ -195,11 +126,12 @@ public static partial class JsonLogs
                 continue;
             }
 
+            Close();
             try
             {
                 if (JsonNode.Parse(line, documentOptions: s_json) is JsonObject obj)
                 {
-                    entries.Add(Read(obj, firstLine + i));
+                    entries.Add(Read(obj, firstLine + i, pack));
                 }
                 else
                 {
@@ -212,7 +144,17 @@ public static partial class JsonLogs
             }
         }
 
+        Close();
         return skipped;
+
+        void Close()
+        {
+            if (more is not null)
+            {
+                entries[^1] = entries[^1].Extend(entries[^1].Message, more.ToString(), entries[^1].Raw, pack);
+                more = null;
+            }
+        }
     }
 
     public static string Describe(IReadOnlyList<LogEntry> entries)
@@ -264,7 +206,7 @@ public static partial class JsonLogs
         }
     }
 
-    private static LogEntry Read(JsonObject obj, int line)
+    private static LogEntry Read(JsonObject obj, int line, LogPack pack)
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
         var timeText = Take(obj, s_timeKeys, used);
@@ -332,7 +274,7 @@ public static partial class JsonLogs
             message = Render(template, obj, props);
         }
 
-        return new LogEntry(line, time, LevelOf(levelText, obj.ContainsKey("@t")), message, exception, category, props, obj.ToJsonString(JsonPath.Compact));
+        return new LogEntry(line, time, LevelOf(levelText, obj.ContainsKey("@t")), message, exception, category, props, obj.ToJsonString(JsonPath.Compact), pack);
     }
 
     private static string? Take(JsonObject obj, string[] keys, HashSet<string> used)
@@ -431,7 +373,7 @@ public static partial class JsonLogs
             return false;
         }
 
-        if (filter.Pattern is { } pattern && !Fits(entry, pattern))
+        if (filter.Pattern is { } pattern && !entry.Matches(pattern))
         {
             return false;
         }
@@ -452,7 +394,7 @@ public static partial class JsonLogs
                 hit = key.Equals("Category", StringComparison.OrdinalIgnoreCase) || key.Equals("SourceContext", StringComparison.OrdinalIgnoreCase)
                     ? Same(entry.Category)
                     : (key.Equals("File", StringComparison.OrdinalIgnoreCase) && Same(entry.File))
-                      || entry.Properties.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && Same(p.Value));
+                      || entry.HasProperty(key, value, whole);
 
                 bool Same(string? text) => whole
                     ? value.Equals(text, StringComparison.OrdinalIgnoreCase)
@@ -460,10 +402,7 @@ public static partial class JsonLogs
             }
             else
             {
-                hit = entry.Message.Contains(t, StringComparison.OrdinalIgnoreCase)
-                      || entry.Exception?.Contains(t, StringComparison.OrdinalIgnoreCase) == true
-                      || entry.Category?.Contains(t, StringComparison.OrdinalIgnoreCase) == true
-                      || entry.Properties.Any(p => p.Value.Contains(t, StringComparison.OrdinalIgnoreCase))
+                hit = entry.Contains(t)
                       || (IsTime(t) && entry.Time.Contains(t, StringComparison.Ordinal));
             }
 
@@ -478,12 +417,6 @@ public static partial class JsonLogs
 
     /// <summary>Could the word be part of a time, such as 14:30 or 2026-12-23? Only then are the times written out to look.</summary>
     private static bool IsTime(string term) => term.Length >= 4 && char.IsDigit(term[0]) && term.AsSpan().ContainsAny(':', '-') && term.All(c => char.IsDigit(c) || c is ':' or '-' or '.');
-
-    private static bool Fits(LogEntry entry, Regex pattern) =>
-        pattern.IsMatch(entry.Message)
-        || (entry.Exception is not null && pattern.IsMatch(entry.Exception))
-        || (entry.Category is not null && pattern.IsMatch(entry.Category))
-        || entry.Properties.Any(p => pattern.IsMatch(p.Key + "=" + p.Value));
 
     /// <summary>Words of a search, where "quoted text" stays one term.</summary>
     public static IEnumerable<string> SplitTerms(string text)
@@ -539,11 +472,12 @@ public static partial class JsonLogs
             sb.AppendLine().AppendLine(entry.Exception);
         }
 
-        if (entry.Properties.Count > 0)
+        var properties = entry.Properties;
+        if (properties.Count > 0)
         {
             sb.AppendLine();
-            var width = Math.Min(30, entry.Properties.Max(p => p.Key.Length));
-            foreach (var (key, value) in entry.Properties)
+            var width = Math.Min(30, properties.Max(p => p.Key.Length));
+            foreach (var (key, value) in properties)
             {
                 sb.Append(key.PadRight(width)).Append("  ").AppendLine(value);
             }

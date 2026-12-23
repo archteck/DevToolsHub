@@ -112,7 +112,7 @@
                     <Panel>
                         <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
                                         Text="Pick a change to see what it does to a client and the operations it reaches." />
-                        <ScrollViewer IsVisible="{Binding HasSelection}">
+                        <ScrollViewer IsVisible="{Binding HasSelection}" Margin="0,0,-10,0" Padding="0,0,10,0">
                             <StackPanel Spacing="10">
                                 <SelectableTextBlock Classes="Mono" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Title}" TextWrapping="Wrap" />
                                 <Border Classes="Pill" HorizontalAlignment="Left"

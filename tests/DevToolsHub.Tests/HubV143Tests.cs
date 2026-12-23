@@ -73,7 +73,7 @@ public sealed class HubV143Tests : IDisposable
         vm.MarkFineCommand.Execute(new List<object> { password });
         Assert.Equal("ApiKey", Assert.Single(vm.Findings).Name);
         Assert.Same(vm.Findings[0], vm.Selected);
-        Assert.Contains("1 possible secret(s)", vm.Summary, StringComparison.Ordinal);
+        Assert.Contains("1 possible secret in", vm.Summary, StringComparison.Ordinal);
         Assert.Contains("1 marked as fine", vm.Summary, StringComparison.Ordinal);
         Assert.False(vm.IsAllFine);
         vm.MarkFineCommand.Execute(new List<object> { vm.Findings[0] });

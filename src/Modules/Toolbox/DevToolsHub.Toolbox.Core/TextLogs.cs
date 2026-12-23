@@ -32,7 +32,6 @@ public sealed partial class TextLogFormat
     private readonly IReadOnlyList<string> _names = [];
     private readonly bool _hasLevel;
     private readonly bool _monthFirst;
-    private readonly Dictionary<string, string> _categories = new(StringComparer.Ordinal);
 
     private TextLogFormat(bool hasLevel, bool monthFirst)
     {
@@ -63,7 +62,7 @@ public sealed partial class TextLogFormat
             return null;
         }
 
-        return template is not null && lines.Exists(l => template.Read(l, 1) is not null) ? template : detected;
+        return template is not null && lines.Exists(l => template.Read(l, 1, null) is not null) ? template : detected;
     }
 
     /// <summary>Is the text a plain text log (two or more lines that start with a time and a level)?</summary>
@@ -300,9 +299,9 @@ public sealed partial class TextLogFormat
     }
 
     /// <summary>The event that starts on a line; null when the line belongs to the event before it.</summary>
-    internal LogEntry? Read(string line, int number) => _template is null ? ReadDetected(line, number) : ReadTemplate(_template, line, number);
+    internal LogEntry? Read(string line, int number, LogPack? pack) => _template is null ? ReadDetected(line, number, pack) : ReadTemplate(_template, line, number, pack);
 
-    private LogEntry? ReadDetected(string line, int number)
+    private LogEntry? ReadDetected(string line, int number, LogPack? pack)
     {
         Match match;
         if (_hasLevel)
@@ -342,7 +341,7 @@ public sealed partial class TextLogFormat
         source = source.Success ? source : PlainSource().Match(message);
         if (source.Success)
         {
-            category = Once(source.Groups["name"].Value);
+            category = source.Groups["name"].Value;
             message = source.Groups["rest"].Value;
         }
 
@@ -356,14 +355,14 @@ public sealed partial class TextLogFormat
         }
 
         return new LogEntry(number, time, match.Groups["level"] is { Success: true } level ? JsonLogs.LevelOf(level.Value, false) : LogLevel.Unknown,
-            message, null, category, properties ?? [], line)
+            message, null, category, properties ?? [], line, pack)
         {
             IsText = true,
             IsTimeOnly = clock,
         };
     }
 
-    private LogEntry? ReadTemplate(Regex template, string line, int number)
+    private LogEntry? ReadTemplate(Regex template, string line, int number, LogPack? pack)
     {
         var match = template.Match(line);
         if (!match.Success)
@@ -398,7 +397,7 @@ public sealed partial class TextLogFormat
 
             if (_names[i] == "SourceContext")
             {
-                category = Once(value);
+                category = value;
             }
             else
             {
@@ -413,31 +412,11 @@ public sealed partial class TextLogFormat
 
         var exception = match.Groups["exception"].Value;
         return new LogEntry(number, time, match.Groups["level"] is { Success: true } level ? JsonLogs.LevelOf(level.Value, false) : LogLevel.Unknown,
-            match.Groups["rest"].Value.TrimEnd(), exception.Length > 0 ? exception : null, category, properties, line)
+            match.Groups["rest"].Value.TrimEnd(), exception.Length > 0 ? exception : null, category, properties, line, pack)
         {
             IsText = true,
             IsTimeOnly = clock,
         };
-    }
-
-    /// <summary>The same text for every event of a source, and not a copy in each.</summary>
-    private string Once(string category)
-    {
-        // A template is shared by files that are read at the same time.
-        lock (_categories)
-        {
-            if (_categories.TryGetValue(category, out var same))
-            {
-                return same;
-            }
-
-            if (_categories.Count < 10_000)
-            {
-                _categories.Add(category, category);
-            }
-
-            return category;
-        }
     }
 
     private static bool AddProperties(string json, List<KeyValuePair<string, string>> properties, ref string? category)
@@ -527,11 +506,12 @@ public static partial class TextLogs
     /// Reads lines into <paramref name="entries"/> like <see cref="JsonLogs.ParseLines"/>: lines that start no event go
     /// with the event before them, also one read earlier. Returns the lines skipped (the ones before any event).
     /// </summary>
-    public static int ParseLines(string text, int firstLine, List<LogEntry> entries, TextLogFormat format)
+    public static int ParseLines(string text, int firstLine, List<LogEntry> entries, TextLogFormat format, LogPack? pack = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(format);
+        pack ??= new LogPack(text.Length);
         var skipped = 0;
         var number = firstLine - 1;
         Continued? open = null;
@@ -547,9 +527,9 @@ public static partial class TextLogs
             }
 
             var line = span.ToString();
-            if (format.Read(line, number) is { } entry)
+            if (format.Read(line, number, pack) is { } entry)
             {
-                Close(entries, open);
+                Close(entries, open, pack);
                 open = null;
                 entries.Add(entry);
             }
@@ -564,15 +544,15 @@ public static partial class TextLogs
             }
         }
 
-        Close(entries, open);
+        Close(entries, open, pack);
         return skipped;
     }
 
-    private static void Close(List<LogEntry> entries, Continued? open)
+    private static void Close(List<LogEntry> entries, Continued? open, LogPack pack)
     {
         if (open is not null)
         {
-            entries[^1] = open.ToEntry();
+            entries[^1] = open.ToEntry(pack);
         }
     }
 
@@ -607,11 +587,6 @@ public static partial class TextLogs
             to.Append(line);
         }
 
-        public LogEntry ToEntry() => entry with
-        {
-            Message = _message.ToString(),
-            Exception = _exception.Length > 0 ? _exception.ToString() : null,
-            Raw = _raw.ToString(),
-        };
+        public LogEntry ToEntry(LogPack pack) => entry.Extend(_message.ToString(), _exception.Length > 0 ? _exception.ToString() : null, _raw.ToString(), pack);
     }
 }

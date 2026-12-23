@@ -5,6 +5,7 @@
              xmlns:views="using:DevToolsHub.Toolbox.UI.Views"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonLogsView"
+             x:Name="Root"
              x:DataType="vm:JsonLogsViewModel">
     <UserControl.KeyBindings>
         <KeyBinding Gesture="F8" Command="{Binding NextErrorCommand}" />
@@ -56,7 +57,7 @@
                         <ToggleButton Classes="Small" IsChecked="{Binding IsTemplateOpen}" IsVisible="{Binding CanOpenTemplate}"
                                       ToolTip.Tip="If the times, levels or sources of this text log are read wrong: tell how the app writes it">Format</ToggleButton>
                         <ToggleButton Classes="Small" IsChecked="{Binding Follow}" IsVisible="{Binding CanFollow}"
-                                      ToolTip.Tip="Follow the file as it grows (like tail -f): new events show up every second and the list scrolls to them">Follow</ToggleButton>
+                                      ToolTip.Tip="Follow the files as they grow (like tail -f): new events show up every second and the list scrolls to them. In a folder, also the file of the next day">Follow</ToggleButton>
                         <Button Classes="Small" Classes.accent="{Binding !HasLog}" Command="{Binding OpenCommand}"
                                 ToolTip.Tip="Open a log, or pick several to read them as one">Open...</Button>
                         <Button Classes="Small" Command="{Binding OpenFolderCommand}"
@@ -86,15 +87,23 @@
                     <CheckBox Grid.Column="3" Margin="10,0,0,0" IsChecked="{Binding OnlyExceptions}" IsEnabled="{Binding IsList}">With exception</CheckBox>
                 </Grid>
                 <TextBlock Classes="Hint" Text="{Binding SearchError}" IsVisible="{Binding HasSearchError}" Foreground="{DynamicResource BadBrush}" TextWrapping="Wrap" />
-                <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding HasLog}">
-                    <StackPanel Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsList}">
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasLog}">
+                    <Grid IsEnabled="{Binding IsList}" ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MaxWidth="170" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MaxWidth="170" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock Classes="Label" Text="From" VerticalAlignment="Center" />
-                        <TextBox x:Name="FromBox" Classes="Mono" FontSize="12" Width="170" Text="{Binding From, Delay=250}" PlaceholderText="14:30"
+                        <TextBox x:Name="FromBox" Grid.Column="1" Classes="Mono" FontSize="12" MinWidth="60" Text="{Binding From, Delay=250}" PlaceholderText="14:30"
                                  ToolTip.Tip="14:30 (on every day of the log), 2026-12-23 14:30, 23/12 14:30, 23/12, today 9:00, yesterday, or -15m, -2h, -1d back from the newest event" />
-                        <TextBlock Classes="Label" Text="to" VerticalAlignment="Center" />
-                        <TextBox Classes="Mono" FontSize="12" Width="170" Text="{Binding To, Delay=250}" PlaceholderText="15:00" AutomationProperties.Name="To"
+                        <TextBlock Grid.Column="2" Classes="Label" Text="to" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="3" Classes="Mono" FontSize="12" MinWidth="60" Text="{Binding To, Delay=250}" PlaceholderText="15:00" AutomationProperties.Name="To"
                                  ToolTip.Tip="The same as in From. What you type is part of it: until 15:00 has all of that minute, until 23/12 all of that day" />
-                        <DropDownButton Content="Last..." FontSize="12" Padding="10,4" ToolTip.Tip="Back from the newest event of the log">
+                        <DropDownButton Grid.Column="4" Content="Last..." FontSize="12" Padding="10,4" ToolTip.Tip="Back from the newest event of the log">
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
                                     <MenuItem Header="5 minutes" Command="{Binding ShowLastCommand}" CommandParameter="-5m" />
@@ -107,23 +116,67 @@
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
-                    </StackPanel>
-                    <Panel Grid.Column="1" Margin="10,0">
-                        <TextBlock Classes="Hint" IsVisible="{Binding !HasMissingDays}" Classes.Wrong="{Binding IsWhenWrong}" Text="{Binding WhenNote}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                            <TextBlock.Styles>
-                                <Style Selector="TextBlock.Wrong"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
-                            </TextBlock.Styles>
-                        </TextBlock>
-                        <Button Classes="Small" Content="{Binding MissingDaysText}" IsVisible="{Binding HasMissingDays}" HorizontalAlignment="Left" Command="{Binding ReadMissingDaysCommand}"
-                                ToolTip.Tip="Those days are in the folder but weren't read" />
-                    </Panel>
-                    <StackPanel Grid.Column="2" Classes="Segments">
+                        <DropDownButton x:Name="SavedFiltersButton" Grid.Column="5" FontSize="12" Padding="10,4" AutomationProperties.Name="Saved filters"
+                                        ToolTip.Tip="Keep the search, the levels and the times with a name, to use them again in any log">
+                            <TextBlock Text="{Binding SavedFiltersText}" MaxWidth="110" TextTrimming="CharacterEllipsis" />
+                            <DropDownButton.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <DockPanel Width="340" MaxHeight="340" Margin="4">
+                                        <StackPanel DockPanel.Dock="Bottom" Spacing="6">
+                                            <TextBlock Classes="Label" Text="Save the filter in use as" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBox Text="{Binding FilterName}" PlaceholderText="Errors of the last hour" MaxLength="80" AutomationProperties.Name="Name of the filter">
+                                                    <TextBox.KeyBindings>
+                                                        <KeyBinding Gesture="Enter" Command="{Binding SaveFilterCommand}" />
+                                                    </TextBox.KeyBindings>
+                                                </TextBox>
+                                                <Button Grid.Column="1" Classes="Small" Margin="6,0,0,0" Command="{Binding SaveFilterCommand}" Content="{Binding SaveFilterText}" />
+                                            </Grid>
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding HasSaveFilterHint}" Text="{Binding SaveFilterHint}" />
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding HasGroup}" Text="“Only messages like this one” isn't saved with it: it has text of this log." />
+                                        </StackPanel>
+                                        <ScrollViewer IsVisible="{Binding HasSavedFilters}" Margin="0,0,0,10">
+                                            <ItemsControl ItemsSource="{Binding SavedFilters}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SavedLogFilterItem">
+                                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1,10,1">
+                                                            <Button Classes="Subtle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,5" Click="OnUseFilter"
+                                                                    Command="{Binding #Root.((vm:JsonLogsViewModel)DataContext).UseFilterCommand}" CommandParameter="{Binding}">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="{Binding IsActive, Converter={x:Static views:JsonLogsView.ActiveWeight}}" TextTrimming="CharacterEllipsis" />
+                                                                    <TextBlock Classes="Hint" FontSize="11" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button Grid.Column="1" Classes="Subtle" Padding="8,5" VerticalAlignment="Center" ToolTip.Tip="Delete this filter" AutomationProperties.Name="Delete this filter"
+                                                                    Command="{Binding #Root.((vm:JsonLogsViewModel)DataContext).DeleteFilterCommand}" CommandParameter="{Binding}">
+                                                                <TextBlock Text="✕" FontSize="11" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
+                                </Flyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Classes="Segments" Margin="10,0,0,0">
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsEvents}">Events</RadioButton>
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsRepeated}" ToolTip.Tip="Messages that only differ in numbers and ids, counted together">Repeated</RadioButton>
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsQueries}" ToolTip.Tip="The queries EF Core ran in the time you picked: the slowest, and the same one again and again">Queries</RadioButton>
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsOverview}" ToolTip.Tip="How each day and hour went, and which errors the whole log has">Overview</RadioButton>
                     </StackPanel>
                 </Grid>
+                <Panel IsVisible="{Binding HasWhenNote}">
+                    <TextBlock Classes="Hint" IsVisible="{Binding !HasMissingDays}" Classes.Wrong="{Binding IsWhenWrong}" Text="{Binding WhenNote}" VerticalAlignment="Center" TextWrapping="Wrap">
+                        <TextBlock.Styles>
+                            <Style Selector="TextBlock.Wrong"><Setter Property="Foreground" Value="{DynamicResource BadBrush}" /></Style>
+                        </TextBlock.Styles>
+                    </TextBlock>
+                    <Button Classes="Small" Content="{Binding MissingDaysText}" IsVisible="{Binding HasMissingDays}" HorizontalAlignment="Left" Command="{Binding ReadMissingDaysCommand}"
+                            ToolTip.Tip="Those days are in the folder but weren't read" />
+                </Panel>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding IsTemplateShown}">
                     <TextBlock Classes="Hint" Text="Serilog outputTemplate" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <TextBox Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding OutputTemplate}"
@@ -143,7 +196,7 @@
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasLog}">
                 <hub:EmptyState Title="Logs as a table"
-                                Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Open one, several as one, or the folder where an app writes a new one every day. Files still being written can be opened, and followed as they grow." />
+                                Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Open one, several as one, or the folder where an app writes a new one every day. Files still being written can be opened, and followed as they grow, several at once too." />
             </Border>
 
             <Panel IsVisible="{Binding HasLog}">

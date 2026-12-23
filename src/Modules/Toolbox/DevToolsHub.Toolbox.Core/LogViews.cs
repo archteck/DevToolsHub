@@ -77,20 +77,61 @@ public static class LogOrder
     }
 
     /// <summary>The events oldest first, by the <see cref="Keys"/> of each.</summary>
-    public static IReadOnlyList<LogEntry> ByTime(IReadOnlyList<LogEntry> entries, long[] keys)
+    public static IReadOnlyList<LogEntry> ByTime(IReadOnlyList<LogEntry> entries, IReadOnlyList<long> keys)
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(keys);
-        for (var i = 1; i < keys.Length; i++)
+        for (var i = 1; i < keys.Count; i++)
         {
             if (keys[i] < keys[i - 1])
             {
-                return [.. Enumerable.Range(0, keys.Length).OrderBy(n => keys[n]).Select(n => entries[n])];
+                return [.. Enumerable.Range(0, keys.Count).OrderBy(n => keys[n]).Select(n => entries[n])];
             }
         }
 
         return entries; // Almost every log is in order already.
     }
+
+    /// <summary>
+    /// Puts events that were just written into a list that is in order by time: in place of
+    /// <paramref name="removed"/>, and among those of other files that are newer. Returns where the list starts to be
+    /// another one, and what it had from there on.
+    /// </summary>
+    public static (int From, IReadOnlyList<LogEntry> Old) Merge(List<LogEntry> entries, IReadOnlySet<LogEntry> removed, IReadOnlyList<LogEntry> added)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(removed);
+        ArgumentNullException.ThrowIfNull(added);
+        var oldest = added.Where(e => e.Timestamp is not null).Select(e => (LogEntry?)e).MinBy(e => e!.Timestamp);
+        var from = entries.Count;
+        var toFind = removed.Count;
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            var entry = entries[i];
+            if (toFind > 0 && removed.Contains(entry))
+            {
+                toFind--;
+                from = i;
+            }
+            else if (entry.Timestamp is { } time && oldest?.Timestamp is { } first && IsAfter(time, first, entry.IsTimeOnly && oldest.IsTimeOnly))
+            {
+                from = i;
+            }
+            else if (toFind == 0 && entry.Timestamp is not null)
+            {
+                break;
+            }
+        }
+
+        var old = entries[from..];
+        List<LogEntry> end = [.. old.Where(e => !removed.Contains(e)), .. added];
+        entries.RemoveRange(from, entries.Count - from);
+        entries.AddRange(ByTime(end, Keys(end)));
+        return (from, old);
+    }
+
+    /// <summary>With no date, 23:59 is before 00:01.</summary>
+    private static bool IsAfter(DateTimeOffset time, DateTimeOffset other, bool timeOnly) => time > other && !(timeOnly && time - other > TimeSpan.FromTicks(s_halfDay));
 }
 
 /// <summary>How many events there were in a piece of time.</summary>

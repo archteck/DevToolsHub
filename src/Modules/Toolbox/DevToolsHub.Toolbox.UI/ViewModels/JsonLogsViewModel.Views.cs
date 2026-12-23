@@ -27,7 +27,8 @@ public sealed class LogChoice(string text, Action apply)
 }
 
 /// <summary>Which days of a folder to read.</summary>
-public sealed record LogDays(string Text, DateOnly From, DateOnly To)
+/// <param name="ToNewest">Counted back from the newest one: goes on with the next day when it comes.</param>
+public sealed record LogDays(string Text, DateOnly From, DateOnly To, bool ToNewest = false)
 {
     public override string ToString() => Text;
 }
@@ -37,7 +38,7 @@ public sealed partial class JsonLogsViewModel
 {
     private const int AroundEvents = 100;
     private const int MostChoices = 14;
-    private const int MostKeptWhileReading = 300_000;
+    private const int MostKeptWhileReading = 1_000_000;
     private static readonly TimeSpan s_aroundTime = TimeSpan.FromMinutes(1);
 
     private List<LogEntry> _matches = [];
@@ -70,7 +71,11 @@ public sealed partial class JsonLogsViewModel
 
     /// <summary>How the times were understood, or why they weren't.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWhenNote))]
     private string _whenNote = string.Empty;
+
+    /// <summary>There is something to say below the times; the overview is of the whole log, whatever they are.</summary>
+    public bool HasWhenNote => IsList && (WhenNote.Length > 0 || HasMissingDays);
 
     [ObservableProperty]
     private bool _isWhenWrong;
@@ -120,6 +125,11 @@ public sealed partial class JsonLogsViewModel
         if (!_quiet && ReadRange())
         {
             Refilter();
+        }
+
+        if (!_quiet)
+        {
+            ShowSavedFilters(); // Also when what is typed is no time yet.
         }
 
         OnPropertyChanged(nameof(HasFilter));
@@ -413,12 +423,13 @@ public sealed partial class JsonLogsViewModel
     {
         OutputTemplate = _savedTemplate,
         NewestFirst = SortBy == LogSort.Time && IsDescending,
+        Filters = [.. _saved],
     }, LogViewerJsonContext.Default.LogViewerSettings);
 
     // ------------------------------------------------------------ the views
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsList))]
+    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsList), nameof(HasWhenNote))]
     private LogView _view;
 
     [ObservableProperty]
@@ -593,7 +604,7 @@ public sealed partial class JsonLogsViewModel
 
     /// <summary>The times typed are of days of the folder that weren't read: offers to.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMissingDays))]
+    [NotifyPropertyChangedFor(nameof(HasMissingDays), nameof(HasWhenNote))]
     private string _missingDaysText = string.Empty;
 
     public bool HasMissingDays => MissingDaysText.Length > 0;
@@ -601,6 +612,7 @@ public sealed partial class JsonLogsViewModel
     private void LeaveFolder()
     {
         _reading?.Cancel();
+        _folder = null;
         _folderFiles = [];
         DayChoices = [];
         Days = null;
@@ -641,26 +653,45 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
+        _folder = folder;
         _folderFiles = files;
         _folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
-        var newest = files[0].Day;
-        var choices = new List<LogDays> { new(newest == DateOnly.FromDateTime(DateTime.Today) ? "Today" : "Last day", newest, newest) };
-        foreach (var days in (int[])[3, 7, LogFolder.MaxDays])
-        {
-            choices.Add(new($"Last {days} days", newest.AddDays(1 - days), newest));
-        }
-
-        choices.AddRange(files.GroupBy(f => f.Day).Take(100).Select(g => new LogDays(
-            $"{g.Key.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)} · {Sizes.Format(g.Sum(f => f.Size))}", g.Key, g.Key)));
-
-        // Without reading the choice before this one.
-        _quiet = true;
-        DayChoices = choices;
-        Days = choices[1];
-        _quiet = false;
-        await ReadDaysAsync(choices[1], LogView.Overview).ConfigureAwait(true);
+        ShowDayChoices(1);
+        await ReadDaysAsync(DayChoices[1], LogView.Overview).ConfigureAwait(true);
     }
 
+    /// <summary>The days there are to pick, with one of them picked, without reading it.</summary>
+    private void ShowDayChoices(int picked)
+    {
+        var newest = _folderFiles[0].Day;
+        var choices = new List<LogDays> { new(newest == DateOnly.FromDateTime(DateTime.Today) ? "Today" : "Last day", newest, newest, ToNewest: true) };
+        foreach (var days in (int[])[3, 7, LogFolder.MaxDays])
+        {
+            choices.Add(new($"Last {days} days", newest.AddDays(1 - days), newest, ToNewest: true));
+        }
+
+        choices.AddRange(_folderFiles.GroupBy(f => f.Day).Take(100).Select(g => new LogDays(
+            $"{g.Key.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)} · {Sizes.Format(g.Sum(f => f.Size))}", g.Key, g.Key)));
+        _quiet = true;
+        DayChoices = choices;
+        Days = choices[picked];
+        _quiet = false;
+    }
+
+    /// <summary>The folder open, when new files in it belong to the days picked.</summary>
+    private string? RollingFolder => Days is { ToNewest: true } ? _folder : null;
+
+    /// <summary>The app started to write other files in the folder: they are part of the log from now on.</summary>
+    private void AddFiles(List<LogFile> added, IReadOnlyList<LogFile> listed)
+    {
+        _files = [.. _files, .. added];
+        _fileCount += added.Count;
+        _folderFiles = listed;
+        SetFilesNote();
+        ShowDayChoices(Math.Max(0, DayChoices.Select((d, i) => (d, i)).FirstOrDefault(c => c.d == Days).i));
+    }
+
+    private string? _folder;
     private string _folderName = string.Empty;
 
     partial void OnDaysChanged(LogDays? value)
@@ -707,49 +738,69 @@ public sealed partial class JsonLogsViewModel
     }
 
     /// <summary>Reads several files as one log, by time.</summary>
-    private async Task OpenTogetherAsync(Func<IReadOnlyList<LogFile>> list, string source, LogView view = LogView.Events)
+    private Task OpenTogetherAsync(Func<IReadOnlyList<LogFile>> list, string source, LogView view = LogView.Events)
+    {
+        var template = _template;
+        return ReadAsync(source, view, cancel =>
+        {
+            var files = list();
+            var set = LogSet.Read(files, template, MaxFile, cancel);
+            return new(set.Entries, set.Skipped, set.Logs, files, set.LeftOut == 0 ? string.Empty
+                : $" · only the newest {MaxFile / 1024 / 1024} MB: {set.LeftOut:N0} older file{(set.LeftOut == 1 ? " is" : "s are")} not here, or not whole", set.Failed)
+            {
+                FileCount = set.Files.Count,
+            };
+        });
+    }
+
+    /// <param name="Files">What to read again with another template; empty for one file alone.</param>
+    private sealed record OpenedLog(IReadOnlyList<LogEntry> Entries, int Skipped, IReadOnlyList<FollowedLog> Logs, IReadOnlyList<LogFile> Files, string Note, IReadOnlyList<string> Failed)
+    {
+        public int FileCount { get; init; }
+    }
+
+    private int _fileCount;
+    private string _sizeNote = string.Empty;
+
+    private void SetFilesNote() => _note = (_files.Count == 0 ? string.Empty : $" · {_fileCount:N0} file{(_fileCount == 1 ? string.Empty : "s")}") + _sizeNote;
+
+    /// <summary>Reads a log away from the UI thread and shows it, unless another one was asked for meanwhile.</summary>
+    private async Task ReadAsync(string source, LogView view, Func<CancellationToken, OpenedLog> read)
     {
         _reading?.Cancel();
         using var reading = new CancellationTokenSource();
         _reading = reading;
         StopFollowing();
-        _load++; // What was still being read of another log stays out.
         if (_all.Count > MostKeptWhileReading)
         {
-            // Two logs this big at once would take gigabytes.
-            _files = [];
-            Load(new JsonLogResult([], 0, string.Empty), string.Empty);
+            // Two logs this big at once take a lot of memory.
+            (_logs, _files, _pasted) = ([], [], null);
+            Load([], 0, string.Empty, string.Empty);
         }
 
         ReadingText = $"Reading {source}...";
         try
         {
-            var template = _template;
-            var (files, set) = await Task.Run(() =>
-            {
-                var all = list();
-                return (all, LogSet.Read(all, template, MaxFile, reading.Token));
-            }, reading.Token).ConfigureAwait(true);
+            var log = await Task.Run(() => read(reading.Token), reading.Token).ConfigureAwait(true);
             if (_disposed || reading.IsCancellationRequested)
             {
                 return;
             }
 
-            _tail = null;
             _pasted = null;
-            CanFollow = false;
-            Follow = false;
-            _files = files;
-            _textFormat = set.Format;
-            var count = set.Files.Count;
-            var format = set.Format is null ? JsonLogs.Describe(set.Entries) : "text logs";
-            _note = $" · {count:N0} file{(count == 1 ? string.Empty : "s")}"
-                + (set.LeftOut > 0 ? $" · only the newest {MaxFile / 1024 / 1024} MB: {set.LeftOut:N0} older file{(set.LeftOut == 1 ? " is" : "s are")} not here, or not whole" : string.Empty);
-            Load(new JsonLogResult(set.Entries, set.Skipped, format), source);
+            _logs = log.Logs;
+            _files = log.Files;
+            _fileCount = log.FileCount;
+            _sizeNote = log.Note;
+            SetFilesNote();
+            _textFormat = _logs.Select(l => l.Format).FirstOrDefault(f => f is not null);
+            CanFollow = _logs.Count > 0;
+            Follow &= CanFollow;
+            Load(log.Entries, log.Skipped, FormatOf(log.Entries), source);
             View = view;
-            if (set.Failed.Count > 0)
+            if (log.Failed.Count > 0)
             {
-                Host.Notifier.ShowError($"Couldn't read {set.Failed.Count:N0} of the files: {set.Failed[0]}");
+                Host.Notifier.ShowError($"Couldn't read {log.Failed.Count:N0} of the files: {log.Failed[0]}");
             }
         }
         catch (OperationCanceledException)
@@ -758,7 +809,7 @@ public sealed partial class JsonLogsViewModel
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Host.Notifier.ShowError("Couldn't read the files: " + ex.Message);
+            Host.Notifier.ShowError($"Couldn't read {source}: {ex.Message}");
         }
         finally
         {
@@ -766,6 +817,7 @@ public sealed partial class JsonLogsViewModel
             {
                 _reading = null;
                 ReadingText = string.Empty;
+                StartFollowing(); // The new log, or the one that is still there.
             }
         }
     }
@@ -782,7 +834,7 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
-        var open = _tail is { } tail ? [tail.Path] : _files.Select(f => f.Path);
+        var open = _logs.Select(l => l.Path).Concat(_files.Select(f => f.Path));
         if (open.Any(f => Path.GetFullPath(f).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
         {
             Host.Notifier.ShowError("That is the log that is open: pick another name, so it isn't lost.");
