@@ -208,8 +208,11 @@
                         </WrapPanel>
                         <Button Grid.Column="1" Command="{Binding ToggleRunOptionsCommand}">Done</Button>
                     </Grid>
-                    <TextBlock Foreground="{DynamicResource WarningForegroundBrush}" TextWrapping="Wrap" Text="{Binding StartupWarning}"
-                               IsVisible="{Binding StartupWarning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding StartupWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Foreground="{DynamicResource WarningForegroundBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding StartupWarning}" />
+                        <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" Command="{Binding AddDesignPackageCommand}" IsVisible="{Binding CanAddDesign}" IsEnabled="{Binding !IsRunning}"
+                                ToolTip.Tip="{Binding DesignVersion, StringFormat='Asks first, then adds version {0} with dotnet add package'}">Add the package...</Button>
+                    </Grid>
                 </StackPanel>
             </Border>
 

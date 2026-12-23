@@ -32,6 +32,9 @@ public interface IHttpSender
 
 public sealed class HttpSendException(string message, Exception? inner = null) : Exception(message, inner)
 {
+    /// <summary>localhost answered with a certificate this computer doesn't trust: usually the ASP.NET Core development one.</summary>
+    public bool IsUntrustedLocalhost { get; init; }
+
     public HttpSendException()
         : this("The request failed.")
     {
@@ -98,7 +101,10 @@ public sealed class HttpSender(Func<SendOptions, bool, HttpMessageHandler>? hand
         }
         catch (HttpRequestException ex)
         {
-            throw new HttpSendException(Describe(ex, request.Url), ex);
+            throw new HttpSendException(Describe(ex, request.Url), ex)
+            {
+                IsUntrustedLocalhost = ex.InnerException is AuthenticationException && Uri.TryCreate(request.Url, UriKind.Absolute, out var uri) && IsLoopback(uri.Host),
+            };
         }
     }
 
@@ -184,7 +190,7 @@ public sealed class HttpSender(Func<SendOptions, bool, HttpMessageHandler>? hand
         if (ex.InnerException is AuthenticationException)
         {
             return uri is not null && IsLoopback(uri.Host)
-                ? $"The certificate of {host} isn't trusted. Run \"dotnet dev-certs https --trust\", or turn on View > Accept localhost certificates."
+                ? $"The certificate of {host} isn't trusted. Trust the development certificate, or turn on More > Accept localhost certificates."
                 : $"The certificate of {host} isn't trusted: {ex.InnerException.Message}";
         }
 

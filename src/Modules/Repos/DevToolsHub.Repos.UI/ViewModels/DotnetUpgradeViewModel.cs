@@ -298,6 +298,7 @@ public sealed partial class DotnetUpgradeViewModel : FileWritingToolViewModel
             ? $"The packages go to {TargetMajor}.0.0. Ask your feeds for the newest patch of each one."
             : $"With the newest {TargetMajor}.x of {SolutionRowViewModel.Plural(_versionsFor, "package")}, from your feeds.";
         OnPropertyChanged(nameof(HasPackages));
+        OnPropertyChanged(nameof(CanCheck));
         OnPropertyChanged(nameof(HasChanges));
         OnPropertyChanged(nameof(TasksTitle));
         OnPropertyChanged(nameof(FilesTitle));
@@ -380,12 +381,19 @@ public sealed partial class DotnetUpgradeViewModel : FileWritingToolViewModel
 
         // Once the files are written there is nothing to upgrade: the list of what is left is kept from before.
         var finished = new Finished(Selected.Repository.Root, [.. Tasks], [.. OfficialLists], DotnetUpgrade.ToMarkdown(Selected.Repository, Options(), _plan));
-        if (await WriteAsync(_plan.Changes, $"Wrote {SolutionRowViewModel.Plural(Changes.Count, "file")}. Now build and run the tests.").ConfigureAwait(true))
+        if (await WriteAsync(_plan.Changes, $"Wrote {SolutionRowViewModel.Plural(Changes.Count, "file")}. Now build and run the tests: Check it opens Ready for a PR.").ConfigureAwait(true))
         {
             _finished = finished;
             await ScanCommand.ExecuteAsync(null).ConfigureAwait(true);
         }
     }
+
+    /// <summary>The repository that shows was just upgraded: next is to build and test it.</summary>
+    public bool CanCheck => _finished is { } finished && finished.Root == Selected?.Repository.Root && !HasChanges;
+
+    /// <summary>Ready for a PR builds and tests: this only opens it at the repository.</summary>
+    [RelayCommand]
+    private Task CheckAsync() => Selected is { } row ? Host.Tools.OpenAsync(new ToolTarget("pr-check", row.Repository.Root)) : Task.CompletedTask;
 
     private sealed record Finished(string Root, List<UpgradeTaskViewModel> Tasks, List<OfficialListViewModel> Lists, string Markdown);
 

@@ -13,6 +13,8 @@
     <Panel>
         <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
             <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
+                        Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
                 <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
                 <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                         IsVisible="{Binding !IsScanning}" ToolTip.Tip="Look for appsettings.json files (F5)">Scan</Button>
@@ -50,7 +52,9 @@
                                     ToolTip.Tip="Copied rows of the Library page, the JSON of &quot;az pipelines variable-group show&quot;, or key=value lines. Kept in memory only.">Paste Library</Button>
                             <Button Command="{Binding ClearLibrariesCommand}" IsVisible="{Binding HasLibrary}">Remove Library</Button>
                             <Button Command="{Binding CopyCsvCommand}" ToolTip.Tip="What shows below, for Excel">Copy CSV</Button>
-                            <DropDownButton Content="Copy what's missing" ToolTip.Tip="For the environment picked here: names only, never a value">
+                            <Button Command="{Binding AddMissingCommand}" IsEnabled="{Binding !IsAdding}"
+                                    ToolTip.Tip="Puts what no file has for the environment picked here in its appsettings file, without a value. Shows the change before it is written.">Add missing...</Button>
+                            <DropDownButton Content="Copy missing" ToolTip.Tip="For the environment picked here: names only, never a value">
                                 <DropDownButton.Flyout>
                                     <MenuFlyout>
                                         <MenuItem Header="Library variables (Section.Key)" Command="{Binding CopyVariablesCommand}" CommandParameter="{x:Static core:SettingsKeyStyle.Dot}" />
@@ -66,6 +70,19 @@
                         <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
                             <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                         </Border>
+                        <Panel>
+                        <DockPanel IsVisible="{Binding IsAdding}">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding AddingTitle}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" Text="{Binding AddingNote}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Classes="accent" Margin="12,0,0,0" VerticalAlignment="Top" Command="{Binding WriteMissingCommand}">Write the file</Button>
+                                <Button Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Top" Command="{Binding CloseAddingCommand}">Cancel</Button>
+                            </Grid>
+                            <hub:FileDiff Before="{Binding AddingBefore}" After="{Binding AddingAfter}" FileName="{Binding AddingFile}" Caption="Not written yet" />
+                        </DockPanel>
+                        <DockPanel IsVisible="{Binding !IsAdding}">
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
                             <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by key" />
                             <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding OnlyProblems}"
@@ -170,6 +187,8 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                         </DockPanel>
+                        </DockPanel>
+                        </Panel>
                     </DockPanel>
                 </Panel>
             </Border>

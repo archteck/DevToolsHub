@@ -86,7 +86,9 @@ The **Code** column says what the project's code, and the projects it references
 
 A setting the code reads and no file has gets its own row. **Not in the files** doesn't say that it is missing on the server: environment variables, a key vault and the server's own settings can't be seen from here. **Only this machine** means that your user secrets or `launchSettings.json` set it for Development, so the other environments need their own; only the names are read from there. Select a row to see where the code reads it, and **Open code** to go to the line.
 
-**Copy what's missing** gives the names the picked environment needs, never a value: as variables for the Library, or as JSON for its `appsettings` file. The File Transform task of Azure Pipelines only fills keys that a file already has, so a setting that is in no file needs both.
+**Add missing** puts the settings the picked environment lacks in its `appsettings` file, inside the sections it already has and without a value, so the matrix still says that each one needs it. The change shows as a diff before it is written, comments and layout stay, and **Undo** takes it back.
+
+**Copy missing** gives the names the picked environment needs, never a value: as variables for the Library, or as JSON for its `appsettings` file. The File Transform task of Azure Pipelines only fills keys that a file already has, so a setting that is in no file needs both.
 
 ![Settings of every environment side by side, with what the code reads](images/settings-matrix.png)
 

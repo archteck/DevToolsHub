@@ -122,7 +122,7 @@ public sealed class MatrixRowViewModel(SettingRow row, bool showSecrets, Setting
 /// Every appsettings file of a project side by side, with what its code reads and the Azure DevOps Library pasted next
 /// to them.
 /// </summary>
-public sealed partial class SettingsMatrixViewModel : WorkspaceToolViewModel, IHasExample
+public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, IHasExample
 {
     private const string BaseFile = "appsettings.json";
 
@@ -335,6 +335,7 @@ public sealed partial class SettingsMatrixViewModel : WorkspaceToolViewModel, IH
 
     private void LoadFiles(string path)
     {
+        CloseAdding();
         try
         {
             var files = SettingsComparer.EnvironmentFilesNextTo(path)
@@ -572,8 +573,115 @@ public sealed partial class SettingsMatrixViewModel : WorkspaceToolViewModel, IH
         Host.Notifier.ShowInfo($"Copied {SolutionRowViewModel.Plural(keys.Count, "setting")} as JSON, without values, to add to the files of {environment}.");
     }
 
+    // ---------------------------------------------------------------- adding what is missing
+
+    private FileChange? _adding;
+
+    /// <summary>The file with the missing settings shows in place of the matrix: nothing is written yet.</summary>
+    [ObservableProperty]
+    private bool _isAdding;
+
+    [ObservableProperty]
+    private string _addingTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _addingNote = string.Empty;
+
+    [ObservableProperty]
+    private string _addingFile = string.Empty;
+
+    [ObservableProperty]
+    private string _addingBefore = string.Empty;
+
+    [ObservableProperty]
+    private string _addingAfter = string.Empty;
+
+    /// <summary>Shows the environment's file with the settings no file has for it, without a value.</summary>
+    [RelayCommand]
+    private void AddMissing()
+    {
+        if (LibraryEnvironment is not { } environment || HasError)
+        {
+            return;
+        }
+
+        if (Selected is not { } project || project.Path != _source)
+        {
+            Host.Notifier.ShowInfo("The example has no files to write to: pick a project.");
+            return;
+        }
+
+        var keys = SettingsMatrix.KeysToAdd(_matrix, environment);
+        if (keys.Count == 0)
+        {
+            Host.Notifier.ShowInfo($"The files have every setting {environment} needs, as far as this can tell.");
+            return;
+        }
+
+        try
+        {
+            var path = SettingsComparer.EnvironmentFilesNextTo(project.Path).FirstOrDefault(p => SettingsComparer.EnvironmentOf(p) == environment)
+                       ?? Path.Combine(Path.GetDirectoryName(project.Path)!, $"appsettings.{environment}.json");
+            var before = File.Exists(path) ? File.ReadAllText(path) : null;
+            var result = SettingsInserter.Add(before, keys);
+            if (result.Error is not null || result.Added.Count == 0)
+            {
+                Host.Notifier.ShowError(result.Error is { } error ? $"Couldn't read {Path.GetFileName(path)}: {error}"
+                    : $"{Path.GetFileName(path)} has a value or a list where these need a section: {string.Join(", ", result.Skipped)}.");
+                return;
+            }
+
+            _adding = new FileChange(path, before, result.Text);
+            AddingFile = Path.GetFileName(path);
+            AddingTitle = $"Add {SolutionRowViewModel.Plural(result.Added.Count, "setting")} to {AddingFile}";
+            AddingNote = "They go in without a value: write each one, or let the Library fill it, before the app runs with this file."
+                + (before is null ? " The file doesn't exist yet: it is created." : string.Empty)
+                + (result.Skipped.Count > 0 ? $" Left out, because the file has a value or a list where they need a section: {string.Join(", ", result.Skipped)}." : string.Empty);
+            AddingBefore = before ?? string.Empty;
+            AddingAfter = result.Text;
+            IsAdding = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't read the file: " + ex.Message);
+        }
+    }
+
+    [RelayCommand]
+    private void CloseAdding()
+    {
+        IsAdding = false;
+        _adding = null;
+    }
+
+    partial void OnLibraryEnvironmentChanged(string? value) => CloseAdding();
+
+    [RelayCommand]
+    private async Task WriteMissingAsync()
+    {
+        if (_adding is { } change && await WriteAsync([change], $"Wrote {Path.GetFileName(change.Path)}. The new settings need a value.").ConfigureAwait(true))
+        {
+            Reload();
+        }
+    }
+
+    protected override Task AfterUndoAsync()
+    {
+        Reload();
+        return Task.CompletedTask;
+    }
+
+    private void Reload()
+    {
+        if (Selected is { } project)
+        {
+            LoadFiles(project.Path);
+        }
+    }
+
     public void LoadExample()
     {
+        CloseAdding();
         StopReading();
         Selected = null;
         _libraries.Remove("example");

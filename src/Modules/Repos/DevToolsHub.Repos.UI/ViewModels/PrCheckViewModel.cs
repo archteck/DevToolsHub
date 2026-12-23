@@ -45,6 +45,12 @@ public sealed class PrFindingViewModel(PrFinding finding, string root)
     public bool HasPlace => Finding.File is not null;
 
     public bool HasLink => Finding.Link is not null;
+
+    /// <summary>NuGet packages can update it: a project sets its version.</summary>
+    public bool CanUpdate => Finding.PackageId is not null;
+
+    /// <summary>User secrets is where the value belongs while developing.</summary>
+    public bool CanMoveToSecrets => Finding.SecretsProject is not null;
 }
 
 /// <summary>One check: whether it is wanted, and how it went.</summary>
@@ -73,6 +79,10 @@ public sealed partial class PrCheckRowViewModel(PrCheckKind kind, string title, 
 
     [ObservableProperty]
     private string _output = string.Empty;
+
+    /// <summary>The code changed after this ran: the result is about the code from before.</summary>
+    [ObservableProperty]
+    private bool _isStale;
 
     public bool HasFindings => Findings.Count > 0;
 
@@ -114,10 +124,12 @@ public sealed partial class PrCheckRowViewModel(PrCheckKind kind, string title, 
         DurationText = string.Empty;
         Findings = [];
         Output = string.Empty;
+        IsStale = false;
     }
 
     public void Show(PrCheckResult result, string root)
     {
+        IsStale = false;
         State = result.State;
         Summary = result.Summary;
         DurationText = result.Duration < TimeSpan.FromSeconds(0.1) ? string.Empty
@@ -129,7 +141,7 @@ public sealed partial class PrCheckRowViewModel(PrCheckKind kind, string title, 
 }
 
 /// <summary>One button that does to a repository what a pull request build would, and lists what is left to fix.</summary>
-public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
+public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsTarget
 {
     public const string SettingsId = "pr-check";
     private static readonly TimeSpan s_lineInterval = TimeSpan.FromMilliseconds(150);
@@ -137,8 +149,15 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
     private readonly PrChecker _checker;
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
     private readonly PrCheckSettings _settings;
+    private readonly Dictionary<PrCheckKind, PrCheckResult> _results = [];
     private CancellationTokenSource? _run;
     private bool _closed;
+    private string? _wanted;
+    private PrChoice? _checkedTarget;
+
+    // Where the format was fixed, for Undo, and what the checks said before it.
+    private string? _formatted;
+    private PrCheckReport? _beforeFormat;
 
     public PrCheckViewModel(IToolHost host, PrChecker checker, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
         : base(host)
@@ -169,7 +188,7 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
 
     public ObservableCollection<PrChoice> Targets { get; } = [];
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanRun))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanRun), nameof(CanUndoFormat))]
     private PrChoice? _repository;
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(FormatCommandText))]
@@ -178,7 +197,7 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
     [ObservableProperty]
     private string _configuration;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanFixFormat), nameof(ShowsFormat))]
     private PrCheckRowViewModel _selected;
 
     [ObservableProperty]
@@ -202,13 +221,28 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
     [ObservableProperty]
     private string _currentLine = string.Empty;
 
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanCopyFormat))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanFixFormat), nameof(ShowsFormat), nameof(FormatCommandText))]
     private bool _hasReport;
 
-    public string FormatCommandText => $"dotnet format \"{Target?.Name}\"";
+    /// <summary>What is left after dotnet format ran: it has no automatic fix for it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanFixFormat), nameof(FormatHint))]
+    private bool _isFormatLeft;
 
-    /// <summary>The app never formats the code itself: it gives the command that does.</summary>
-    public bool CanCopyFormat => HasReport && Selected is { Kind: PrCheckKind.Format, State: PrCheckState.Failed };
+    /// <summary>For the solution that was checked, also when another one is picked now.</summary>
+    public string FormatCommandText => $"dotnet format \"{(_checkedTarget ?? Target)?.Name}\"";
+
+    /// <summary>The list has files to format.</summary>
+    public bool ShowsFormat => HasReport && Selected is { Kind: PrCheckKind.Format, State: PrCheckState.Failed };
+
+    /// <summary>The only thing here that changes the code, and only when this is pressed.</summary>
+    public bool CanFixFormat => ShowsFormat && !IsFormatLeft;
+
+    public string FormatHint => IsFormatLeft
+        ? "dotnet format already ran: what is left has no automatic fix. Open each file and change it."
+        : "Fix formatting runs dotnet format, which changes these files.";
+
+    /// <summary>The files formatted last are of the repository that shows.</summary>
+    public bool CanUndoFormat => CanUndo && Repository?.Path == _formatted;
 
     public bool HasRepositories => Repositories.Count > 0;
 
@@ -220,6 +254,10 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
         if (e.PropertyName == nameof(IsIdle))
         {
             OnPropertyChanged(nameof(CanRun));
+        }
+        else if (e.PropertyName == nameof(CanUndo))
+        {
+            OnPropertyChanged(nameof(CanUndoFormat));
         }
     }
 
@@ -251,8 +289,39 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
         }
 
         OnPropertyChanged(nameof(HasRepositories));
-        Summary = found.Count == 0 ? $"No git repository under {folder}." : "Pick a repository and press Check. It builds and tests the code as it is on disk; nothing is fixed, committed or pushed.";
-        Repository = Repositories.FirstOrDefault(r => r.Path == before) ?? (Repositories.Count > 0 ? Repositories[0] : null);
+        Summary = found.Count == 0 ? $"No git repository under {folder}." : "Pick a repository and press Check. It builds and tests the code as it is on disk; nothing is changed, committed or pushed.";
+        before = _wanted ?? before;
+        _wanted = null;
+        Repository = Repositories.FirstOrDefault(r => Workspace.SamePath(r.Path, before)) ?? (Repositories.Count > 0 ? Repositories[0] : null);
+    }
+
+    /// <summary>Another tool sends the user here to check a repository it changed.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (IsRunning)
+        {
+            Host.Notifier.ShowInfo("A check is running: stop it, or pick the other repository when it ends.");
+        }
+        else if (Repositories.FirstOrDefault(r => Workspace.SamePath(r.Path, target.Folder)) is { } repository)
+        {
+            // What was checked before was the code from before.
+            if (Repository == repository)
+            {
+                ClearResults();
+            }
+
+            Repository = repository;
+        }
+        else
+        {
+            // The first scan, still to come or in progress, picks it.
+            _wanted = target.Folder;
+            if (HasScanned && IsIdle)
+            {
+                await ScanCommand.ExecuteAsync(null).ConfigureAwait(true);
+            }
+        }
     }
 
     partial void OnRepositoryChanged(PrChoice? value) => Loading = LoadRepositoryAsync(value);
@@ -309,6 +378,10 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
         Verdict = string.Empty;
         ChangedText = null;
         HasReport = false;
+        IsFormatLeft = false;
+        _results.Clear();
+        _checkedTarget = null;
+        _beforeFormat = null;
     }
 
     [RelayCommand]
@@ -333,29 +406,22 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
 
         var wanted = Checks.Where(c => c.IsSelected).Select(c => c.Kind).ToHashSet();
         Selected = Checks.First(c => c.IsSelected);
+        _checkedTarget = Target;
         Verdict = "Checking...";
         VerdictClass = "info";
         _run = new CancellationTokenSource();
 
-        // Results come from other threads: these bring them to this one.
+        // Results come from other threads: this brings them to this one.
         IProgress<PrCheckResult> onResult = new Progress<PrCheckResult>(r => ShowProgress(r, repository.Path));
-        IProgress<string> onLine = new Progress<string>(l => CurrentLine = IsRunning ? l : string.Empty);
-        var sinceLine = Stopwatch.StartNew();
         try
         {
             var request = new PrCheckRequest(repository.Path, Target?.Path, Configuration, wanted);
             var token = _run.Token;
-            var report = await Task.Run(() => _checker.RunAsync(request, onResult.Report, line =>
-            {
-                if (sinceLine.Elapsed > s_lineInterval && !string.IsNullOrWhiteSpace(line))
-                {
-                    sinceLine.Restart();
-                    onLine.Report(line.Trim());
-                }
-            }, token), token).ConfigureAwait(true);
+            var onLine = LineReporter();
+            var report = await Task.Run(() => _checker.RunAsync(request, onResult.Report, onLine, token), token).ConfigureAwait(true);
             foreach (var result in report.Results)
             {
-                Row(result.Kind).Show(result, repository.Path);
+                Show(result, repository.Path);
             }
 
             Finish(report);
@@ -386,6 +452,194 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
         }
     }
 
+    /// <summary>Shows what a command writes as it writes it, a few times a second.</summary>
+    private Action<string> LineReporter()
+    {
+        IProgress<string> onLine = new Progress<string>(l => CurrentLine = IsRunning ? l : string.Empty);
+        var sinceLine = Stopwatch.StartNew();
+        return line =>
+        {
+            if (sinceLine.Elapsed > s_lineInterval && !string.IsNullOrWhiteSpace(line))
+            {
+                sinceLine.Restart();
+                onLine.Report(line.Trim());
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------- fixing the formatting
+
+    [RelayCommand]
+    private async Task FixFormatAsync()
+    {
+        if (!CanFixFormat || !IsIdle || Repository is not { } repository || _checkedTarget is not { } target)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var files = Selected.Findings.Select(f => f.Finding.File).OfType<string>().ToList();
+            if (!await ConfirmFormatAsync(repository, target, files).ConfigureAwait(true) || _closed)
+            {
+                return;
+            }
+
+            IsRunning = true;
+            Verdict = "Formatting...";
+            VerdictClass = "info";
+            _run = new CancellationTokenSource();
+            await FormatAsync(repository, target, files, _run.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped before dotnet format started.
+            ShowVerdict();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowVerdict();
+            Host.Notifier.ShowError("Couldn't format: " + ex.Message);
+        }
+        finally
+        {
+            _run?.Dispose();
+            _run = null;
+            CurrentLine = string.Empty;
+            IsRunning = false;
+            IsBusy = false;
+        }
+    }
+
+    private async Task<bool> ConfirmFormatAsync(PrChoice repository, PrChoice target, List<string> files)
+    {
+        var tree = await _checker.WorkTreeAsync(repository.Path).ConfigureAwait(true);
+        var uncommitted = tree is null ? 0
+            : files.Count(f => tree.Uncommitted.ContainsKey(Path.GetRelativePath(repository.Path, Path.GetFullPath(f, repository.Path)).Replace('\\', '/')));
+        var mixed = tree is null ? " Git couldn't tell whether there are changes in them that aren't committed."
+            : uncommitted == 0 ? $" {(files.Count == 1 ? "It has" : "They have")} no other changes waiting to be committed."
+            : $" {(uncommitted == files.Count ? files.Count == 1 ? "It has" : "They all have" : uncommitted == 1 ? "1 of them has" : $"{uncommitted} of them have")} changes that aren't committed: git will show both together.";
+        return await Host.Dialogs.ConfirmAsync($"Format {SolutionRowViewModel.Plural(files.Count, "file")}?",
+            $"Runs dotnet format on {target.Name} in {repository.Name}, which changes the files in the list.{mixed} Nothing is committed, and Undo puts the files back while the tool is open.",
+            "Fix formatting").ConfigureAwait(true);
+    }
+
+    private async Task FormatAsync(PrChoice repository, PrChoice target, List<string> files, CancellationToken cancellationToken)
+    {
+        var onLine = LineReporter();
+        var fix = await Task.Run(() => _checker.FixFormatAsync(repository.Path, target.Path, files, onLine, cancellationToken), cancellationToken).ConfigureAwait(true);
+        var before = new PrCheckReport([.. _results.Values], []);
+        if (fix.Written is not null)
+        {
+            _formatted = repository.Path;
+            LastWrite = fix.Written;
+            OnPropertyChanged(nameof(CanUndoFormat));
+            _beforeFormat = before;
+            MarkStale();
+        }
+
+        var changed = fix.Written is null ? "No file changed." : $"{SolutionRowViewModel.Plural(fix.Written.Count, "file")} changed, and Undo puts {(fix.Written.Count == 1 ? "it" : "them")} back.";
+        var format = Row(PrCheckKind.Format);
+        if (fix.Stopped || !fix.Success)
+        {
+            format.Output = fix.Output;
+            format.IsStale = fix.Written is not null;
+            ShowVerdict();
+            Host.Notifier.ShowError((fix.Stopped ? "Stopped. " : $"dotnet format failed: {fix.LastLine} ") + changed);
+            return;
+        }
+
+        await CheckFormatAsync(repository, target, fix.Output + "\n\n", cancellationToken).ConfigureAwait(true);
+        IsFormatLeft = format.State == PrCheckState.Failed;
+        Host.Notifier.ShowInfo(IsFormatLeft ? $"{changed} What is left has no automatic fix." : $"Formatted. {changed}");
+        await ShowWorkTreeAsync(repository).ConfigureAwait(true);
+    }
+
+    /// <summary>Only the formatting, again: the other results stay as they are.</summary>
+    private async Task CheckFormatAsync(PrChoice repository, PrChoice target, string outputBefore, CancellationToken cancellationToken)
+    {
+        var format = Row(PrCheckKind.Format);
+        format.State = PrCheckState.Running;
+        format.Summary = "Checking the formatting again...";
+        try
+        {
+            var request = new PrCheckRequest(repository.Path, target.Path, Configuration, new HashSet<PrCheckKind> { PrCheckKind.Format });
+            var onLine = LineReporter();
+            var report = await Task.Run(() => _checker.RunAsync(request, null, onLine, cancellationToken), cancellationToken).ConfigureAwait(true);
+            foreach (var result in report.Results)
+            {
+                Show(result with { Output = outputBefore + result.Output }, repository.Path);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Show(new PrCheckResult(PrCheckKind.Format, PrCheckState.NotRun, "Stopped before the formatting was checked again.") { Output = outputBefore }, repository.Path);
+        }
+
+        OnPropertyChanged(nameof(ShowsFormat));
+        OnPropertyChanged(nameof(CanFixFormat));
+        ShowVerdict();
+    }
+
+    /// <summary>The build and the tests ran on the code from before.</summary>
+    private void MarkStale()
+    {
+        foreach (var check in Checks.Where(c => c.Kind is PrCheckKind.Build or PrCheckKind.Tests && _results.ContainsKey(c.Kind)))
+        {
+            check.IsStale = true;
+        }
+    }
+
+    /// <summary>The files are back: so is what the checks said about them, unless there was another check since.</summary>
+    protected override async Task AfterUndoAsync()
+    {
+        if (LastWrite is not null || Repository is not { } repository)
+        {
+            return;
+        }
+
+        if (_beforeFormat is { } before)
+        {
+            _beforeFormat = null;
+            IsFormatLeft = false;
+            foreach (var result in before.Results)
+            {
+                Show(result, repository.Path);
+            }
+
+            OnPropertyChanged(nameof(ShowsFormat));
+            OnPropertyChanged(nameof(CanFixFormat));
+            ShowVerdict();
+        }
+        else
+        {
+            ClearResults();
+        }
+
+        await ShowWorkTreeAsync(repository).ConfigureAwait(true);
+    }
+
+    // ---------------------------------------------------------------- the tools that fix the rest
+
+    [RelayCommand]
+    private Task UpdatePackageAsync(PrFindingViewModel? finding) =>
+        finding?.Finding.PackageId is { } id && Repository is { } repository
+            ? Host.Tools.OpenAsync(new ToolTarget("nuget-packages", repository.Path, id)) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task OpenSecretsAsync(PrFindingViewModel? finding) =>
+        finding?.Finding.SecretsProject is { } project && Repository is { } repository
+            ? Host.Tools.OpenAsync(new ToolTarget("user-secrets", repository.Path, project)) : Task.CompletedTask;
+
+    // ---------------------------------------------------------------- results
+
+    private void Show(PrCheckResult result, string root)
+    {
+        _results[result.Kind] = result;
+        Row(result.Kind).Show(result, root);
+    }
+
     private PrCheckRowViewModel Row(PrCheckKind kind) => Checks.First(c => c.Kind == kind);
 
     private void ShowProgress(PrCheckResult result, string root)
@@ -399,22 +653,32 @@ public sealed partial class PrCheckViewModel : WorkspaceToolViewModel
         Row(result.Kind).Show(result, root);
     }
 
-    private void Finish(PrCheckReport report)
+    /// <summary>What the results say together. Returns the check to look at first.</summary>
+    private PrCheckRowViewModel? ShowVerdict()
     {
-        var toFix = report.Results.Where(r => r.State == PrCheckState.Failed).Select(r => Row(r.Kind)).ToList();
-        var notRun = report.Results.Where(r => r.State == PrCheckState.NotRun).Select(r => Row(r.Kind)).ToList();
-        var left = Checks.Where(c => !c.IsSelected).ToList();
+        var results = _results.Values.OrderBy(r => r.Kind).ToList();
+        var toFix = results.Where(r => r.State == PrCheckState.Failed).Select(r => Row(r.Kind)).ToList();
+        var notRun = results.Where(r => r.State == PrCheckState.NotRun).Select(r => Row(r.Kind)).ToList();
+        var stale = Checks.Where(c => c.IsStale).ToList();
+        var left = Checks.Where(c => !c.IsSelected && !_results.ContainsKey(c.Kind)).ToList();
         var missing = notRun.Count > 0 ? $" Not checked: {Names(notRun)}." : string.Empty;
         (Verdict, VerdictClass) = toFix.Count > 0 ? ($"To fix before the pull request: {Names(toFix)}." + missing, "bad")
             : notRun.Count > 0 ? ("Nothing to fix in what was checked." + missing, "warn")
+            : stale.Count > 0 ? ($"Nothing to fix, but {Names(stale)} ran on the code from before: press Check once more.", "warn")
             : left.Count > 0 ? ($"Nothing to fix. You left out: {Names(left)}.", "good")
-            : PrChecker.IsReady(report.Results) ? ("Ready for the pull request.", "good")
+            : PrChecker.IsReady(results) ? ("Ready for the pull request.", "good")
             : ("Nothing was checked.", "info");
+        return toFix.Concat(notRun).FirstOrDefault();
+    }
+
+    private void Finish(PrCheckReport report)
+    {
+        var first = ShowVerdict();
         ChangedText = report.ChangedFiles.Count == 0 ? null
             : $"{SolutionRowViewModel.Plural(report.ChangedFiles.Count, "file")} of the repository changed while this ran, usually written by a test or by the build. Look before you commit: "
               + string.Join(", ", report.ChangedFiles.Take(5)) + (report.ChangedFiles.Count > 5 ? "..." : ".");
         HasReport = true;
-        Selected = toFix.Concat(notRun).FirstOrDefault() ?? Selected;
+        Selected = first ?? Selected;
         Host.Notifier.ShowInfo(Verdict);
     }
 

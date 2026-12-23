@@ -202,9 +202,12 @@ public sealed partial class SdkOptionViewModel(SdkSuggestion sdk) : ObservableOb
 /// Directory.Packages.props, and the properties every project repeats to Directory.Build.props.
 /// Nothing is written until Apply; each file can be read first.
 /// </summary>
-public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli dotnet) : WorkspaceToolViewModel(host)
+public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli dotnet, PackageRestore? restore = null) : WorkspaceToolViewModel(host)
 {
     private string? _root;
+
+    /// <summary>Offered once the files are written.</summary>
+    public RestoreViewModel Restore { get; } = new(host, restore ?? new PackageRestore(new DevToolsHub.DotnetEnv.Core.Services.DotnetCli()));
 
     private IReadOnlyList<string> _installedSdks = [];
 
@@ -509,7 +512,8 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
         try
         {
             LastWrite = await CentralPackages.ApplyAsync(Changes.Select(c => c.Change)).ConfigureAwait(true);
-            Host.Notifier.ShowInfo($"Wrote {Changes.Count} files. Run dotnet restore (or build) to check it.");
+            Host.Notifier.ShowInfo($"Wrote {Changes.Count} files.");
+            Restore.Offer(Selected.Analysis.Root, $"Wrote {Changes.Count} files in {Selected.Name}.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -545,6 +549,7 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
             }
 
             LastWrite = null;
+            Restore.Close();
             Host.Notifier.ShowInfo($"Put {batch.Count} files back as they were.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -557,4 +562,14 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
 
     [RelayCommand]
     private Task CopyPreviewAsync() => CopyTextCommand.ExecuteAsync(PreviewText);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Restore.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
 }

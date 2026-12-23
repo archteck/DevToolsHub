@@ -200,7 +200,11 @@
 
                     <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                             Background="{DynamicResource BadgeBadBrush}" BorderBrush="{DynamicResource BadBrush}">
-                        <SelectableTextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" />
+                        <StackPanel Spacing="8">
+                            <SelectableTextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" />
+                            <Button Classes="Small" HorizontalAlignment="Left" Command="{Binding TrustCertificateCommand}" IsVisible="{Binding CanTrustCertificate}" IsEnabled="{Binding !IsSending}"
+                                    ToolTip.Tip="Asks first, then runs dotnet dev-certs https --trust">Trust the certificate...</Button>
+                        </StackPanel>
                     </Border>
                     <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding WarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" />

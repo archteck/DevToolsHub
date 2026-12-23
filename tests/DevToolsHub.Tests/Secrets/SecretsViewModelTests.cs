@@ -50,6 +50,24 @@ public sealed class SecretsViewModelTests : IDisposable
     private static StoreItemViewModel Item(SecretsViewModel vm, string title) => vm.Stores.Single(s => s.Title == title);
 
     [Fact]
+    public async Task AnotherToolOpensItAtAProject()
+    {
+        var project = Path.Combine(_repos, "Bookstore.Tests", "Bookstore.Tests.csproj");
+        var vm = await ScannedAsync();
+        await vm.ShowAsync(new Abstractions.ToolTarget("user-secrets", _repos, project));
+        Assert.Equal("Bookstore.Tests", vm.SelectedStore?.Title);
+
+        // Before the first scan, which picks it.
+        var fresh = Create();
+        await fresh.ShowAsync(new Abstractions.ToolTarget("user-secrets", _repos, project));
+        await fresh.InitializeAsync();
+        fresh.ProjectRoot = _repos;
+        await fresh.ScanCommand.ExecuteAsync(null);
+        Assert.Equal("Bookstore.Tests", fresh.SelectedStore?.Title);
+        Assert.DoesNotContain("UserSecretsId", await File.ReadAllTextAsync(project, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ListsProjectsWithSecretsThenOtherStores()
     {
         var vm = await ScannedAsync();

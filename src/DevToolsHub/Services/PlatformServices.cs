@@ -110,8 +110,10 @@ public sealed class ClipboardService(Func<TopLevel?> topLevel) : IClipboardServi
 
 /// <summary>What every module gets from the shell.</summary>
 public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IClipboardService clipboard, INotifier notifier, IGlobalShortcuts shortcuts,
-    IWorkspace? workspace = null) : IToolHost
+    IWorkspace? workspace = null, IToolOpener? tools = null) : IToolHost
 {
+    public IToolOpener Tools { get; } = tools ?? new NoTools();
+
     public IWorkspace Workspace { get; } = workspace ?? new Workspace();
 
     public IGlobalShortcuts Shortcuts { get; } = shortcuts;
@@ -125,5 +127,11 @@ public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IC
     public INotifier Notifier { get; } = notifier;
 
     /// <summary>The same host for one tool, with its own view of the workspace (let go when the tool closes).</summary>
-    public ToolHost WithWorkspace(IWorkspace toolWorkspace) => new(Settings, Dialogs, Clipboard, Notifier, Shortcuts, toolWorkspace);
+    public ToolHost WithWorkspace(IWorkspace toolWorkspace) => new(Settings, Dialogs, Clipboard, Notifier, Shortcuts, toolWorkspace, Tools);
+
+    /// <summary>For a host without a window around it.</summary>
+    private sealed class NoTools : IToolOpener
+    {
+        public Task OpenAsync(ToolTarget target) => Task.CompletedTask;
+    }
 }

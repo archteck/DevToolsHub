@@ -60,6 +60,25 @@ public sealed class FileBatch
     }
 
     /// <summary>
+    /// The files another program changed, from what they had before it ran: the ones it left alone aren't in the batch.
+    /// Null when it changed none.
+    /// </summary>
+    public static FileBatch? FromChanged(IReadOnlyDictionary<string, byte[]> before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        var entries = new List<Entry>();
+        foreach (var (path, bytes) in before.OrderBy(b => b.Key, StringComparer.Ordinal))
+        {
+            if (File.Exists(path) && File.ReadAllBytes(path) is { } after && !after.AsSpan().SequenceEqual(bytes))
+            {
+                entries.Add(new Entry(path, bytes, after));
+            }
+        }
+
+        return entries.Count == 0 ? null : new FileBatch(entries);
+    }
+
+    /// <summary>
     /// Puts the files back as they were (new ones are deleted). Nothing is touched when one was edited since:
     /// the result then has the names of those files.
     /// </summary>

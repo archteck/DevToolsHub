@@ -134,7 +134,7 @@ public sealed class PackageOriginViewModel(PackageOrigin origin)
 /// Edits the nuget.config of each repository: its sources, which packages may come from each one, and how long a new
 /// version waits; and shows where every package of the repository comes from, before anything is saved.
 /// </summary>
-public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingToolViewModel(host), IClosingGuard
+public sealed partial class NuGetConfigViewModel(IToolHost host, PackageRestore? restore = null) : FileWritingToolViewModel(host), IClosingGuard
 {
     private const string MicrosoftDocs = "https://learn.microsoft.com/nuget/reference/nuget-config-file";
 
@@ -142,6 +142,9 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
     private string? _onDisk;
     private bool _loading;
     private bool _switching;
+
+    /// <summary>Offered once the file is written.</summary>
+    public RestoreViewModel Restore { get; } = new(host, restore ?? new PackageRestore(new DevToolsHub.DotnetEnv.Core.Services.DotnetCli()));
 
     public ObservableCollection<NuGetConfigRowViewModel> Repositories { get; } = [];
 
@@ -411,11 +414,12 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
         }
 
         var path = row.FilePath ?? Path.Combine(row.Root, "nuget.config");
-        if (!await WriteAsync([new FileChange(path, _onDisk, After)], $"Saved the nuget.config of {row.Name}. Run dotnet restore to check it.").ConfigureAwait(true))
+        if (!await WriteAsync([new FileChange(path, _onDisk, After)], $"Saved the nuget.config of {row.Name}.").ConfigureAwait(true))
         {
             return false;
         }
 
+        Restore.Offer(row.Root, $"Saved the nuget.config of {row.Name}.");
         IsDirty = false;
         row.Refresh();
         Summarise(Folder ?? string.Empty);
@@ -427,8 +431,23 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
         return true;
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Restore.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
     protected override Task AfterUndoAsync()
     {
+        if (LastWrite is null)
+        {
+            Restore.Close();
+        }
+
         Selected?.Refresh();
         Load();
         return Task.CompletedTask;

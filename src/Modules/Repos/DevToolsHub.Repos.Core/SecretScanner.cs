@@ -63,6 +63,42 @@ public static partial class SecretScanner
                || name.EndsWith(".pubxml", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The project that would read the value from its user secrets instead: the one an appsettings file belongs to. Null for
+    /// other files, which user secrets don't replace.
+    /// </summary>
+    public static string? SecretsProjectOf(string file)
+    {
+        var name = Path.GetFileName(file);
+        if (!name.StartsWith("appsettings", StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var repository = FolderWalker.RepositoryOf(file);
+        for (var folder = Path.GetDirectoryName(file); !string.IsNullOrEmpty(folder); folder = Path.GetDirectoryName(folder))
+        {
+            try
+            {
+                if (Directory.EnumerateFiles(folder, "*.*proj").Where(ProjectInventory.IsProjectFile).Order(StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } project)
+                {
+                    return project;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+
+            if (repository is null || folder == repository)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Scans every candidate file under <paramref name="root"/>.</summary>
     public static IReadOnlyList<SecretFinding> Scan(string root, CancellationToken cancellationToken = default)
     {

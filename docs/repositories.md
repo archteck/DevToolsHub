@@ -38,19 +38,21 @@ Finds here what the pull request build would find later. Pick a repository and i
 
 - **Build**: `dotnet build` of everything, in Debug or Release. Warnings show but don't count as something to fix.
 - **Tests**: `dotnet test`, on VSTest or Microsoft.Testing.Platform, whichever `global.json` says. Each failed test shows its message and the line where it failed.
-- **Formatting**: `dotnet format --verify-no-changes`. It lists the files that don't follow the `.editorconfig` and gives you the command that formats them.
+- **Formatting**: `dotnet format --verify-no-changes`. It lists the files that don't follow the `.editorconfig`, and **Fix formatting** formats them.
 - **Vulnerable packages**: `dotnet list package --vulnerable`, with the packages that come with others and a link to each advisory.
 - **Forgotten secrets**: the search below, only in the files that go in the pull request. The ones git ignores don't count.
 
-Untick what you don't want; it stays unticked. The end says what is left to fix, and **Open** goes to the line in your editor (the one picked in Stack trace). What couldn't be checked shows as *Not checked* and never as ready: no test project, a broken build, an old-style .NET Framework project that `dotnet` can't build.
+Untick what you don't want; it stays unticked. The end says what is left to fix, and **Open** goes to the line in your editor (the one picked in Stack trace). A vulnerable package opens in **NuGet packages**, ready to update, and a secret in an `appsettings` file opens **User secrets** at its project. What couldn't be checked shows as *Not checked* and never as ready: no test project, a broken build, an old-style .NET Framework project that `dotnet` can't build.
 
-It checks the code as it is on disk, with what you haven't committed yet, and doesn't fix, commit or push anything. Only `bin` and `obj` change, as in any build; a package lock file that is out of date is an error instead of being rewritten, and if your tests write to files of the repository, it lists them. A build runs what the projects say: only check repositories you trust.
+**Fix formatting** is the only thing here that changes your code, and only when you press it. It says how many files it is about and whether any has changes you haven't committed, then runs `dotnet format` on the solution that was checked. Only the formatting is checked again, so the build and the tests show that they ran before the fix. What has no automatic fix stays in the list, **Undo** puts the files back while the tool is open, and **Copy command** is there if you prefer your terminal.
+
+The check looks at the code as it is on disk, with what you haven't committed yet, and doesn't fix, commit or push anything. Only `bin` and `obj` change, as in any build; a package lock file that is out of date is an error instead of being rewritten, and if your tests write to files of the repository, it lists them. A build runs what the projects say: only check repositories you trust.
 
 ![What is left to fix in a repository before its pull request](images/pr-check.png)
 
 ## Forgotten secrets
 
-Reads the configuration files of the workspace's repositories (`appsettings*.json`, `web.config` and other `.config` files, `launchSettings.json`, `.env` files, publish profiles) for passwords in connection strings, settings named like `Password`, `ApiKey`, `ClientSecret` or `Token`, and known key shapes (Azure storage keys, private keys, GitHub, AWS, Google, Slack and SendGrid tokens). Placeholders such as `__Token__`, `#{Var}#`, `$(Var)` or `${VAR}` are left alone. Values are shown masked, and each finding says whether git keeps the file (then the value is in the history: change it). Nothing leaves your computer.
+Reads the configuration files of the workspace's repositories (`appsettings*.json`, `web.config` and other `.config` files, `launchSettings.json`, `.env` files, publish profiles) for passwords in connection strings, settings named like `Password`, `ApiKey`, `ClientSecret` or `Token`, and known key shapes (Azure storage keys, private keys, GitHub, AWS, Google, Slack and SendGrid tokens). Placeholders such as `__Token__`, `#{Var}#`, `$(Var)` or `${VAR}` are left alone. Values are shown masked, and each finding says whether git keeps the file (then the value is in the history: change it). For an `appsettings` file, **User secrets** opens that tool at the project; the value isn't passed along and the file stays as it is. Nothing leaves your computer.
 
 ![Passwords and keys found in the appsettings and web.config files of the workspace](images/secret-scan.png)
 

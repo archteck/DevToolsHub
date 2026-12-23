@@ -57,6 +57,28 @@ public interface IToolHost
 
     /// <summary>The folder of repositories that the scanning tools share.</summary>
     IWorkspace Workspace { get; }
+
+    /// <summary>Takes the user to another tool, at what this one found.</summary>
+    IToolOpener Tools { get; }
+}
+
+/// <summary>What a tool asks another one to show.</summary>
+/// <param name="ToolId">The other tool's <see cref="IToolModule.Id"/>.</param>
+/// <param name="Folder">The repository or folder it is about.</param>
+/// <param name="Item">The package id, or the file, in that folder; null for the folder itself. Never a value the tool found.</param>
+public sealed record ToolTarget(string ToolId, string Folder, string? Item = null);
+
+public interface IToolOpener
+{
+    /// <summary>Opens the tool and hands it the target. Says so when the user turned the tool off.</summary>
+    Task OpenAsync(ToolTarget target);
+}
+
+/// <summary>For a tool that another one can open at a repository, a project or a package.</summary>
+public interface IShowsTarget
+{
+    /// <summary>Shows the target, now or as soon as the scan in progress has it.</summary>
+    Task ShowAsync(ToolTarget target);
 }
 
 /// <summary>

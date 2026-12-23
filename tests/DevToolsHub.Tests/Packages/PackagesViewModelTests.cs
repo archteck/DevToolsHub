@@ -73,6 +73,18 @@ public sealed class PackagesViewModelTests : IDisposable
     private static PackageRowViewModel Row(PackagesViewModel vm, string id) => vm.Packages.Single(p => p.Id == id);
 
     [Fact]
+    public async Task AnotherToolOpensItAtAPackage()
+    {
+        var vm = await ScannedAsync();
+        vm.PackageFilterText = "Polly";
+        await vm.ShowAsync(new Abstractions.ToolTarget("nuget-packages", _repos, "vuln.package"));
+        Assert.Equal("Vuln.Package", vm.SelectedPackage?.Id);
+        Assert.Contains(vm.SelectedPackage!.Id, vm.Packages.Select(p => p.Id));
+        await vm.ShowAsync(new Abstractions.ToolTarget("nuget-packages", _repos, "Not.Here"));
+        Assert.False(vm.IsBusy);
+    }
+
+    [Fact]
     public async Task ListsPackagesWithTheirProblems()
     {
         var vm = await ScannedAsync();

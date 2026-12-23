@@ -19,7 +19,7 @@ The home page connects to nothing: it reads the disk, and what the last fetch an
 
 A test fails when any other part of the app gains the means to open a connection.
 
-Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities, and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
+Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities; **Restore** and **Add the package** ask them for packages; and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
 
 ## What is kept
 
@@ -38,6 +38,9 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 | API client generator: Refresh | Everything in the output folder | Asks, and lists files Kiota didn't write |
 | EF Core migrations | Migration files, or the database schema on update and revert | Asks |
 | .NET tools and templates | The version of the global tools and `dotnet new` templates you update; nothing is uninstalled for good | Waits for you to press Update |
+| Ready for a PR: Fix formatting | The code files `dotnet format` changes; the check itself changes nothing | Asks, and Undo puts them back |
+| EF Core migrations and Test coverage: Add the package | The project file, or `Directory.Packages.props` too, with `dotnet add package` | Asks, with the project and the package |
+| `.http` files: Trust the certificate | The certificates your user trusts, browsers included: adds the ASP.NET Core development one, with `dotnet dev-certs https --trust` | Asks |
 | Tools that edit files | The file or files on screen | Waits for you to press Save, Write or Update |
 
 A program or script is never opened from the app, because opening it would run it.

@@ -12,7 +12,7 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.ViewModels;
 
-public sealed partial class MainWindowViewModel : ObservableObject, INotifier
+public sealed partial class MainWindowViewModel : ObservableObject, INotifier, IToolOpener
 {
     public const string FavoritesHeader = "Favourites";
     private const int MaxRecent = 6;
@@ -587,6 +587,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
         {
             SearchText = string.Empty;
             SelectedTool = tool;
+        }
+    }
+
+    /// <summary>A tool sends the user to another one, at what it found.</summary>
+    public async Task OpenAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (_allTools.FirstOrDefault(t => t.Id == target.ToolId) is not { } tool)
+        {
+            var name = _everyTool.FirstOrDefault(t => t.Id == target.ToolId)?.Title ?? target.ToolId;
+            ShowError($"{name} is turned off: turn it on in Settings to open it from here.");
+            return;
+        }
+
+        OpenTool(tool);
+        if (CurrentTool is IShowsTarget shows)
+        {
+            await shows.ShowAsync(target);
         }
     }
 

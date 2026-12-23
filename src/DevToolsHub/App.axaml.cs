@@ -27,7 +27,7 @@ public partial class App : Application
             var shortcuts = new GlobalShortcuts();
             shortcuts.StartCommandServer();
             desktop.Exit += (_, _) => shortcuts.Dispose();
-            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel, () => viewModel.Workspace.Folder), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace);
+            viewModel.Host = new ToolHost(settings, new DialogService(TopLevel, () => viewModel.Workspace.Folder), new ClipboardService(TopLevel), viewModel, shortcuts, viewModel.Workspace, viewModel);
             viewModel.OpenInitialTool();
             PaneSplitter.SizesChanged += (_, _) => viewModel.SavePaneSizes();
             desktop.MainWindow = window;

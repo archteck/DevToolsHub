@@ -12,7 +12,7 @@ Sending requests, generating API clients, comparing versions of an API and takin
 
 ## .http files
 
-Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description: one file, one per tag (controller) or one per request, in a folder you pick. **Close file** and the **✕** next to the folder forget them. Was the HttpFileUI app.
+Opens, edits (with colours) and sends the requests of `.http` files, in the Visual Studio syntax plus the REST Client and Rider extras. Environments from `http-client.env.json`, user secrets, named requests whose responses feed the next request, curl export, and new files from an OpenAPI description: one file, one per tag (controller) or one per request, in a folder you pick. When `https://localhost` fails because its certificate isn't trusted, **Trust the certificate** runs `dotnet dev-certs https --trust`, after asking: it changes the certificates your user trusts. **Accept localhost certificates**, under **More**, only affects this tool. **Close file** and the **✕** next to the folder forget them. Was the HttpFileUI app.
 
 ![Sending a request from a .http file](images/http.png)
 

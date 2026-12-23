@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
              xmlns:core="using:DevToolsHub.Repos.Core"
+             xmlns:views="using:DevToolsHub.Repos.UI.Views"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.NuGetConfigView"
              x:DataType="vm:NuGetConfigViewModel">
@@ -28,7 +29,9 @@
                 <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
             </hub:EmptyState>
         </Border>
-        <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
+        <DockPanel IsVisible="{Binding HasRepositories}">
+        <views:RestoreBanner DockPanel.Dock="Top" DataContext="{Binding Restore}" />
+        <Grid ColumnDefinitions="180,12,*,12,*">
             <hub:PaneSplitter Grid.Column="1" Key="NuGetConfig2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="NuGetConfig" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
@@ -164,5 +167,6 @@
                 </TabControl>
             </Border>
         </Grid>
+        </DockPanel>
     </Panel>
 </UserControl>
