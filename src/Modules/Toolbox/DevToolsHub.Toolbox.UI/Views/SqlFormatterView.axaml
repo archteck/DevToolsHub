@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:core="using:DevToolsHub.Toolbox.Core"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.SqlFormatterView"
              x:DataType="vm:SqlFormatterViewModel">
@@ -13,16 +14,37 @@
                     <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                 </Grid>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
-                           Text="Paste a whole &quot;Executed DbCommand [Parameters=[...]]&quot; entry from the EF Core log, or an exec sp_executesql from Profiler, and the values go into the query so it runs in SSMS as it is." />
+                           Text="Paste a whole &quot;Executed DbCommand [Parameters=[...]]&quot; entry from the EF Core log, or an exec sp_executesql from Profiler, and the values go into the query so it runs in SSMS as it is. A piece of log with many queries shows them as a list." />
                 <hub:CodeEditor Language="Sql" WordWrap="True" Text="{Binding Input}"
                          PlaceholderText="select b.Id, b.Title from Books b where b.Price > 10 order by b.Title" />
             </DockPanel>
         </Border>
         <Border Grid.Column="2" Classes="Card" Padding="16,12">
             <DockPanel>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                <DockPanel DockPanel.Dock="Top" IsVisible="{Binding HasQueries}" Margin="0,0,0,12">
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding QueriesSummary}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <hub:TableHeader DockPanel.Dock="Top" Key="SqlFormatterQueries" Columns="auto:90-200,auto:70-110,*:180" List="{Binding #QueryList}" Margin="0,2,0,6">
+                        <TextBlock Classes="Section" Text="TIME" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="TOOK" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="QUERY" />
+                    </hub:TableHeader>
+                    <ListBox x:Name="QueryList" Classes="Plain" MaxHeight="190" ItemsSource="{Binding Queries}" SelectedItem="{Binding SelectedQuery}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:LoggedQuery">
+                                <hub:TableRow>
+                                    <TextBlock Classes="Mono" FontSize="11" Text="{Binding Time}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding DurationText}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
                     <TextBlock Classes="Section" Text="FORMATTED" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
+                    <Button Grid.Column="1" Classes="Small" Margin="0,0,6,0" Command="{Binding CopyAllCommand}" IsVisible="{Binding HasQueries}"
+                            ToolTip.Tip="Every query of the log, formatted, one after the other">Copy all</Button>
+                    <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Output}">Copy</Button>
                 </Grid>
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="16">

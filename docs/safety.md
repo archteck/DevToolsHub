@@ -9,7 +9,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | When | Where | What is sent |
 |---|---|---|
 | The app starts, or you check for updates | `api.github.com`; the download comes from `github.com` | The app's name and version, as in any GitHub request |
-| NuGet packages, .NET upgrade, .NET tools and templates | The feeds of your `NuGet.Config` | Package names, and your login for that feed over HTTPS |
+| NuGet packages, .NET upgrade, .NET tools and templates | The feeds of your `NuGet.Config` | Package names, a request for the list of known vulnerable packages, and your login for that feed over HTTPS |
 | `.http` files: Send, or an OpenAPI address | The address in your request | Your request |
 | Compare APIs, when you give an address instead of a file | That address | A request for the description, without any login |
 | SQL connection strings: Test | Your SQL Server | Your login |
@@ -24,6 +24,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 ## What is kept
 
 - The settings hold folders and choices, never passwords, tokens or connection strings. For the home page they also keep how many packages the last check found, and how many were vulnerable. Feed logins and connection strings stay in memory.
+- The responses of `.http` files, in the history too, are only in memory until the app closes.
 - The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
 
 ## What can be deleted or changed

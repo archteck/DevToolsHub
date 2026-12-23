@@ -38,6 +38,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Classes="Hint" Text="{Binding Lead}" IsVisible="{Binding IsInner}" VerticalAlignment="Center" />
                                     <Border Classes="Pill bad"><TextBlock Text="{Binding Type}" ToolTip.Tip="{Binding FullType}" /></Border>
+                                    <TextBlock Classes="Hint" Text="{Binding TimesText}" IsVisible="{Binding IsRepeated}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <SelectableTextBlock Text="{Binding Message}" TextWrapping="Wrap" />
                             </StackPanel>

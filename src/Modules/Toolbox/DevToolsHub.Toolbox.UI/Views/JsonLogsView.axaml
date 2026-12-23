@@ -120,6 +120,7 @@
                     <StackPanel Grid.Column="2" Classes="Segments">
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsEvents}">Events</RadioButton>
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsRepeated}" ToolTip.Tip="Messages that only differ in numbers and ids, counted together">Repeated</RadioButton>
+                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsQueries}" ToolTip.Tip="The queries EF Core ran in the time you picked: the slowest, and the same one again and again">Queries</RadioButton>
                         <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsOverview}" ToolTip.Tip="How each day and hour went, and which errors the whole log has">Overview</RadioButton>
                     </StackPanel>
                 </Grid>
@@ -230,6 +231,39 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </DockPanel>
+                                <Panel IsVisible="{Binding IsQueries}">
+                                    <DockPanel IsVisible="{Binding HasQueries}">
+                                        <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding QueriesText}" Margin="6,0,6,8" />
+                                        <hub:TableHeader DockPanel.Dock="Top" Key="JsonLogsQueries" Columns="auto:60-110,auto:80-130,auto:80-130,*:200" List="{Binding #QueryList}" Margin="0,2,0,6">
+                                            <TextBlock Classes="Section" Text="TIMES" />
+                                            <TextBlock Grid.Column="1" Classes="Section" Text="IN ALL" />
+                                            <TextBlock Grid.Column="2" Classes="Section" Text="SLOWEST" />
+                                            <TextBlock Grid.Column="3" Classes="Section" Text="QUERY" />
+                                        </hub:TableHeader>
+                                        <ListBox x:Name="QueryList" Classes="Plain" ItemsSource="{Binding Queries}" SelectedItem="{Binding SelectedQuery}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="core:QueryGroup">
+                                                    <hub:TableRow>
+                                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding CountText}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding TotalText}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding SlowestText}" VerticalAlignment="Center" />
+                                                        <DockPanel Grid.Column="3">
+                                                            <Border Classes="Pill warn" IsVisible="{Binding IsRepeated}" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip.Tip="{Binding BurstTip}">
+                                                                <TextBlock Text="{Binding BurstText}" FontSize="10" />
+                                                            </Border>
+                                                            <Border Classes="Pill bad" IsVisible="{Binding HasFailed}" Padding="5,1" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding FailedText}" FontSize="10" />
+                                                            </Border>
+                                                            <TextBlock Classes="Mono" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        </DockPanel>
+                                                    </hub:TableRow>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasQueries}"
+                                                    Text="No EF Core queries in these events. EF Core logs them as Information, from Microsoft.EntityFrameworkCore.Database.Command: check the level of that source in the app's appsettings, and the filters above." />
+                                </Panel>
                                 <hub:EmptyState Classes="Pane" IsVisible="{Binding IsNothingShown}" Text="No event fits the filters.">
                                     <Button Classes="Small" Command="{Binding ClearFiltersCommand}">Clear filters</Button>
                                 </hub:EmptyState>
@@ -255,6 +289,10 @@
                             <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding HasSelection}" Margin="0,0,0,2">
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowGroupCommand}" CommandParameter="{Binding SelectedGroup}" IsVisible="{Binding IsRepeated}"
                                         ToolTip.Tip="The list with only the events counted here">Show these events</Button>
+                                <Button Classes="Small" Margin="0,0,6,6" Command="{Binding OpenExceptionCommand}" IsVisible="{Binding HasPickedException}"
+                                        ToolTip.Tip="The exception in Stack trace, where the lines of your code open in the editor">Go to the code</Button>
+                                <Button Classes="Small" Margin="0,0,6,6" Command="{Binding OpenQueryCommand}" IsVisible="{Binding HasPickedQuery}"
+                                        ToolTip.Tip="The query in SQL formatter, with its values in it, ready to run in SSMS">Open the SQL</Button>
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowAroundCommand}" IsVisible="{Binding CanShowAround}"
                                         ToolTip.Tip="The 100 events before and after this one, also those the filters hide">What happened around it</Button>
                                 <DropDownButton Content="Filter by..." FontSize="12" Padding="10,4" Margin="0,0,6,6"

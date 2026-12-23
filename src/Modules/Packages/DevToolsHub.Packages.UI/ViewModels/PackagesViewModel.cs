@@ -175,7 +175,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
     private void ShowTarget()
     {
-        if (!_showTarget || _target?.Item is not { } id || _allRows.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) is not { } row)
+        if (!_showTarget || _target?.Item is not { } id || _allRows.Concat(_insideRows).FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) is not { } row)
         {
             return;
         }
@@ -287,6 +287,8 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         }
 
         _allRows.Clear();
+        _insideRows.Clear();
+        InsideNote = string.Empty;
         _scannedRoot = null;
         SelectedPackage = null;
         ShowChanges = false;
@@ -384,12 +386,15 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
         var previousProject = SelectedProject?.Project?.ProjectPath;
         var previousPackage = SelectedPackage?.Id;
+        var previousInside = SelectedPackage?.IsInside == true;
         var known = _allRows.Where(r => r.Lookup != LookupState.Pending)
             .ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
 
         _scannedRoot = root;
         OnPropertyChanged(nameof(HasScan));
         _allRows.Clear();
+        _insideRows.Clear();
+        InsideNote = string.Empty;
         _allRows.AddRange(rows);
         foreach (var row in _allRows)
         {
@@ -414,7 +419,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
         SelectedProject = Projects.FirstOrDefault(p => p.Project?.ProjectPath == previousProject) ?? Projects[0];
         RebuildList();
-        SelectedPackage = previousPackage is null ? null : Packages.FirstOrDefault(p => string.Equals(p.Id, previousPackage, StringComparison.OrdinalIgnoreCase));
+        SelectedPackage = previousPackage is null || previousInside ? null : Packages.FirstOrDefault(p => string.Equals(p.Id, previousPackage, StringComparison.OrdinalIgnoreCase));
 
         ShowTarget();
         _settings.ProjectRoot = root;
@@ -431,9 +436,21 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
             : "Feeds: " + string.Join(", ", feeds.Select(f => f.Credentials is null ? f.Name : f.Name + " (login)"));
         UpdateSummary();
 
+        await CheckInsideAsync(result.Projects, generation, cancellationToken);
         if (_allRows.Any(r => r.Lookup == LookupState.Pending))
         {
             await LookUpAsync(generation).WaitAsync(cancellationToken);
+        }
+        else
+        {
+            RebuildList();
+            UpdateSummary();
+        }
+
+        ShowTarget();
+        if (previousInside && SelectedPackage is null)
+        {
+            SelectedPackage = Packages.FirstOrDefault(p => p.IsInside && string.Equals(p.Id, previousPackage, StringComparison.OrdinalIgnoreCase));
         }
 
         IsBusy = false;
@@ -532,7 +549,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
                 Folder = root,
                 CheckedAt = DateTimeOffset.Now,
                 Packages = _allRows.Count,
-                Vulnerable = _allRows.Count(r => r.IsVulnerable),
+                Vulnerable = _allRows.Count(r => r.IsVulnerable) + _insideRows.Count,
                 Outdated = _allRows.Count(r => r.IsOutdated),
                 NotChecked = _allRows.Count(r => r.Lookup is LookupState.Failed or LookupState.Pending),
             });
@@ -562,6 +579,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         }
 
         Add(used.Count(r => r.IsVulnerable), "vulnerable");
+        Add(_insideRows.Count(r => SelectedProject?.Project is not { } p || r.UsedBy(p)), "vulnerable inside others");
         Add(used.Count(r => r.IsDeprecated), "deprecated");
         Add(used.Count(r => r.IsOutdated), "outdated");
         Add(used.Count(r => r.IsInconsistent), "with mixed versions");
@@ -613,7 +631,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         var selected = SelectedPackage;
         var project = SelectedProject?.Project;
         Packages.Clear();
-        foreach (var row in _allRows.Where(r => (project is null || r.UsedBy(project)) && r.Matches(PackageFilterText) && Passes(r)))
+        foreach (var row in _allRows.Concat(_insideRows).OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase).Where(r => (project is null || r.UsedBy(project)) && r.Matches(PackageFilterText) && Passes(r)))
         {
             Packages.Add(row);
         }
@@ -746,6 +764,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
             _ => null,
         };
 
+        ShowInside(row);
         foreach (var slot in Slots)
         {
             slot.PropertyChanged -= OnSlotChanged;

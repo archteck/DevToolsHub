@@ -72,6 +72,9 @@ public interface IToolOpener
 {
     /// <summary>Opens the tool and hands it the target. Says so when the user turned the tool off.</summary>
     Task OpenAsync(ToolTarget target);
+
+    /// <summary>Opens the tool with this text in it, as if the user had pasted it there. The text is only handed over, never kept.</summary>
+    void OpenText(string toolId, string text);
 }
 
 /// <summary>For a tool that another one can open at a repository, a project or a package.</summary>

@@ -16,9 +16,10 @@
                         <TextBox Classes="Mono" FontSize="18" Text="{Binding Expression}" PlaceholderText="*/5 * * * *" />
                         <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding PasteCommand}">Paste</Button>
                     </Grid>
-                    <TextBlock Classes="Hint" Text="minute hour day-of-month month day-of-week, or 6 fields with seconds first (Quartz, Hangfire). Names like MON or JAN and @daily work too." TextWrapping="Wrap" />
+                    <TextBlock Classes="Hint" Text="minute hour day-of-month month day-of-week, or 6 fields with seconds first (Hangfire, Quartz) and 7 with the year last (Quartz). Names like MON or JAN, L, W, # and @daily work too." TextWrapping="Wrap" />
                     <TextBlock Foreground="{DynamicResource BadBrush}" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                     <TextBlock Classes="Title" Margin="0,6,0,0" Text="{Binding Description}" TextWrapping="Wrap" />
+                    <TextBlock Classes="Hint" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
             <!-- When it runs in the next seven days -->

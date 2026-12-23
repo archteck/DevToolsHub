@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Controls\DevToolsHub.Controls.csproj" />
+    <!-- Opens code in the editor of the user. -->
+    <ProjectReference Include="..\..\Repos\DevToolsHub.Repos.UI\DevToolsHub.Repos.UI.csproj" />
     <ProjectReference Include="..\DevToolsHub.Collector.Core\DevToolsHub.Collector.Core.csproj" />
   </ItemGroup>
 </Project>

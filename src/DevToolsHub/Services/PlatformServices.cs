@@ -138,5 +138,10 @@ public sealed class ToolHost(ISettingsStore settings, IDialogService dialogs, IC
     private sealed class NoTools : IToolOpener
     {
         public Task OpenAsync(ToolTarget target) => Task.CompletedTask;
+
+        public void OpenText(string toolId, string text)
+        {
+            // Nowhere to open it.
+        }
     }
 }

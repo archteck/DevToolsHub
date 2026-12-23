@@ -5,6 +5,7 @@ using DevToolsHub.Abstractions;
 using DevToolsHub.Collector.Core.Models;
 using DevToolsHub.Collector.Core.Services;
 using DevToolsHub.Collector.Core.ViewModels;
+using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.Collector.UI.ViewModels;
 
@@ -23,6 +24,8 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
     private readonly ISelectionService _selectionService;
     private readonly IReportGeneratorService _reportGeneratorService;
     private readonly IPackageAdder _packageAdder;
+    private readonly IGitRunner _git;
+    private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
     private CancellationTokenSource? _operationCts;
 
     [ObservableProperty] private string? _solutionPath;
@@ -159,13 +162,17 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
         IToolHost host,
         ISelectionService? selectionService = null,
         IReportGeneratorService? reportGeneratorService = null,
-        IPackageAdder? packageAdder = null)
+        IPackageAdder? packageAdder = null,
+        IGitRunner? git = null,
+        Func<IReadOnlyList<CodeOpener>>? findEditors = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
         _selectionService = selectionService ?? new SelectionService();
         _reportGeneratorService = reportGeneratorService ?? new ReportGeneratorServiceWrapper();
         _packageAdder = packageAdder ?? new DotnetPackageAdder();
+        _git = git ?? new GitRunner();
+        _findEditors = findEditors ?? CodeOpener.Find;
         SolutionPath = "Please select a solution file (.sln/.slnx)";
     }
 
@@ -190,6 +197,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        ClearResults();
         CurrentSolution = null;
         TestProjects = [];
         SolutionPath = "Please select a solution file (.sln/.slnx)";
@@ -217,6 +225,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
 
             // Atribuições em thread da UI
+            ClearResults();
             CurrentSolution = parsed;
             // Aplica estados desmarcados guardados por solução
             RunnerMode = CoveragePlanner.DetectRunnerMode(path);
@@ -344,6 +353,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
         {
             var cancellationToken = BeginCancelableOperation();
             IsBusy = true;
+            ClearResults();
             StatusMessage = "Generating coverage reports...";
             var options = new ReportOptions(IncludeMarkdownSummary, IncludeBadges);
             var result = await _reportGeneratorService.CreateReportAsync(SolutionPath, TestProjects.ToList(), options,
@@ -370,6 +380,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
                 RecordCoverageRuns();
             }
 
+            await ShowResultsAsync(SolutionPath!, cancellationToken);
             StatusMessage = result;
         }
         catch (OperationCanceledException)
@@ -392,7 +403,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
     {
         try
         {
-            foreach (var project in TestProjects.Where(p => p is { IsSelected: true, Coverage: not null }))
+            foreach (var project in TestProjects.Where(p => p is { IsSelected: true, Coverage: not null, HasRunProblem: false }))
             {
                 _selectionService.AddCoverageRun(SolutionPath!, project.FullPath ?? string.Empty, project.Coverage!);
             }

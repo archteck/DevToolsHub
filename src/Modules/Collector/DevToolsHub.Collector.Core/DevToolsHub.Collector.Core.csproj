@@ -15,6 +15,15 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!-- Only for dotnet ef, like Design, which brings them too: here in the version of the rest of Roslyn. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="SQLitePCLRaw.core" />
@@ -22,5 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+    <!-- Reads the output of dotnet test and what git says changed. -->
+    <ProjectReference Include="..\..\Repos\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
   </ItemGroup>
 </Project>

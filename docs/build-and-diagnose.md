@@ -18,9 +18,15 @@ Opens a solution, finds its test projects, runs them with coverage and makes the
 
 ![Test coverage](images/coverage.png)
 
+**Failed tests.** When a test fails, the report is made all the same, and **Failed tests** has each one with its message and a button to its line in your editor. The exception is `coverlet.msbuild`, which writes no coverage when a test fails: the tool says so, and what it shows is from the run before.
+
+**Your changes.** After a run, the lines that your branch adds or changes (what isn't committed too) and that no test runs, file by file, with a button to each. The branch is compared with the point where it left the main one, with `git` and without a fetch. A changed file that no report has is named below the list.
+
+![The changed lines that no test runs](images/coverage-changes.png)
+
 ## Stack trace
 
-Paste a .NET exception from a log, the event viewer or a yellow error page. The async and compiler-made parts go (`<CloseAsync>d__4.MoveNext()` becomes `CloseAsync`), inner exceptions show as **Caused by**, and **Only my code** hides the calls of .NET and libraries. **Copy clean** copies the short version for a work item or a message.
+Paste a .NET exception from a log, the event viewer or a yellow error page. The async and compiler-made parts go (`<CloseAsync>d__4.MoveNext()` becomes `CloseAsync`), inner exceptions show as **Caused by**, and **Only my code** hides the calls of .NET and libraries. A text with several exceptions shows each with its own calls, and the same one again and again only once, with how many times it is there. **Copy clean** copies the short version for a work item or a message.
 
 A line with a file and line number opens it in Visual Studio, VS Code or Rider, whichever is installed. A path from a build server is looked up in the workspace folder by its last folders and name.
 
@@ -77,7 +83,13 @@ Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog
 
 ![A Serilog file in the log viewer, showing only the errors](images/json-logs.png)
 
-**A log for each day.** **Open folder...** reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one. Several files can't be followed.
+**From the log to the code.** On an event with an exception, **Go to the code** opens it in [stack trace](#stack-trace), where each line of your code opens in the editor. On a query of EF Core, **Open the SQL** takes it to [SQL formatter](data-and-sql.md#sql-formatter), with its values in it.
+
+**Queries** counts together the EF Core queries that only differ in their values, for the time and the filters you picked: how many times each ran, how long it took in all and its slowest run. One that ran 10 times or more in one request (or in one second, when the log doesn't say which request) is marked: that is often a query inside a loop (N+1). EF Core logs its queries as `Information`; if there are none, look at the level of `Microsoft.EntityFrameworkCore.Database.Command` in the app's `appsettings.json`.
+
+![The queries of a log: the slowest, and one that ran 24 times in a second](images/log-queries.png)
+
+**A log for each day.** **Open folder...**, or a folder dropped on the window, reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one. Several files can't be followed.
 
 ![Three days of logs: errors by hour, and the one that is new](images/log-overview.png)
 

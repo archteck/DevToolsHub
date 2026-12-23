@@ -13,6 +13,7 @@ public enum LogView
 {
     Events,
     Repeated,
+    Queries,
     Overview,
 }
 
@@ -210,7 +211,36 @@ public sealed partial class JsonLogsViewModel
     {
         Details = value is null ? string.Empty : JsonLogs.Details(value);
         Choices = value is null ? [] : ChoicesOf(value);
+        _query = value is null ? null : SqlLog.Of(value);
         OnPropertyChanged(nameof(CanShowAround));
+        OnPropertyChanged(nameof(HasPickedException));
+        OnPropertyChanged(nameof(HasPickedQuery));
+    }
+
+    private LoggedQuery? _query;
+
+    public bool HasPickedException => Selected is { HasException: true };
+
+    public bool HasPickedQuery => _query is not null;
+
+    /// <summary>The exception in the tool that opens its lines in the editor.</summary>
+    [RelayCommand]
+    private void OpenException()
+    {
+        if (Selected?.Exception is { Length: > 0 } exception)
+        {
+            Host.Tools.OpenText("stack-trace", exception);
+        }
+    }
+
+    /// <summary>The query with its values in it, ready to run.</summary>
+    [RelayCommand]
+    private void OpenQuery()
+    {
+        if (_query is { } query)
+        {
+            Host.Tools.OpenText("sql-formatter", query.Text);
+        }
     }
 
     private List<LogChoice> ChoicesOf(LogEntry entry)
@@ -388,7 +418,7 @@ public sealed partial class JsonLogsViewModel
     // ------------------------------------------------------------ the views
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsOverview), nameof(IsList))]
+    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsList))]
     private LogView _view;
 
     [ObservableProperty]
@@ -399,6 +429,28 @@ public sealed partial class JsonLogsViewModel
 
     [ObservableProperty]
     private LogGroup? _selectedGroup;
+
+    /// <summary>The queries of EF Core among the events that fit the filter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasQueries), nameof(QueriesText))]
+    private IReadOnlyList<QueryGroup> _queries = [];
+
+    [ObservableProperty]
+    private QueryGroup? _selectedQuery;
+
+    public bool HasQueries => Queries.Count > 0;
+
+    public string QueriesText => !HasQueries ? string.Empty
+        : $"{Queries.Sum(q => q.Count):N0} queries, {Queries.Count:N0} different, {Queries.Sum(q => q.TotalMilliseconds):N0} ms in all"
+            + (Queries.Count(q => q.IsRepeated) is > 0 and var repeated ? $" · {repeated:N0} repeated many times" : string.Empty);
+
+    partial void OnSelectedQueryChanged(QueryGroup? value)
+    {
+        if (value is not null)
+        {
+            Selected = value.Slowest;
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProblemsTitle), nameof(HasProblems))]
@@ -414,6 +466,12 @@ public sealed partial class JsonLogsViewModel
     {
         get => View == LogView.Repeated;
         set => Choose(value, LogView.Repeated);
+    }
+
+    public bool IsQueries
+    {
+        get => View == LogView.Queries;
+        set => Choose(value, LogView.Queries);
     }
 
     public bool IsOverview
@@ -450,6 +508,12 @@ public sealed partial class JsonLogsViewModel
             var key = SelectedGroup?.Key;
             Groups = LogGroups.Of(_matches);
             SelectedGroup = Groups.FirstOrDefault(g => g.Key == key);
+        }
+        else if (View == LogView.Queries)
+        {
+            var key = SelectedQuery?.Key;
+            Queries = LogQueries.Of(_matches);
+            SelectedQuery = Queries.FirstOrDefault(q => q.Key == key);
         }
         else if (View == LogView.Overview)
         {

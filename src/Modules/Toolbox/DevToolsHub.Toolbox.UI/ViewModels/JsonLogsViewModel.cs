@@ -194,6 +194,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
             return;
         }
 
+        if (paths.Count == 1 && Directory.Exists(paths[0]))
+        {
+            await OpenFolderAsync(paths[0]).ConfigureAwait(true);
+            return;
+        }
+
         LeaveFolder();
         if (paths.Count > 1)
         {
@@ -528,6 +534,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         _matches = [];
         Entries = [];
         Groups = [];
+        Queries = [];
         Overview = null;
         Timeline = null;
         Selected = null;

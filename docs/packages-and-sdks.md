@@ -16,6 +16,10 @@ Reads the package versions from the project files, `Directory.Build.props` and `
 
 ![NuGet packages](images/packages.png)
 
+**Vulnerable packages inside others.** Most known vulnerabilities are in packages that no project asks for: they come with another. They are in the list too, marked **Inside another**, with the version that fixes them, who brings them and in which projects, so you know which package to update. They are read from what the last restore left in `obj` (nothing is restored or built), and checked against the list of vulnerable packages that nuget.org publishes, the same `dotnet restore` uses: the whole list is downloaded, so nobody is told which packages you have. A project that was never restored, or feeds without such a list, are said to be unchecked, never taken as clean.
+
+![A vulnerable package that comes inside another, and who brings it](images/packages-inside.png)
+
 ## .NET SDKs and runtimes
 
 Lists the installed SDKs and runtimes, shows which SDK each `global.json` picks, selects the superseded patches and removes them the right way for how they were installed. Was the DotnetEnvUI app.

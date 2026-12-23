@@ -677,7 +677,7 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
 
         var block = item.Block;
         var prepared = Prepare(block);
-        ShowPrepared(block, prepared);
+        ShowPrepared(TitleOf(block), prepared);
         if (!prepared.CanSend)
         {
             ProblemText = string.Join(Environment.NewLine, prepared.Errors);
@@ -693,17 +693,19 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         try
         {
             var response = await _sender.SendAsync(prepared, CurrentSendOptions(), sending.Token);
-            _exchanges.Record(FilePath, block.Name, new Exchange(prepared, response, null, DateTimeOffset.Now));
+            var exchange = new Exchange(prepared, response, null, DateTimeOffset.Now);
+            _exchanges.Record(FilePath, block.Name, exchange);
             ShowResponse(response);
+            Remember(block, exchange);
             StatusMessage = $"{prepared.Method} {RequestPreparer.Mask(prepared.Url, prepared.SecretValues)}: {response.StatusCode} {response.ReasonPhrase}.";
         }
         catch (HttpSendException ex)
         {
-            _exchanges.Record(FilePath, block.Name, new Exchange(prepared, null, ex.Message, DateTimeOffset.Now));
-            ProblemText = ex.Message;
+            var exchange = new Exchange(prepared, null, ex.Message, DateTimeOffset.Now);
+            _exchanges.Record(FilePath, block.Name, exchange);
+            ShowProblem(ex.Message);
             CanTrustCertificate = ex.IsUntrustedLocalhost;
-            ResponseStatus = "Failed";
-            ResponseIsBad = true;
+            Remember(block, exchange);
             StatusMessage = "The request failed.";
         }
         catch (OperationCanceledException)
@@ -814,15 +816,25 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         UsedVariables.Clear();
         LastResponseBody = null;
         LastRequest = null;
-        ResponseTitle = string.Empty;
+        ResponseTitle = "No response yet";
+        Mark(null);
     }
 
-    private void ShowPrepared(HttpRequestBlock block, PreparedRequest prepared)
+    private static string TitleOf(HttpRequestBlock block) => block.Name ?? block.Title ?? block.Comment ?? $"{block.Method} request";
+
+    private void ShowProblem(string message)
+    {
+        ProblemText = message;
+        ResponseStatus = "Failed";
+        ResponseIsBad = true;
+    }
+
+    private void ShowPrepared(string title, PreparedRequest prepared)
     {
         ClearResponse();
         HasResponse = true;
         LastRequest = prepared;
-        ResponseTitle = block.Name ?? block.Title ?? block.Comment ?? $"{block.Method} request";
+        ResponseTitle = title;
         WarningText = prepared.Warnings.Count > 0 ? string.Join(Environment.NewLine, prepared.Warnings) : null;
 
         var text = new StringBuilder();
