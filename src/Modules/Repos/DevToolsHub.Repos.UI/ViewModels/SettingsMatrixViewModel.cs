@@ -15,6 +15,12 @@ public sealed class SettingsProjectViewModel(string path, string root, int envir
 
     public string Name { get; } = FolderWalker.Relative(root, System.IO.Path.GetDirectoryName(path)!);
 
+    /// <summary>The project's own folder, first: the paths of one repository all start the same.</summary>
+    public string Title { get; } = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path)!);
+
+    /// <summary>Where that folder is, from the scanned one; empty when it is right there.</summary>
+    public string Folder => System.IO.Path.GetDirectoryName(Name) ?? string.Empty;
+
     public string CountText { get; } = environments == 0 ? "no environment files" : SolutionRowViewModel.Plural(environments, "environment");
 }
 

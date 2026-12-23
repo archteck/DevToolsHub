@@ -201,9 +201,7 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
         }
 
         OnPropertyChanged(nameof(HasRepositories));
-        var missing = Repositories.Count(r => r.Checks is null);
-        Summary = Repositories.Count == 0 ? $"No git repositories under {folder}."
-            : (Repositories.Count == 1 ? "1 repository" : $"{Repositories.Count} repositories") + (missing > 0 ? $" · {missing} without a dependabot.yml." : ".");
+        Summarise(folder);
         var again = Repositories.FirstOrDefault(r => r.Path == previous?.Path);
         if (_switching && again is null)
         {
@@ -214,6 +212,13 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
 
         Selected = again ?? Repositories.FirstOrDefault();
         _switching = false;
+    }
+
+    private void Summarise(string folder)
+    {
+        var missing = Repositories.Count(r => r.Checks is null);
+        Summary = Repositories.Count == 0 ? $"No git repositories under {folder}."
+            : (Repositories.Count == 1 ? "1 repository" : $"{Repositories.Count} repositories") + (missing > 0 ? $" · {missing} without a dependabot.yml." : ".");
     }
 
     private static int? ChecksOf(string text)
@@ -488,6 +493,7 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
             Dependabot.Write(repo.Path, Text);
             _saved = Dependabot.Read(repo.Path);
             repo.Checks = ChecksOf(_saved);
+            Summarise(Folder ?? string.Empty);
             if (repo == Selected && Text != _saved)
             {
                 _fromForm = true;

@@ -28,6 +28,7 @@
             </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
+            <hub:PaneSplitter Grid.Column="1" Key="DotnetUpgrade2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="DotnetUpgrade" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
@@ -123,7 +124,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Classes="Section" Text="MICROSOFT'S COMPLETE LISTS" IsVisible="{Binding OfficialLists.Count}" />
+                            <TextBlock Classes="Section Next" Text="MICROSOFT'S COMPLETE LISTS" IsVisible="{Binding OfficialLists.Count}" />
                             <ItemsControl ItemsSource="{Binding OfficialLists}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>

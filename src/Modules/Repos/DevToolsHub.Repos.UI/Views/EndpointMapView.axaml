@@ -124,11 +124,11 @@
                                         ToolTip.Tip="Open the file at its line, in the editor picked in the Stack trace tool">Open code</Button>
                                 <Button Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Selected.Route}">Copy route</Button>
                             </WrapPanel>
-                            <TextBlock Classes="Section" Text="WHY" />
+                            <TextBlock Classes="Section Next" Text="WHY" />
                             <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.ReasonsText}" />
-                            <TextBlock Classes="Section" Text="ALSO" IsVisible="{Binding Selected.HasNotes}" />
+                            <TextBlock Classes="Section Next" Text="ALSO" IsVisible="{Binding Selected.HasNotes}" />
                             <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.NotesText}" IsVisible="{Binding Selected.HasNotes}" />
-                            <TextBlock Classes="Section" Text="CODE" />
+                            <TextBlock Classes="Section Next" Text="CODE" />
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Handler}" />
                             <SelectableTextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Place}" />
                             <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.App.Name}" />

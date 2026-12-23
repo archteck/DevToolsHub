@@ -29,6 +29,7 @@
             </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
+            <hub:PaneSplitter Grid.Column="1" Key="NuGetConfig2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="NuGetConfig" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
@@ -67,13 +68,13 @@
                     <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}"><TextBlock Text="{Binding Error}" TextWrapping="Wrap" /></Border>
                     <StackPanel DockPanel.Dock="Top" Spacing="8" IsVisible="{Binding HasNoFile}">
                         <TextBlock Classes="Hint" TextWrapping="Wrap" Text="This repository has no nuget.config, so it restores from whatever each computer has set up." IsVisible="{Binding !Sources.Count}" />
-                        <Button Classes="accent" Command="{Binding CreateFileCommand}" IsVisible="{Binding !Sources.Count}" ToolTip.Tip="With nuget.org only: add your own sources to it">Create one</Button>
+                        <Button Classes="accent" Click="ShowChanges_OnClick" Command="{Binding CreateFileCommand}" IsVisible="{Binding !Sources.Count}" ToolTip.Tip="With nuget.org only: add your own sources to it">Create one</Button>
                     </StackPanel>
                     <ScrollViewer>
                         <StackPanel Spacing="8" Margin="0,0,14,0">
                             <WrapPanel Classes="Toolbar" IsVisible="{Binding Sources.Count}">
                                 <Button Classes="Small" Command="{Binding AddSourceCommand}">Add a source</Button>
-                                <Button Classes="Small" Command="{Binding MakeSaferCommand}" ToolTip.Tip="Only these sources, * on nuget.org, and new versions of nuget.org wait 72 hours">Make it safer</Button>
+                                <Button Classes="Small" Click="ShowChanges_OnClick" Command="{Binding MakeSaferCommand}" ToolTip.Tip="Only these sources, * on nuget.org, and new versions of nuget.org wait 72 hours">Make it safer</Button>
                             </WrapPanel>
                             <CheckBox IsChecked="{Binding OnlyTheseSources}" IsVisible="{Binding Sources.Count}" ToolTip.Tip="&lt;clear /&gt;: without it, the sources set up on each computer are added">
                                 <TextBlock Text="Only these sources, not the ones of each computer" TextWrapping="Wrap" />
@@ -135,7 +136,7 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PackageOriginViewModel">
                                         <Grid ColumnDefinitions="*,Auto,Auto">
-                                            <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Id}" />
+                                            <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Classes="Hint" FontSize="11.5" Text="{Binding RuleText}" Margin="8,0" VerticalAlignment="Center" />
                                             <Border Classes="Pill" Grid.Column="2"
                                                 Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
@@ -150,7 +151,10 @@
                             </ListBox>
                         </Grid>
                     </TabItem>
-                    <TabItem Header="Changes">
+                    <TabItem Name="ChangesTab">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding Before}" After="{Binding After}" /></StackPanel>
+                        </TabItem.Header>
                         <hub:FileDiff Before="{Binding Before}" After="{Binding After}" FileName="nuget.config" Margin="0,8,0,0"
                                       Caption="Not written until you save" EmptyText="No changes to save. What you set on the left shows as lines of the file, before you save." />
                     </TabItem>

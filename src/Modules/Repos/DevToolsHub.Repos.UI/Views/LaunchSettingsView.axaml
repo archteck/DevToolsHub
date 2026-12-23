@@ -27,6 +27,7 @@
             </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="250,12,190,12,*" IsVisible="{Binding HasProjects}">
+            <hub:PaneSplitter Grid.Column="1" Key="LaunchSettings2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="LaunchSettings" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
@@ -36,7 +37,7 @@
                             <DataTemplate x:DataType="vm:LaunchProjectRowViewModel">
                                 <StackPanel Margin="4,3" Spacing="3">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Folder}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
                                     <Border Classes="Pill" HorizontalAlignment="Left"
                                             Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
                                             Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
@@ -91,7 +92,9 @@
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                                 <StackPanel Classes="Segments" Margin="0,0,6,0">
                                     <RadioButton Classes="Seg" IsChecked="True">Edit</RadioButton>
-                                    <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in launchSettings.json since it was opened">Changes</RadioButton>
+                                    <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in launchSettings.json since it was opened">
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding OpenedText}" After="{Binding Text}" /></StackPanel>
+                                    </RadioButton>
                                 </StackPanel>
                                 <Button Classes="Small" Command="{Binding ReloadCommand}" ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
                                 <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Project.LaunchSettingsPath}"

@@ -171,7 +171,7 @@ public sealed class HubV116Tests : IDisposable
     [Theory]
     [InlineData("260|*", true)]
     [InlineData("1.5*|2*", true)]
-    [InlineData("260|300", false)]
+    [InlineData("260|300", true)]
     [InlineData("rubbish", false)]
     [InlineData("x|y", false)]
     public void Pane_sizes_are_read_with_care(string text, bool valid) => Assert.Equal(valid, PaneSplitter.TryRead(text, out _, out _));

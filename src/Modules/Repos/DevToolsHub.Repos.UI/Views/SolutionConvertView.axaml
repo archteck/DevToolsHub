@@ -71,13 +71,13 @@
                                         IsVisible="{Binding Selected.HasSlnx}" ToolTip.Tip="Once the .slnx opens fine">Delete the .sln</Button>
                                 <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Summary.Path}">Open</Button>
                             </WrapPanel>
-                            <TextBlock Classes="Section" Text="CONFIGURATIONS" />
+                            <TextBlock Classes="Section Next" Text="CONFIGURATIONS" />
                             <TextBlock TextWrapping="Wrap" Text="{Binding Selected.ConfigurationsText}" />
-                            <TextBlock Classes="Section" Text="SOLUTION FOLDERS" />
+                            <TextBlock Classes="Section Next" Text="SOLUTION FOLDERS" />
                             <TextBlock TextWrapping="Wrap" Text="{Binding Selected.FoldersText}" />
-                            <TextBlock Classes="Section" Text="PROJECTS" />
+                            <TextBlock Classes="Section Next" Text="PROJECTS" />
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" MaxHeight="140" Text="{Binding Selected.ProjectsText}" />
-                            <TextBlock Classes="Section" Text=".SLNX" IsVisible="{Binding HasSlnxText}" />
+                            <TextBlock Classes="Section Next" Text=".SLNX" IsVisible="{Binding HasSlnxText}" />
                         </StackPanel>
                         <hub:CodeEditor Margin="0,6,0,0" IsReadOnly="True" Language="Xml" Text="{Binding SlnxText}"
                                  IsVisible="{Binding HasSlnxText}" />

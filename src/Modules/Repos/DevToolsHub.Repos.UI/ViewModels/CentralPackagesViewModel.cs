@@ -291,8 +291,6 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
 
     public IReadOnlyList<DiffLine> PreviewLines => SelectedChange?.ChangedLines ?? [];
 
-    public string PreviewTitle => SelectedChange is null ? "PREVIEW" : $"PREVIEW · {SelectedChange.Name}";
-
     partial void OnSelectedChanged(CentralRepoRowViewModel? value) => ShowPlan(value?.Analysis);
 
     partial void OnKeepOwnVersionsChanged(bool value) => RebuildChanges();
@@ -301,7 +299,6 @@ public sealed partial class CentralPackagesViewModel(IToolHost host, IDotnetCli 
     {
         OnPropertyChanged(nameof(PreviewText));
         OnPropertyChanged(nameof(PreviewLines));
-        OnPropertyChanged(nameof(PreviewTitle));
     }
 
     protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)

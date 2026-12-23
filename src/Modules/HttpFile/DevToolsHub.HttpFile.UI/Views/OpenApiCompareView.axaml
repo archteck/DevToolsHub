@@ -122,15 +122,15 @@
                                 <SelectableTextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Selected.What}" />
                                 <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.Why}" />
                                 <StackPanel Spacing="4" IsVisible="{Binding Selected.HasBefore}">
-                                    <TextBlock Classes="Section" Text="BEFORE" />
+                                    <TextBlock Classes="Section Next" Text="BEFORE" />
                                     <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Change.Before}" />
                                 </StackPanel>
                                 <StackPanel Spacing="4" IsVisible="{Binding Selected.HasAfter}">
-                                    <TextBlock Classes="Section" Text="NOW" />
+                                    <TextBlock Classes="Section Next" Text="NOW" />
                                     <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.Change.After}" />
                                 </StackPanel>
                                 <StackPanel Spacing="4" IsVisible="{Binding Selected.HasList}">
-                                    <TextBlock Classes="Section" Text="{Binding Selected.ListTitle}" />
+                                    <TextBlock Classes="Section Next" Text="{Binding Selected.ListTitle}" />
                                     <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.List}" />
                                 </StackPanel>
                             </StackPanel>

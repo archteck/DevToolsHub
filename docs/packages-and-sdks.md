@@ -28,7 +28,7 @@ The global tools (`dotnet tool install -g`) and the template packages of `dotnet
 
 `dotnet new` removes the installed templates before it downloads the new ones. When that download fails, the tool puts the old ones back. Templates installed from a file are listed but not updated, and the ones that come with the SDK are updated with it.
 
-![Global tools and templates after an update](images/dotnet-tools-templates.png)
+![Global tools and templates with newer versions](images/dotnet-tools-templates.png)
 
 ## Central package versions
 
@@ -40,7 +40,7 @@ Moves a repository to central package management: every `Version` of its `Packag
 
 ![Moving package versions to Directory.Packages.props](images/central-packages.png)
 
-![Projects on net8.0 and net10.0 moved to net11.0, with global.json](images/central-packages-framework.png)
+![Every project moved to net11.0, with global.json](images/central-packages-framework.png)
 
 ![What changes in global.json, as a diff](images/central-packages-diff.png)
 
@@ -52,4 +52,4 @@ The package sources of each repository, and which packages may come from each on
 
 Only what you edit changes in the file: comments and other sections stay. For a repository without one, **Create one** starts it.
 
-![Two sources, and where each package comes from](images/nuget-config.png)
+![Two sources, and what Make it safer changes in the file before it is saved](images/nuget-config.png)

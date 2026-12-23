@@ -28,6 +28,7 @@
             </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,310,12,*" IsVisible="{Binding HasFiles}">
+            <hub:PaneSplitter Grid.Column="1" Key="AzurePipelines2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="AzurePipelines" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
@@ -140,7 +141,9 @@
                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
                             <StackPanel Classes="Segments" Margin="0,0,6,0">
                                 <RadioButton Classes="Seg" GroupName="PipelineView" IsChecked="{Binding !ShowChanges, Mode=OneWay}">Edit</RadioButton>
-                                <RadioButton Classes="Seg" GroupName="PipelineView" IsChecked="{Binding ShowChanges}" ToolTip.Tip="What changes against the file on disk">Changes</RadioButton>
+                                <RadioButton Classes="Seg" GroupName="PipelineView" IsChecked="{Binding ShowChanges}" ToolTip.Tip="What changes against the file on disk">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding OnDiskText}" After="{Binding Text}" /></StackPanel>
+                                </RadioButton>
                             </StackPanel>
                             <Button Classes="Small" Command="{Binding LoadCommand}" ToolTip.Tip="Read the file again, dropping what isn't saved">Reload</Button>
                             <Button Classes="Small" Command="{Binding CopyCommand}">Copy</Button>

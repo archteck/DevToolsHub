@@ -26,6 +26,7 @@
             </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasSolutions}">
+            <hub:PaneSplitter Grid.Column="1" Key="FrameworkMigration2" ResizeDirection="Columns" Background="Transparent" />
             <hub:PaneSplitter Grid.Column="3" Key="FrameworkMigration" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>

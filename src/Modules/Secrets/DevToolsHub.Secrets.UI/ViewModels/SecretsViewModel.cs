@@ -463,7 +463,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         ValidationError = SecretsFile.Validate(Entries.Select(e => e.Key));
         EntriesSummary = Entries.Count switch
         {
-            0 => _loaded?.CanHoldSecrets == true ? "No secrets yet. Add one below." : string.Empty,
+            0 => "No secrets",
             1 => "1 secret",
             _ => $"{Entries.Count} secrets",
         };

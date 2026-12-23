@@ -72,7 +72,9 @@
                                 <RadioButton Classes="Seg" IsChecked="True">Settings</RadioButton>
                                 <RadioButton Classes="Seg" IsChecked="{Binding ShowText}" IsEnabled="{Binding HasSelection}"
                                              ToolTip.Tip="See and edit the whole file as text">Text</RadioButton>
-                                <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in the file since it was opened">Changes</RadioButton>
+                                <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in the file since it was opened">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding OpenedText}" After="{Binding Text}" /></StackPanel>
+                                </RadioButton>
                             </StackPanel>
                             <Border Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
                         </StackPanel>
@@ -187,11 +189,11 @@
                                                 <StackPanel Spacing="1" VerticalAlignment="Center" Margin="0,0,10,0">
                                                     <DockPanel>
                                                         <Border DockPanel.Dock="Right" Classes="Pill good" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsSet}"><TextBlock Text="set" /></Border>
-                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     </DockPanel>
                                                     <DockPanel>
                                                         <TextBlock DockPanel.Dock="Right" Classes="Hint" FontSize="11" Margin="8,0,0,0" Text="{Binding ListMeta}" />
-                                                        <TextBlock Classes="Mono Hint" FontSize="11" Text="{Binding Key}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+                                                        <TextBlock Classes="Mono Hint" FontSize="11" Text="{Binding Key, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" ToolTip.Tip="{Binding Description}" />
                                                     </DockPanel>
                                                 </StackPanel>
                                                 <ComboBox Grid.Column="1" Width="170" VerticalAlignment="Center" ItemsSource="{Binding Options}" SelectedItem="{Binding Value}" />
@@ -274,7 +276,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:EditorConfigScoreRowViewModel">
                                             <Grid ColumnDefinitions="128,*,62,46" Margin="0,2" Background="Transparent" ToolTip.Tip="{Binding Tip}">
-                                                <TextBlock Text="{Binding Scale}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Scale}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                 <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Percent}" Height="6" MinHeight="6" MinWidth="0"
                                                              VerticalAlignment="Center" Margin="0,0,8,0" />
                                                 <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left"
@@ -293,7 +295,7 @@
                                            Text="Left: this file. Right: the picked profile. A rule the build reports counts whole, one only the editor shows counts half. AnalysisMode and AnalysisLevel in the project files aren't counted." />
                             </StackPanel>
                         <StackPanel Spacing="8">
-                            <TextBlock Classes="Section" Text="APPLY A PROFILE" />
+                            <TextBlock Classes="Section Next" Text="APPLY A PROFILE" />
                             <StackPanel Spacing="4" IsVisible="{Binding HasProfile}">
                                 <TextBlock Classes="Title" TextWrapping="Wrap" Text="{Binding SelectedProfile.Title}" />
                                 <TextBlock TextWrapping="Wrap" FontSize="12.5" Text="{Binding SelectedProfile.Description}" />
@@ -311,13 +313,13 @@
                                           ToolTip.Tip="Keys that none of the profiles write (ones you added yourself) stay in the file">Keep the keys I added myself</CheckBox>
                             </StackPanel>
                             <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding ProfileSummary}" />
-                            <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding ApplyProfileCommand}" IsEnabled="{Binding HasProfile}"
+                            <Button Classes="accent" HorizontalAlignment="Left" Click="ShowChanges_OnClick" Command="{Binding ApplyProfileCommand}" IsEnabled="{Binding HasProfile}"
                                     ToolTip.Tip="Puts the changes in the editor; Save writes the file">Apply</Button>
                             <TextBlock Classes="Hint" FontSize="11.5" TextWrapping="Wrap"
                                        Text="{Binding ApplyNote}" />
                         </StackPanel>
 
-                            <TextBlock Classes="Section" Text="CHANGES" IsVisible="{Binding HasProfile}" />
+                            <TextBlock Classes="Section Next" Text="CHANGES" IsVisible="{Binding HasChanges}" />
                             <ItemsControl ItemsSource="{Binding ProfileChanges}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="core:EditorConfigChange">

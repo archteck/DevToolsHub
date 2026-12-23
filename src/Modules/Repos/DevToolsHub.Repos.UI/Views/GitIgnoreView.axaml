@@ -55,7 +55,9 @@
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <StackPanel Classes="Segments">
                                 <RadioButton Classes="Seg" IsChecked="True">Edit</RadioButton>
-                                <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in the file since it was opened">Changes</RadioButton>
+                                <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in the file since it was opened">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding OpenedText}" After="{Binding Text}" /></StackPanel>
+                                </RadioButton>
                             </StackPanel>
                             <Border Classes="Pill warn" IsVisible="{Binding IsDirty}"><TextBlock Text="Not saved" /></Border>
                         </StackPanel>
@@ -91,7 +93,7 @@
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
                         <TextBlock Classes="Section" Text="VISUAL STUDIO / .NET TEMPLATE" />
                         <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="{Binding TemplateHint}" />
-                        <Button Classes="accent" HorizontalAlignment="Left" Command="{Binding UseDotnetTemplateCommand}"
+                        <Button Classes="accent" HorizontalAlignment="Left" Click="ShowChanges_OnClick" Command="{Binding UseDotnetTemplateCommand}"
                                 IsEnabled="{Binding HasSelection}" IsVisible="{Binding CanUseTemplate}">dotnet new gitignore</Button>
                         <TextBlock Classes="Section" Text="BLOCKS" Margin="0,6,0,0" />
                         <TextBlock Classes="Hint" FontSize="12" TextWrapping="Wrap" Text="Add puts only the lines the file doesn't have yet at the end." />
@@ -106,7 +108,7 @@
                                             <Border Classes="Pill" Classes.good="{Binding IsComplete}" HorizontalAlignment="Left" Margin="0,2"><TextBlock Text="{Binding StateText}" /></Border>
                                             <TextBlock Classes="Hint" FontSize="12" Text="{Binding Description}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top" IsEnabled="{Binding !IsComplete}"
+                                        <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top" IsEnabled="{Binding !IsComplete}" Click="ShowChanges_OnClick"
                                                 Command="{Binding $parent[ItemsControl].((vm:GitIgnoreViewModel)DataContext).AddBlockCommand}"
                                                 CommandParameter="{Binding}">Add</Button>
                                     </Grid>

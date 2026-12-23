@@ -133,9 +133,17 @@ public class TableRow : Panel
         double height = 0;
         foreach (var child in Children)
         {
+            var before = child.Bounds.Size;
             child.Measure(new Size(WidthOf(layout, child), double.PositiveInfinity));
             height = Math.Max(height, child.DesiredSize.Height);
+            if (child.DesiredSize != before)
+            {
+                // Its place may be the same as before, and then a longer text would keep the size of the shorter one.
+                child.InvalidateArrange();
+            }
         }
+
+        InvalidateArrange();
 
         return new Size(layout.Total - (First >= 0 ? layout.Left(First) : 0), height);
     }

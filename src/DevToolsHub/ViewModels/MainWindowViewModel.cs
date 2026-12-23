@@ -504,6 +504,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier
 
     partial void OnSelectedToolChanged(ToolItemViewModel? value)
     {
+        // What the tool before said would read as if this one said it; it stays in Messages.
+        DismissStatus();
         if (value is null)
         {
             return;
