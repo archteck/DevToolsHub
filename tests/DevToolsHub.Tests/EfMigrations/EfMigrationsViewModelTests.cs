@@ -56,6 +56,30 @@ public sealed class EfMigrationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task The_run_options_say_what_is_set_and_never_the_connection()
+    {
+        var vm = await OpenedAsync();
+        Assert.False(vm.ShowsRunOptions);
+        Assert.Equal("Development · Bookstore.Api", vm.RunOptionsText);
+        Assert.Contains("from the app's configuration", vm.RunOptionsTip, StringComparison.Ordinal);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        vm.EnvironmentName = "Staging";
+        vm.Connection = "Server=db;Password=not-a-real-password";
+        vm.Build = false;
+        vm.ToggleRunOptionsCommand.Execute(null);
+
+        Assert.True(vm.ShowsRunOptions);
+        Assert.Equal("Staging · Bookstore.Api", vm.RunOptionsText);
+        Assert.Contains(nameof(vm.RunOptionsText), changed);
+        Assert.Contains(nameof(vm.RunOptionsTip), changed);
+        Assert.Contains("the one typed here", vm.RunOptionsTip, StringComparison.Ordinal);
+        Assert.Contains("Doesn't build first", vm.RunOptionsTip, StringComparison.Ordinal);
+        Assert.DoesNotContain("Server=db", vm.RunOptionsTip, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Check_database_marks_applied_and_pending()
     {
         var vm = await OpenedAsync();

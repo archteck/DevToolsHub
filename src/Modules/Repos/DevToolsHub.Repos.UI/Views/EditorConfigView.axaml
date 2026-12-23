@@ -12,8 +12,8 @@
     </UserControl.KeyBindings>
     <UserControl.Styles>
         <Style Selector="ListBox.Categories > ListBoxItem">
-            <Setter Property="Padding" Value="10,5" />
-            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Margin" Value="0,0,2,2" />
             <Setter Property="CornerRadius" Value="6" />
         </Style>
         <Style Selector="TextBlock.Label">
@@ -91,12 +91,10 @@
                         <DockPanel IsVisible="{Binding !#ChangesTab.IsChecked}">
                             <!-- A folder without a file yet -->
                             <Border DockPanel.Dock="Top" Classes="Banner" Margin="0,0,0,10" IsVisible="{Binding IsEmpty}">
-                                <StackPanel Spacing="8">
-                                    <TextBlock TextWrapping="Wrap" Text="No .editorconfig here yet. Pick a profile and Apply it (one click gives a complete file), or add a section below. Nothing is written until you Save." />
-                                    <WrapPanel Classes="Toolbar">
-                                        <Button Classes="Small accent" Command="{Binding ShowProfilesCommand}">Choose a profile</Button>
-                                    </WrapPanel>
-                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="No .editorconfig here yet: pick a profile and Apply it, or add a section. Nothing is written until you Save." />
+                                    <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" Command="{Binding ShowProfilesCommand}" IsVisible="{Binding !IsProfiles}">Profiles</Button>
+                                </Grid>
                             </Border>
 
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,6,Auto" Margin="0,0,0,8" IsVisible="{Binding !ShowText}">
@@ -165,7 +163,7 @@
                                     </ListBox.IsVisible>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:EditorConfigProfileViewModel">
-                                            <StackPanel Margin="4,6" Spacing="3">
+                                            <StackPanel Margin="4,2" Spacing="1">
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                 <TextBlock Classes="Hint" Text="{Binding SizeText}" />
                                             </StackPanel>

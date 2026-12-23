@@ -81,12 +81,19 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasContext), nameof(CanRun))]
     private ContextItemViewModel? _openContext;
     [ObservableProperty] private string _contextDetails = string.Empty;
-    [ObservableProperty] private EfProject? _selectedStartup;
-    [ObservableProperty] private string? _selectedFramework;
-    [ObservableProperty] private string? _environmentName;
-    [ObservableProperty] private string? _connection;
-    [ObservableProperty] private bool _build = true;
-    [ObservableProperty] private string? _startupWarning;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsText), nameof(RunOptionsTip))]
+    private EfProject? _selectedStartup;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsTip))]
+    private string? _selectedFramework;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsText), nameof(RunOptionsTip))]
+    private string? _environmentName;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsTip))]
+    private string? _connection;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsTip))]
+    private bool _build = true;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsTip))]
+    private string? _startupWarning;
+    [ObservableProperty] private bool _showsRunOptions;
     [ObservableProperty] private MigrationRowViewModel? _selectedMigration;
     [ObservableProperty] private string _migrationsSummary = string.Empty;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(NewMigrationError))]
@@ -123,6 +130,26 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     public bool HasContext => OpenContext is not null;
 
     public bool CanRun => HasContext && !IsRunning && !ToolMissing;
+
+    /// <summary>The environment and the startup project of the commands, for the button that opens the rest.</summary>
+    public string RunOptionsText => $"{RunsIn} · {SelectedStartup?.Name ?? "pick a startup project"}";
+
+    /// <summary>All of how dotnet ef runs, a line each. A connection string is only said to be there, never shown.</summary>
+    public string RunOptionsTip => string.Join('\n',
+        new[]
+        {
+            $"Startup project: {SelectedStartup?.Name ?? "none"}",
+            $"Environment: {RunsIn}",
+            string.IsNullOrWhiteSpace(Connection) ? "Connection: from the app's configuration" : "Connection: the one typed here",
+            string.IsNullOrEmpty(SelectedFramework) ? null : $"Framework: {SelectedFramework}",
+            Build ? "Builds first" : "Doesn't build first",
+            StartupWarning,
+        }.Where(line => line is not null));
+
+    private string RunsIn => string.IsNullOrWhiteSpace(EnvironmentName) ? "Development" : EnvironmentName.Trim();
+
+    [RelayCommand]
+    private void ToggleRunOptions() => ShowsRunOptions = !ShowsRunOptions;
 
     /// <summary>A global dotnet-ef that is there but doesn't run gets reinstalled (updated), not installed again.</summary>
     public string InstallToolLabel => ToolBroken ? "Reinstall dotnet-ef" : "Install dotnet-ef";

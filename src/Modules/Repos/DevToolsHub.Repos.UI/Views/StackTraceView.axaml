@@ -28,7 +28,10 @@
                     <Button Grid.Column="4" Classes="Small accent" Margin="12,0,0,0" Command="{Binding CopyCleanCommand}" IsEnabled="{Binding HasRows}"
                             ToolTip.Tip="The clean trace, for a ticket or a message">Copy clean</Button>
                 </Grid>
-                <ListBox Classes="Plain" ItemsSource="{Binding Rows}">
+                <Panel>
+                <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasRows}"
+                                Text="The exception and its calls show here, with the real method names. The ones in your code open in your editor." />
+                <ListBox Classes="Plain" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                     <ListBox.DataTemplates>
                         <DataTemplate DataType="vm:TraceTitleViewModel">
                             <StackPanel Spacing="2" Margin="0,4,0,2">
@@ -56,6 +59,7 @@
                         </DataTemplate>
                     </ListBox.DataTemplates>
                 </ListBox>
+                </Panel>
             </DockPanel>
         </Border>
     </Grid>

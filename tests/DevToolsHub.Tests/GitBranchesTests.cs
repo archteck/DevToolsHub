@@ -158,7 +158,7 @@ public sealed class GitBranchesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_tool_shows_the_branches_and_finds_a_repository_by_any_of_them()
+    public Task The_tool_shows_the_branches_and_finds_a_repository_by_any_of_them() => SingleThread.RunAsync(async () =>
     {
         var host = TestHost.Memory();
         host.Workspace.SetFolder(Path.Combine(_root, "work"));
@@ -187,7 +187,7 @@ public sealed class GitBranchesTests : IAsyncLifetime
         Assert.Equal("feature/open", row.Branch);
         Assert.Equal("feature/open", Assert.Single(vm.Branches, b => b.IsCurrent).Name);
         Assert.False(row.HasNote);
-    }
+    });
 
     /// <summary>The real git, with every command written down.</summary>
     private sealed class RecordingGit : IGitRunner
@@ -211,7 +211,7 @@ public sealed class GitBranchesTests : IAsyncLifetime
         (await _git.RunAsync(folder, ["for-each-ref"], s_timeout, TestContext.Current.CancellationToken))!.Output;
 
     [Fact]
-    public async Task Deletes_only_after_asking_and_never_on_the_remote()
+    public Task Deletes_only_after_asking_and_never_on_the_remote() => SingleThread.RunAsync(async () =>
     {
         var remote = Path.Combine(_root, "remote.git");
         await GitAsync(Clone, "push", "-u", "origin", "merged");
@@ -248,7 +248,7 @@ public sealed class GitBranchesTests : IAsyncLifetime
         await vm.ShowHistoryCommand.ExecuteAsync(null);
         Assert.DoesNotContain(git.Commands, c => c.Any(a => a is "push" or "send-pack" or "update-ref"));
         Assert.Equal(before, await RefsAsync(remote));
-    }
+    });
 
     [Fact]
     public async Task Fetch_keeps_local_tags_and_branches_whatever_the_configuration_says()
