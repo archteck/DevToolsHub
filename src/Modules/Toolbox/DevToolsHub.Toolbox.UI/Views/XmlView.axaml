@@ -5,7 +5,13 @@
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.XmlView"
              x:DataType="vm:XmlViewModel">
-    <Grid RowDefinitions="*,12,190">
+    <Grid>
+        <!-- The query takes one line until it has matches to show -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" MaxHeight="280" />
+        </Grid.RowDefinitions>
         <hub:PaneSplitter Grid.Row="1" Key="Xml" ResizeDirection="Rows" Background="Transparent" />
         <Grid ColumnDefinitions="*,16,*">
             <hub:PaneSplitter Grid.Column="1" Key="Xml2" ResizeDirection="Columns" Background="Transparent" />

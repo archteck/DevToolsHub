@@ -128,7 +128,7 @@ public sealed class GitReposViewModelTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public async Task Scans_the_workspace_and_pulls_only_the_safe_repositories()
+    public Task Scans_the_workspace_and_pulls_only_the_safe_repositories() => SingleThread.RunAsync(async () =>
     {
         foreach (var name in new[] { "Api", "Legacy", Path.Combine("group", "Tools") })
         {
@@ -166,7 +166,7 @@ public sealed class GitReposViewModelTests : IDisposable
         await vm.PullAllCommand.ExecuteAsync(null);
         var pulls = git.Calls.Where(c => c.Command.StartsWith("pull", StringComparison.Ordinal)).ToList();
         Assert.Equal("Api", Path.GetFileName(Assert.Single(pulls).Repository));
-    }
+    });
 }
 
 public sealed class SecretScannerTests

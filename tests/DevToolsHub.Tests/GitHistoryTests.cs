@@ -171,7 +171,7 @@ public sealed class GitHistoryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_tool_opens_the_history_and_goes_back()
+    public Task The_tool_opens_the_history_and_goes_back() => SingleThread.RunAsync(async () =>
     {
         var host = TestHost.Memory();
         host.Workspace.SetFolder(_root);
@@ -200,7 +200,7 @@ public sealed class GitHistoryTests : IAsyncLifetime
         vm.GoBackCommand.Execute(null);
         Assert.True(vm.ShowsLists);
         Assert.Equal("Shop", vm.SelectedRepository?.Name);
-    }
+    });
 
     private static async Task UntilAsync(Func<bool> done)
     {

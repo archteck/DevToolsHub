@@ -26,11 +26,9 @@
                     </Border>
                 </StackPanel>
             </Border>
-            <Border Grid.Row="2" Classes="Card" Padding="16,12">
+            <Border Grid.Row="2" Classes="Card" Padding="16,12" IsVisible="{Binding !IsEmpty}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Classes="Section" Text="WHAT IT SAYS" Margin="0,0,0,8" />
-                    <TextBlock DockPanel.Dock="Top" Classes="Hint" IsVisible="{Binding IsEmpty}" TextWrapping="Wrap"
-                               Text="Paste a connection string (also straight from appsettings.json, with the quotes) to see each part, the usual mistakes and ready-made versions for appsettings, environment variables, Azure DevOps and web.config. Nothing connects to the server until you press Test connection." />
                     <ScrollViewer>
                         <ItemsControl ItemsSource="{Binding Parts}">
                             <ItemsControl.ItemTemplate>
@@ -51,7 +49,11 @@
             </Border>
         </Grid>
 
-        <ScrollViewer Grid.Column="2">
+        <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
+            <hub:EmptyState Title="What the connection string says"
+                            Text="Paste one, also straight from appsettings.json with the quotes, to see each part, the usual mistakes and ready-made versions for appsettings, environment variables, Azure DevOps and web.config. Nothing connects to the server until you press Test connection." />
+        </Border>
+        <ScrollViewer Grid.Column="2" IsVisible="{Binding !IsEmpty}">
             <StackPanel Spacing="12" Margin="0,0,14,0">
                 <Border Classes="Card" Padding="16,12" IsVisible="{Binding !IsEmpty}">
                     <StackPanel Spacing="8">

@@ -36,7 +36,7 @@
 
         <TabControl Grid.Row="2" Classes="Pages" Padding="0">
             <TabItem Header="Installed">
-                <Grid RowDefinitions="2*,12,*,Auto" Margin="0,12,0,0">
+                <Grid RowDefinitions="5*,12,4*,Auto" Margin="0,12,0,0">
                     <hub:PaneSplitter Grid.Row="1" Key="DotnetEnv" ResizeDirection="Rows" Background="Transparent" />
                     <Border Classes="Card" Padding="12">
                         <DockPanel>

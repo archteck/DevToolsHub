@@ -11,7 +11,7 @@ EF Core, SQL Server and the SQL between them. EF Core migrations was the EfMigra
 
 ## EF Core migrations
 
-Finds every `DbContext` in your repositories and lists its migrations from the source files, without a build. Checks which are applied, adds, removes, applies or reverts migrations, shows their code and makes SQL scripts, with `dotnet ef` underneath. A connection string typed here is only kept in memory. Was the EfMigrationsUI app.
+Finds every `DbContext` in your repositories and lists its migrations from the source files, without a build. Checks which are applied, adds, removes, applies or reverts migrations, shows their code and makes SQL scripts, with `dotnet ef` underneath. The startup project, environment, connection, framework and **Build first** open from the button next to the name of the `DbContext`, which says the two that matter most; **Check** on it means that the startup project may lack `Microsoft.EntityFrameworkCore.Design`. A connection string typed here is only kept in memory. Was the EfMigrationsUI app.
 
 ![EF Core migrations](images/ef-migrations.png)
 

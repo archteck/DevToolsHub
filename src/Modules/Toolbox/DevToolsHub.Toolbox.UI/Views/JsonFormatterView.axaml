@@ -5,7 +5,13 @@
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonFormatterView"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
              x:DataType="vm:JsonFormatterViewModel">
-    <Grid RowDefinitions="*,12,190">
+    <Grid>
+        <!-- The query takes one line until it has matches to show -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="12" />
+            <RowDefinition Height="Auto" MaxHeight="280" />
+        </Grid.RowDefinitions>
         <hub:PaneSplitter Grid.Row="1" Key="JsonFormatter" ResizeDirection="Rows" Background="Transparent" />
     <Grid ColumnDefinitions="*,16,*">
         <hub:PaneSplitter Grid.Column="1" Key="JsonFormatter2" ResizeDirection="Columns" Background="Transparent" />
