@@ -32,6 +32,7 @@ public sealed partial class TextLogFormat
     private readonly IReadOnlyList<string> _names = [];
     private readonly bool _hasLevel;
     private readonly bool _monthFirst;
+    private readonly Dictionary<string, string> _categories = new(StringComparer.Ordinal);
 
     private TextLogFormat(bool hasLevel, bool monthFirst)
     {
@@ -341,20 +342,21 @@ public sealed partial class TextLogFormat
         source = source.Success ? source : PlainSource().Match(message);
         if (source.Success)
         {
-            category = source.Groups["name"].Value;
+            category = Once(source.Groups["name"].Value);
             message = source.Groups["rest"].Value;
         }
 
         // {Properties:j} at the end of the line. The message may end with JSON of its own, so it stays whole.
-        var properties = new List<KeyValuePair<string, string>>();
+        List<KeyValuePair<string, string>>? properties = null;
         var brace = message.EndsWith('}') ? message.IndexOf("{\"", StringComparison.Ordinal) : -1;
         if (brace >= 0)
         {
+            properties = [];
             AddProperties(message[brace..], properties, ref category);
         }
 
         return new LogEntry(number, time, match.Groups["level"] is { Success: true } level ? JsonLogs.LevelOf(level.Value, false) : LogLevel.Unknown,
-            message, null, category, properties, line)
+            message, null, category, properties ?? [], line)
         {
             IsText = true,
             IsTimeOnly = clock,
@@ -396,7 +398,7 @@ public sealed partial class TextLogFormat
 
             if (_names[i] == "SourceContext")
             {
-                category = value;
+                category = Once(value);
             }
             else
             {
@@ -416,6 +418,26 @@ public sealed partial class TextLogFormat
             IsText = true,
             IsTimeOnly = clock,
         };
+    }
+
+    /// <summary>The same text for every event of a source, and not a copy in each.</summary>
+    private string Once(string category)
+    {
+        // A template is shared by files that are read at the same time.
+        lock (_categories)
+        {
+            if (_categories.TryGetValue(category, out var same))
+            {
+                return same;
+            }
+
+            if (_categories.Count < 10_000)
+            {
+                _categories.Add(category, category);
+            }
+
+            return category;
+        }
     }
 
     private static bool AddProperties(string json, List<KeyValuePair<string, string>> properties, ref string? category)

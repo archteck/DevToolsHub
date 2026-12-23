@@ -67,12 +67,26 @@ Open or drop a DLL or EXE (from the IIS site folder, say) to see its assembly, f
 
 ## Log viewer
 
-Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in, and the list filters by level (with counts), by text, by `Property=value` and to events with an exception; pick an event for its exception, properties and JSON. Opens files that are still being written, and **Follow** reads what the app adds every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). A file over 200 MB opens at its last 50 MB. Following keeps the newest 200,000 events (or as many as the file had when it was opened, if more), so it can stay on for days.
+Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog (compact/CLEF and JSON), the ASP.NET Core JSON console logger, NLog and log4net JSON, Seq exports. Message templates are filled in; pick an event for its exception, properties and JSON.
+
+**Finding the time.** **From** and **to** take `14:30` (that time on every day of the log), `2026-12-23 14:30`, `23/12 14:30`, `23/12`, `today 9:00`, `yesterday`, or `-15m`, `-2h`, `-1d` back from the newest event. What you type is part of it: until `15:00` has all of that minute. The chart above the list shows the events over time, with the errors in red: click a bar, or drag over several, to see only that time. Click **Time**, **Level** or **Source** to order the list, and again for the other way around; newest first is remembered.
+
+![An hour of a log: the chart shows when the errors were](images/log-time.png)
+
+**Finding the event.** The list filters by level (with counts), to events with an exception, and by text: words, `"exact text"`, `Property=value`, `Property==value` for the whole value, `-word` to leave out, or a regular expression with **Regex**. The right button on an event, or **Filter by...**, makes the filter from its time, level, source, file or a property such as the request id. **What happened around it** shows the 100 events before and after it, also those the filters hide. **F8** and **Shift+F8** go to the next and the previous error. **Repeated** counts together the messages that only differ in numbers and ids. **Export** copies or saves the events shown.
 
 ![A Serilog file in the log viewer, showing only the errors](images/json-logs.png)
 
+**A log for each day.** **Open folder...** reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one. Several files can't be followed.
+
+![Three days of logs: errors by hour, and the one that is new](images/log-overview.png)
+
+**Follow** reads what the app adds to a file every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). Following keeps the newest 200,000 events (or as many as the file had when it was opened, if more), so it can stay on for days. Files that are still being written can be opened.
+
 ![Following a Serilog file as the app writes it](images/json-logs-follow.png)
 
-A text log has no fixed format: it is whatever `outputTemplate` the app gives Serilog. The usual ones (Serilog's own for files and the console, and most lines that start with a time and a level, also from NLog and log4net) are worked out from the lines. The lines after an event, such as the SQL of EF Core or a stack trace, go with it. If times, levels or sources are read wrong, paste the `outputTemplate` (or the line of `Program.cs` or `appsettings.json` that sets it) and press Enter: each `{Property}` in it can then be searched with `Property=value`. The template is remembered, and a log it doesn't fit is read as if there was none. A text log only has what the template writes: properties that aren't in it are not in the file.
+A file over 200 MB opens at its last 50 MB, and several files or a folder at their newest 200 MB; the line at the top says when something was left out. A big log takes memory: about 1 GB for 150 MB of files.
+
+A text log has no fixed format: it is whatever `outputTemplate` the app gives Serilog. The usual ones (Serilog's own for files and the console, and most lines that start with a time and a level, also from NLog and log4net) are worked out from the lines. The lines after an event, such as the SQL of EF Core or a stack trace, go with it. If times, levels or sources are read wrong, press **Format**, paste the `outputTemplate` (or the line of `Program.cs` or `appsettings.json` that sets it) and press Enter: each `{Property}` in it can then be searched with `Property=value`. The template is remembered, and a log it doesn't fit is read as if there was none. A text log only has what the template writes: properties that aren't in it are not in the file.
 
 ![A Serilog text file, with the event that failed and its exception](images/text-logs.png)

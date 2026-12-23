@@ -1,0 +1,739 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DevToolsHub.Abstractions;
+using DevToolsHub.Toolbox.Core;
+
+namespace DevToolsHub.Toolbox.UI.ViewModels;
+
+/// <summary>The ways to look at a log.</summary>
+public enum LogView
+{
+    Events,
+    Repeated,
+    Overview,
+}
+
+/// <summary>A filter to make from the picked event.</summary>
+public sealed class LogChoice(string text, Action apply)
+{
+    /// <summary>For a menu, where one "_" would mark a key.</summary>
+    public string Text { get; } = text.Replace("_", "__", StringComparison.Ordinal);
+
+    public IRelayCommand Command { get; } = new RelayCommand(apply);
+}
+
+/// <summary>Which days of a folder to read.</summary>
+public sealed record LogDays(string Text, DateOnly From, DateOnly To)
+{
+    public override string ToString() => Text;
+}
+
+// Finding things in a log: time, order, groups, the overview, folders with a log for each day.
+public sealed partial class JsonLogsViewModel
+{
+    private const int AroundEvents = 100;
+    private const int MostChoices = 14;
+    private const int MostKeptWhileReading = 300_000;
+    private static readonly TimeSpan s_aroundTime = TimeSpan.FromMinutes(1);
+
+    private List<LogEntry> _matches = [];
+    private IReadOnlyList<LogFile> _files = [];
+    private IReadOnlyList<LogFile> _folderFiles = [];
+    private CancellationTokenSource? _reading;
+    private DateTimeOffset? _first;
+    private DateTimeOffset? _last;
+    private LogTimeRange? _range;
+    private Regex? _pattern;
+    private LogGroup? _group;
+    private LogDays? _missing;
+    private bool _quiet;
+
+    // ------------------------------------------------------------ the filter
+
+    [ObservableProperty]
+    private bool _useRegex;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchError))]
+    private string _searchError = string.Empty;
+
+    /// <summary>The first time to show, as typed; see <see cref="LogTimeRange.Parse"/>.</summary>
+    [ObservableProperty]
+    private string _from = string.Empty;
+
+    [ObservableProperty]
+    private string _to = string.Empty;
+
+    /// <summary>How the times were understood, or why they weren't.</summary>
+    [ObservableProperty]
+    private string _whenNote = string.Empty;
+
+    [ObservableProperty]
+    private bool _isWhenWrong;
+
+    public bool HasSearchError => SearchError.Length > 0;
+
+    public bool HasGroup => _group is not null;
+
+    public string GroupText => _group is null ? string.Empty : "Like: " + _group.Last.Summary;
+
+    public bool HasFilter => Search.Length > 0 || From.Length > 0 || To.Length > 0 || OnlyExceptions || _group is not null || Levels.Any(l => !l.IsChecked);
+
+    public bool IsNothingShown => HasLog && _matches.Count == 0 && !IsAround;
+
+    partial void OnSearchChanged(string value) => ReadSearch();
+
+    partial void OnUseRegexChanged(bool value) => ReadSearch();
+
+    partial void OnOnlyExceptionsChanged(bool value) => Refilter();
+
+    partial void OnFromChanged(string value) => OnWhenChanged();
+
+    partial void OnToChanged(string value) => OnWhenChanged();
+
+    private void ReadSearch()
+    {
+        SearchError = string.Empty;
+        _pattern = null;
+        if (UseRegex && Search.Length > 0)
+        {
+            try
+            {
+                // Never backtracks: no pattern can hang the app on a big log.
+                _pattern = new Regex(Search, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+            {
+                SearchError = "Not a regular expression that can be used here: " + ex.Message;
+            }
+        }
+
+        Refilter();
+    }
+
+    private void OnWhenChanged()
+    {
+        if (!_quiet && ReadRange())
+        {
+            Refilter();
+        }
+
+        OnPropertyChanged(nameof(HasFilter));
+    }
+
+    /// <summary>Reads the times typed; true when the range is another one. One that can't be read leaves the last one that could.</summary>
+    private bool ReadRange()
+    {
+        var timeOnly = _all.Count > 0 && _all[0].IsTimeOnly;
+        var newest = timeOnly && _all.FindLast(e => e.Timestamp is not null) is { } last ? last.Timestamp : _last;
+        var (range, error) = LogTimeRange.Parse(From, To, newest, timeOnly, DateTimeOffset.Now);
+        IsWhenWrong = error is not null;
+        WhenNote = error ?? range?.Text ?? string.Empty;
+        FindMissingDays(error is null ? range : null);
+        if (error is not null || range == _range)
+        {
+            return false;
+        }
+
+        _range = range;
+        return true;
+    }
+
+    /// <summary>Changes several parts of the filter and filters once.</summary>
+    private void Change(Action change)
+    {
+        _quiet = true;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _quiet = false;
+        }
+
+        ReadRange();
+        ReadSearch();
+    }
+
+    private void SetWhen(string from, string to) => Change(() => (From, To) = (from, to));
+
+    /// <summary>"-15m" and the like, back from the newest event; empty for the whole log.</summary>
+    [RelayCommand]
+    private void ShowLast(string? time) => SetWhen(time ?? string.Empty, string.Empty);
+
+    /// <summary>A stretch of the timeline; <paramref name="end"/> is the first moment after it.</summary>
+    public void ShowBetween(DateTime start, DateTime end)
+    {
+        var timeOnly = _all.Count > 0 && _all[0].IsTimeOnly;
+        SetWhen(LogTimeRange.Write(start, timeOnly), LogTimeRange.Write(end.AddSeconds(-1), timeOnly));
+    }
+
+    [RelayCommand]
+    private void ClearFilters() => Change(() =>
+    {
+        (Search, From, To) = (string.Empty, string.Empty, string.Empty);
+        UseRegex = false;
+        OnlyExceptions = false;
+        _group = null;
+        foreach (var level in Levels)
+        {
+            level.IsChecked = true;
+        }
+    });
+
+    [RelayCommand]
+    private void ClearGroup()
+    {
+        _group = null;
+        Refilter();
+    }
+
+    // ------------------------------------------------------------ the picked event
+
+    /// <summary>The filters that the picked event offers: its time, level, source, file and properties.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<LogChoice> _choices = [];
+
+    /// <summary>The list shows everything around the picked event, whatever the filter.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNothingShown))]
+    [NotifyPropertyChangedFor(nameof(CanShowAround))]
+    private bool _isAround;
+
+    public bool CanShowAround => !IsAround && Selected is not null;
+
+    partial void OnSelectedChanged(LogEntry? value)
+    {
+        Details = value is null ? string.Empty : JsonLogs.Details(value);
+        Choices = value is null ? [] : ChoicesOf(value);
+        OnPropertyChanged(nameof(CanShowAround));
+    }
+
+    private List<LogChoice> ChoicesOf(LogEntry entry)
+    {
+        var choices = new List<LogChoice>();
+        if (entry.Timestamp is { } time)
+        {
+            var local = time.ToLocalTime().DateTime;
+            local = new DateTime(local.Ticks / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond);
+            choices.Add(new("From here on", () => SetWhen(LogTimeRange.Write(local, entry.IsTimeOnly), To)));
+            choices.Add(new("Until here", () => SetWhen(From, LogTimeRange.Write(local, entry.IsTimeOnly) + (local.Millisecond == 0 ? ".000" : string.Empty))));
+            choices.Add(new("A minute before and after", () => SetWhen(LogTimeRange.Write(local - s_aroundTime, entry.IsTimeOnly), LogTimeRange.Write(local + s_aroundTime, entry.IsTimeOnly))));
+        }
+
+        choices.Add(new($"Only level {entry.Level}", () => Change(() =>
+        {
+            foreach (var level in Levels)
+            {
+                level.IsChecked = level.Level == entry.Level;
+            }
+        })));
+        choices.Add(new("Only messages like this one", () => ShowGroup(new LogGroup(LogGroups.KeyOf(entry), 1, entry, entry))));
+        if (!string.IsNullOrEmpty(entry.Category))
+        {
+            choices.Add(new($"Only source {entry.ShortCategory}", () => AddTerm("Category", entry.Category)));
+            choices.Add(new($"Without source {entry.ShortCategory}", () => AddTerm("-Category", entry.Category)));
+        }
+
+        if (entry.File is not null)
+        {
+            choices.Add(new($"Only file {entry.File}", () => AddTerm("File", entry.File)));
+        }
+
+        // A term is one line with no quotes: other values can't be asked for whole.
+        choices.AddRange(entry.Properties
+            .Where(p => p.Value.Length is > 0 and <= 200 && p.Key.Length > 0 && !p.Key.StartsWith('-') && !p.Key.Contains('=', StringComparison.Ordinal) && p.Value.AsSpan().IndexOfAny('"', '\r', '\n') < 0)
+            .Take(MostChoices)
+            .Select(p => new LogChoice($"Only {p.Key} = {(p.Value.Length > 50 ? p.Value[..50] + "…" : p.Value)}", () => AddTerm(p.Key, p.Value))));
+        return choices;
+    }
+
+    private void AddTerm(string key, string value)
+    {
+        var term = $"{key}=={value}";
+        term = term.Any(char.IsWhiteSpace) ? $"\"{term}\"" : term;
+        Change(() =>
+        {
+            Search = UseRegex ? term : Search.Contains(term, StringComparison.Ordinal) ? Search : $"{Search} {term}".TrimStart();
+            UseRegex = false;
+        });
+    }
+
+    /// <summary>What happened right before and after the picked event, also what the filter hides.</summary>
+    [RelayCommand]
+    private void ShowAround()
+    {
+        if (Selected is not { } picked)
+        {
+            return;
+        }
+
+        var ordered = LogOrder.Sort(_all, LogSort.Time, descending: false);
+        var at = 0;
+        while (at < ordered.Count && !ReferenceEquals(ordered[at], picked))
+        {
+            at++;
+        }
+
+        if (at == ordered.Count)
+        {
+            return;
+        }
+
+        View = LogView.Events;
+        IsAround = true;
+        var around = ordered.Skip(Math.Max(0, at - AroundEvents)).Take(Math.Min(at, AroundEvents) + 1 + AroundEvents).ToList();
+        if (SortBy == LogSort.Time && IsDescending)
+        {
+            around.Reverse();
+        }
+
+        SetEntries(around);
+        ShowPicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The list is another one: the view scrolls to the picked event, or to the first.</summary>
+    public event EventHandler? ShowPicked;
+
+    [RelayCommand]
+    private void LeaveAround()
+    {
+        IsAround = false;
+        Arrange();
+        ShowPicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void NextError() => GoToError(1);
+
+    [RelayCommand]
+    private void PreviousError() => GoToError(-1);
+
+    private void GoToError(int step)
+    {
+        if (!HasLog)
+        {
+            return;
+        }
+
+        View = LogView.Events;
+        var at = -1;
+        if (Selected is { } picked)
+        {
+            for (at = 0; at < Entries.Count && !ReferenceEquals(Entries[at], picked); at++)
+            {
+            }
+        }
+        else if (step < 0)
+        {
+            at = Entries.Count;
+        }
+
+        for (var i = at + step; i >= 0 && i < Entries.Count; i += step)
+        {
+            if (Entries[i].IsBad)
+            {
+                Selected = Entries[i];
+                ShowPicked?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+        }
+
+        Host.Notifier.ShowInfo(step > 0 ? "No more errors further down." : "No more errors further up.");
+    }
+
+    // ------------------------------------------------------------ the order
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TimeTitle), nameof(LevelTitle), nameof(SourceTitle))]
+    private LogSort _sortBy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TimeTitle), nameof(LevelTitle), nameof(SourceTitle))]
+    private bool _isDescending;
+
+    public string TimeTitle => Title("TIME", LogSort.Time);
+
+    public string LevelTitle => Title("LEVEL", LogSort.Level);
+
+    public string SourceTitle => Title("SOURCE", LogSort.Source);
+
+    private string Title(string name, LogSort sort) => SortBy != sort ? name : name + (IsDescending ? " ↓" : " ↑");
+
+    /// <summary>Orders by a column; by the same one again, the other way around.</summary>
+    [RelayCommand]
+    private void Sort(LogSort by)
+    {
+        (SortBy, IsDescending) = (by, by == SortBy && !IsDescending);
+        if (by == LogSort.Time)
+        {
+            SaveSettings();
+        }
+
+        IsAround = false;
+        Arrange();
+        ShowPicked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SaveSettings() => Host.Settings.Save(SettingsId, new LogViewerSettings
+    {
+        OutputTemplate = _savedTemplate,
+        NewestFirst = SortBy == LogSort.Time && IsDescending,
+    }, LogViewerJsonContext.Default.LogViewerSettings);
+
+    // ------------------------------------------------------------ the views
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsOverview), nameof(IsList))]
+    private LogView _view;
+
+    [ObservableProperty]
+    private LogTimeline? _timeline;
+
+    [ObservableProperty]
+    private IReadOnlyList<LogGroup> _groups = [];
+
+    [ObservableProperty]
+    private LogGroup? _selectedGroup;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProblemsTitle), nameof(HasProblems))]
+    private LogOverview? _overview;
+
+    public bool IsEvents
+    {
+        get => View == LogView.Events;
+        set => Choose(value, LogView.Events);
+    }
+
+    public bool IsRepeated
+    {
+        get => View == LogView.Repeated;
+        set => Choose(value, LogView.Repeated);
+    }
+
+    public bool IsOverview
+    {
+        get => View == LogView.Overview;
+        set => Choose(value, LogView.Overview);
+    }
+
+    /// <summary>One of the views with the events in it, which the filter is for.</summary>
+    public bool IsList => View != LogView.Overview;
+
+    public bool HasProblems => Overview is { Problems.Count: > 0 };
+
+    public string ProblemsTitle => Overview is not { } overview ? string.Empty
+        : overview.Problems.Count == 0 ? "No errors"
+        : $"{overview.Problems.Count:N0} different error{(overview.Problems.Count == 1 ? string.Empty : "s")}"
+            + (overview.NewProblems > 0 ? $", {overview.NewProblems:N0} only on the last day" : string.Empty);
+
+    private void Choose(bool chosen, LogView view)
+    {
+        if (chosen)
+        {
+            View = view;
+        }
+    }
+
+    partial void OnViewChanged(LogView value) => ShowView();
+
+    /// <summary>Works out what the open view shows; the others wait until they are looked at.</summary>
+    private void ShowView()
+    {
+        if (View == LogView.Repeated)
+        {
+            var key = SelectedGroup?.Key;
+            Groups = LogGroups.Of(_matches);
+            SelectedGroup = Groups.FirstOrDefault(g => g.Key == key);
+        }
+        else if (View == LogView.Overview)
+        {
+            Overview = LogOverview.Of(_all);
+        }
+    }
+
+    partial void OnSelectedGroupChanged(LogGroup? value)
+    {
+        if (value is not null)
+        {
+            Selected = value.Last;
+        }
+    }
+
+    [RelayCommand]
+    private void ShowGroup(LogGroup? group)
+    {
+        if (group is null)
+        {
+            return;
+        }
+
+        View = LogView.Events;
+        _group = group;
+        Refilter();
+    }
+
+    /// <summary>All the events of an error of the overview, which is of the whole log: also those the filter hid.</summary>
+    [RelayCommand]
+    private void ShowProblem(LogProblem? problem)
+    {
+        if (problem is not null)
+        {
+            ClearFilters();
+            ShowGroup(problem.Group);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowDay(LogDay? day)
+    {
+        if (day is not null)
+        {
+            View = LogView.Events;
+            ShowBetween(day.Day, day.Day.AddDays(1));
+        }
+    }
+
+    [RelayCommand]
+    private void ShowHour(LogHour? hour)
+    {
+        if (hour is not null)
+        {
+            View = LogView.Events;
+            ShowBetween(hour.Start, hour.Start.AddHours(1));
+        }
+    }
+
+    // ------------------------------------------------------------ several files, and folders
+
+    /// <summary>What is being read, while it is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsReading))]
+    private string _readingText = string.Empty;
+
+    public bool IsReading => ReadingText.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFolder))]
+    private IReadOnlyList<LogDays> _dayChoices = [];
+
+    [ObservableProperty]
+    private LogDays? _days;
+
+    public bool IsFolder => DayChoices.Count > 0;
+
+    /// <summary>The times typed are of days of the folder that weren't read: offers to.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissingDays))]
+    private string _missingDaysText = string.Empty;
+
+    public bool HasMissingDays => MissingDaysText.Length > 0;
+
+    private void LeaveFolder()
+    {
+        _reading?.Cancel();
+        _folderFiles = [];
+        DayChoices = [];
+        Days = null;
+        FindMissingDays(null);
+    }
+
+    [RelayCommand]
+    private async Task OpenFolderAsync()
+    {
+        if (await Host.Dialogs.PickFolderAsync("Open a folder with a log for each day").ConfigureAwait(true) is { } folder)
+        {
+            await OpenFolderAsync(folder).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Reads the last three days of the folder; <see cref="Days"/> then reads others.</summary>
+    internal async Task OpenFolderAsync(string folder)
+    {
+        IReadOnlyList<LogFile> files;
+        try
+        {
+            files = await Task.Run(() => LogFolder.List(folder)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't read the folder: " + ex.Message);
+            return;
+        }
+
+        if (files.Count == 0)
+        {
+            Host.Notifier.ShowError("No log files in that folder (.log, .txt, .json, .clef, .ndjson, .jsonl).");
+            return;
+        }
+
+        if (_disposed)
+        {
+            return;
+        }
+
+        _folderFiles = files;
+        _folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        var newest = files[0].Day;
+        var choices = new List<LogDays> { new(newest == DateOnly.FromDateTime(DateTime.Today) ? "Today" : "Last day", newest, newest) };
+        foreach (var days in (int[])[3, 7, LogFolder.MaxDays])
+        {
+            choices.Add(new($"Last {days} days", newest.AddDays(1 - days), newest));
+        }
+
+        choices.AddRange(files.GroupBy(f => f.Day).Take(100).Select(g => new LogDays(
+            $"{g.Key.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)} · {Sizes.Format(g.Sum(f => f.Size))}", g.Key, g.Key)));
+
+        // Without reading the choice before this one.
+        _quiet = true;
+        DayChoices = choices;
+        Days = choices[1];
+        _quiet = false;
+        await ReadDaysAsync(choices[1], LogView.Overview).ConfigureAwait(true);
+    }
+
+    private string _folderName = string.Empty;
+
+    partial void OnDaysChanged(LogDays? value)
+    {
+        if (value is not null && !_quiet)
+        {
+            _ = ReadDaysAsync(value);
+        }
+    }
+
+    private Task ReadDaysAsync(LogDays days, LogView? view = null)
+    {
+        var files = _folderFiles.Where(f => f.Day >= days.From && f.Day <= days.To).ToList();
+        return OpenTogetherAsync(() => files, _folderName, view ?? View);
+    }
+
+    private void FindMissingDays(LogTimeRange? range)
+    {
+        _missing = null;
+        if (range is { IsDaily: false } && Days is { } read && (range.From ?? range.To) is not null)
+        {
+            var from = range.From is { } start ? DateOnly.FromDateTime(start.LocalDateTime) : read.From;
+            var to = range.To is { } end ? DateOnly.FromDateTime(end.LocalDateTime.AddTicks(-1)) : read.To;
+            if ((from < read.From || to > read.To) && _folderFiles.Any(f => f.Day >= from && f.Day <= to && (f.Day < read.From || f.Day > read.To)))
+            {
+                from = to.DayNumber - from.DayNumber >= LogFolder.MaxDays ? to.AddDays(1 - LogFolder.MaxDays) : from;
+                _missing = new(from == to ? Day(from) : $"{Day(from)} to {Day(to)}", from, to);
+            }
+        }
+
+        MissingDaysText = _missing is null ? string.Empty : "Read " + _missing.Text;
+
+        static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    [RelayCommand]
+    private void ReadMissingDays()
+    {
+        if (_missing is { } days)
+        {
+            DayChoices = [.. DayChoices, days];
+            Days = days;
+        }
+    }
+
+    /// <summary>Reads several files as one log, by time.</summary>
+    private async Task OpenTogetherAsync(Func<IReadOnlyList<LogFile>> list, string source, LogView view = LogView.Events)
+    {
+        _reading?.Cancel();
+        using var reading = new CancellationTokenSource();
+        _reading = reading;
+        StopFollowing();
+        _load++; // What was still being read of another log stays out.
+        if (_all.Count > MostKeptWhileReading)
+        {
+            // Two logs this big at once would take gigabytes.
+            _files = [];
+            Load(new JsonLogResult([], 0, string.Empty), string.Empty);
+        }
+
+        ReadingText = $"Reading {source}...";
+        try
+        {
+            var template = _template;
+            var (files, set) = await Task.Run(() =>
+            {
+                var all = list();
+                return (all, LogSet.Read(all, template, MaxFile, reading.Token));
+            }, reading.Token).ConfigureAwait(true);
+            if (_disposed || reading.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _tail = null;
+            _pasted = null;
+            CanFollow = false;
+            Follow = false;
+            _files = files;
+            _textFormat = set.Format;
+            var count = set.Files.Count;
+            var format = set.Format is null ? JsonLogs.Describe(set.Entries) : "text logs";
+            _note = $" · {count:N0} file{(count == 1 ? string.Empty : "s")}"
+                + (set.LeftOut > 0 ? $" · only the newest {MaxFile / 1024 / 1024} MB: {set.LeftOut:N0} older file{(set.LeftOut == 1 ? " is" : "s are")} not here, or not whole" : string.Empty);
+            Load(new JsonLogResult(set.Entries, set.Skipped, format), source);
+            View = view;
+            if (set.Failed.Count > 0)
+            {
+                Host.Notifier.ShowError($"Couldn't read {set.Failed.Count:N0} of the files: {set.Failed[0]}");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another log was opened meanwhile.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't read the files: " + ex.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_reading, reading))
+            {
+                _reading = null;
+                ReadingText = string.Empty;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ out
+
+    /// <summary>Saves the events the list shows, as the log has them.</summary>
+    [RelayCommand]
+    private async Task SaveShownAsync()
+    {
+        if (Entries.Count == 0
+            || await Host.Dialogs.SaveFileAsync("Save the events shown", Entries[0].IsText ? "events.log" : "events.clef", [new FileFilter("Logs", ["*.log", "*.clef", "*.json", "*.txt"])]).ConfigureAwait(true) is not { } path)
+        {
+            return;
+        }
+
+        var open = _tail is { } tail ? [tail.Path] : _files.Select(f => f.Path);
+        if (open.Any(f => Path.GetFullPath(f).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
+        {
+            Host.Notifier.ShowError("That is the log that is open: pick another name, so it isn't lost.");
+            return;
+        }
+
+        try
+        {
+            var entries = Entries;
+            await File.WriteAllLinesAsync(path, entries.Select(e => e.Raw), new UTF8Encoding(false)).ConfigureAwait(true);
+            Host.Notifier.ShowInfo($"Saved {entries.Count:N0} events to {path}.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Host.Notifier.ShowError("Couldn't save: " + ex.Message);
+        }
+    }
+}

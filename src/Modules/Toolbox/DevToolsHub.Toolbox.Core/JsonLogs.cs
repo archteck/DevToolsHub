@@ -28,11 +28,24 @@ public sealed record LogEntry(
     IReadOnlyList<KeyValuePair<string, string>> Properties,
     string Raw)
 {
+    // A month of logs is over a million events, and this is only read for the picked one or to export: as UTF-8 it takes half.
+    private readonly byte[] _raw = Encoding.UTF8.GetBytes(Raw);
+
+    /// <summary>The event as the log has it.</summary>
+    public string Raw
+    {
+        get => Encoding.UTF8.GetString(_raw);
+        init => _raw = Encoding.UTF8.GetBytes(value);
+    }
+
     /// <summary>Read from a plain text log: <see cref="Raw"/> is its lines, not JSON.</summary>
     public bool IsText { get; init; }
 
     /// <summary>The log has the time of day and no date (Serilog's console format).</summary>
     public bool IsTimeOnly { get; init; }
+
+    /// <summary>The name of its file, when several are read together.</summary>
+    public string? File { get; init; }
 
     public string Time => Timestamp?.ToLocalTime().ToString(IsTimeOnly ? "HH:mm:ss.fff" : "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -68,11 +81,20 @@ public sealed record LogEntry(
 
 public sealed record JsonLogResult(IReadOnlyList<LogEntry> Entries, int SkippedLines, string Format);
 
-/// <summary>A filter on log entries: levels, text anywhere, and "Property=value" terms.</summary>
+/// <summary>A filter on log entries: levels, time, text anywhere, and "Property=value" terms ("Property==value" for all of it).</summary>
 public sealed record LogFilter(IReadOnlySet<LogLevel> Levels, string Text = "", bool OnlyExceptions = false)
 {
     /// <summary>The words of <see cref="Text"/>, split once and not again for every event.</summary>
     public IReadOnlyList<string> Terms { get; } = [.. JsonLogs.SplitTerms(Text)];
+
+    /// <summary>Only the events of this time; those without one are left out.</summary>
+    public LogTimeRange? When { get; init; }
+
+    /// <summary>Has to be found in the message, the exception, the source or a "Property=value".</summary>
+    public Regex? Pattern { get; init; }
+
+    /// <summary>Only the events of this group (see <see cref="LogGroups.KeyOf"/>).</summary>
+    public string? Group { get; init; }
 }
 
 /// <summary>
@@ -388,9 +410,28 @@ public static partial class JsonLogs
     [GeneratedRegex(@"\{\{|\}\}|\{[@$]?(?<name>[A-Za-z0-9_\.]+)(,[^}:]*)?(:[^}]*)?\}")]
     private static partial Regex Hole();
 
+    /// <summary>The events that fit the filter, in the order they are in.</summary>
+    public static List<LogEntry> Filter(IReadOnlyCollection<LogEntry> entries, LogFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        return entries.Count < 20_000
+            ? [.. entries.Where(e => Matches(e, filter))]
+            : [.. entries.AsParallel().AsOrdered().Where(e => Matches(e, filter))];
+    }
+
     public static bool Matches(LogEntry entry, LogFilter filter)
     {
         if (!filter.Levels.Contains(entry.Level) || (filter.OnlyExceptions && !entry.HasException))
+        {
+            return false;
+        }
+
+        if (filter.When is { } when && (entry.Timestamp is not { } time || !when.Contains(time)))
+        {
+            return false;
+        }
+
+        if (filter.Pattern is { } pattern && !Fits(entry, pattern))
         {
             return false;
         }
@@ -404,18 +445,26 @@ public static partial class JsonLogs
             if (equals > 0)
             {
                 // Property=value (value may be partial); also Category=... and Level=...
+                // Property==value has to be all of it: OrderId=1 is also 1017, OrderId==1 isn't.
                 var key = t[..equals];
-                var value = t[(equals + 1)..];
+                var whole = equals + 1 < t.Length && t[equals + 1] == '=';
+                var value = t[(equals + (whole ? 2 : 1))..];
                 hit = key.Equals("Category", StringComparison.OrdinalIgnoreCase) || key.Equals("SourceContext", StringComparison.OrdinalIgnoreCase)
-                    ? entry.Category?.Contains(value, StringComparison.OrdinalIgnoreCase) == true
-                    : entry.Properties.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && p.Value.Contains(value, StringComparison.OrdinalIgnoreCase));
+                    ? Same(entry.Category)
+                    : (key.Equals("File", StringComparison.OrdinalIgnoreCase) && Same(entry.File))
+                      || entry.Properties.Any(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && Same(p.Value));
+
+                bool Same(string? text) => whole
+                    ? value.Equals(text, StringComparison.OrdinalIgnoreCase)
+                    : text?.Contains(value, StringComparison.OrdinalIgnoreCase) == true;
             }
             else
             {
                 hit = entry.Message.Contains(t, StringComparison.OrdinalIgnoreCase)
                       || entry.Exception?.Contains(t, StringComparison.OrdinalIgnoreCase) == true
                       || entry.Category?.Contains(t, StringComparison.OrdinalIgnoreCase) == true
-                      || entry.Properties.Any(p => p.Value.Contains(t, StringComparison.OrdinalIgnoreCase));
+                      || entry.Properties.Any(p => p.Value.Contains(t, StringComparison.OrdinalIgnoreCase))
+                      || (IsTime(t) && entry.Time.Contains(t, StringComparison.Ordinal));
             }
 
             if (hit == negate)
@@ -424,8 +473,17 @@ public static partial class JsonLogs
             }
         }
 
-        return true;
+        return filter.Group is null || filter.Group == LogGroups.KeyOf(entry);
     }
+
+    /// <summary>Could the word be part of a time, such as 14:30 or 2026-12-23? Only then are the times written out to look.</summary>
+    private static bool IsTime(string term) => term.Length >= 4 && char.IsDigit(term[0]) && term.AsSpan().ContainsAny(':', '-') && term.All(c => char.IsDigit(c) || c is ':' or '-' or '.');
+
+    private static bool Fits(LogEntry entry, Regex pattern) =>
+        pattern.IsMatch(entry.Message)
+        || (entry.Exception is not null && pattern.IsMatch(entry.Exception))
+        || (entry.Category is not null && pattern.IsMatch(entry.Category))
+        || entry.Properties.Any(p => pattern.IsMatch(p.Key + "=" + p.Value));
 
     /// <summary>Words of a search, where "quoted text" stays one term.</summary>
     public static IEnumerable<string> SplitTerms(string text)
@@ -468,6 +526,11 @@ public static partial class JsonLogs
         if (entry.Category is not null)
         {
             sb.AppendLine(entry.Category);
+        }
+
+        if (entry.File is not null)
+        {
+            sb.AppendLine(entry.File);
         }
 
         sb.AppendLine().AppendLine(entry.Message);
