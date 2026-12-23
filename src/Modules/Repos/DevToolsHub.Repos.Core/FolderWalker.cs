@@ -11,8 +11,13 @@ public static class FolderWalker
     };
 
     /// <summary>The files under <paramref name="root"/> that <paramref name="wanted"/> accepts (by file name).</summary>
-    public static IEnumerable<string> Files(string root, Func<string, bool> wanted, int maxDepth = 12, CancellationToken cancellationToken = default)
+    public static IEnumerable<string> Files(string root, Func<string, bool> wanted, int maxDepth = 12, CancellationToken cancellationToken = default) =>
+        Files(root, wanted, SkippedFolders, maxDepth, cancellationToken);
+
+    /// <summary>The same, leaving out only the folders named in <paramref name="skipped"/>.</summary>
+    public static IEnumerable<string> Files(string root, Func<string, bool> wanted, IReadOnlySet<string> skipped, int maxDepth, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(skipped);
         ArgumentNullException.ThrowIfNull(wanted);
         var pending = new Stack<(string Path, int Depth)>();
         pending.Push((root, 0));
@@ -43,7 +48,7 @@ public static class FolderWalker
             foreach (var child in folders.OrderDescending(StringComparer.OrdinalIgnoreCase))
             {
                 var name = Path.GetFileName(child);
-                if (!SkippedFolders.Contains(name) && !IsLink(child))
+                if (!skipped.Contains(name) && !IsLink(child))
                 {
                     pending.Push((child, depth + 1));
                 }

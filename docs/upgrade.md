@@ -18,7 +18,7 @@ Every classic `.sln` under the workspace, with its projects, solution folders an
 
 What to change to move a repository to a newer .NET, such as `net8.0` to `net11.0`. Each repository shows the versions it is on and whether Microsoft still supports them.
 
-**Done for you** lists what the tool writes, each part with a tick: the target framework of the projects and of `Directory.Build.props`, the SDK of `global.json`, the Microsoft packages that follow the .NET version (EF Core, ASP.NET Core, Extensions), `dotnet-ef` in the tool manifest, the SDK version in pipelines and workflows, and the .NET images of Dockerfiles. **Find the newest** asks your feeds for the last patch. Every file shows as a diff first; all of them are written or none, with Undo.
+**Done for you** lists what the tool writes, each part with a tick: the target framework of the projects and of `Directory.Build.props`, the SDK of `global.json`, the Microsoft packages that follow the .NET version (EF Core, ASP.NET Core, Extensions), `dotnet-ef` in the tool manifest, the SDK version in pipelines and workflows, and the .NET images of Dockerfiles. **Find the newest** asks your feeds for the last patch. Every file shows as a diff first; all of them are written or none, with Undo. **Check it** then opens **Ready for a PR** at the repository, to build it and run its tests.
 
 **By hand** has the breaking changes from .NET 8 to 11 that touch this repository: the tool looks for the packages and the code each one is about, links to the lines, and to Microsoft's page. It is a short list of the ones that matter most in web apps, services and EF Core, and the complete lists are one click away. **Copy as a checklist** gives it all as Markdown for a work item.
 

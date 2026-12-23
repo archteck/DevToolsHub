@@ -280,7 +280,7 @@ public static partial class ReportGeneratorService
     /// Executa um processo lendo stdout e stderr em paralelo (evita deadlocks quando um dos buffers enche)
     /// e termina a árvore de processos se a operação for cancelada.
     /// </summary>
-    private static async Task<ProcessResult> RunProcessAsync(string file, IEnumerable<string> args,
+    internal static async Task<ProcessResult> RunProcessAsync(string file, IEnumerable<string> args,
         CancellationToken cancellationToken, string? workingDirectory = null)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -30,7 +30,14 @@ public enum PrCheckState
 }
 
 /// <summary>One thing to fix: where it is, and a link when there is a page about it.</summary>
-public sealed record PrFinding(string Title, string Detail, string? File = null, int? Line = null, bool IsWarning = false, string? Link = null);
+public sealed record PrFinding(string Title, string Detail, string? File = null, int? Line = null, bool IsWarning = false, string? Link = null)
+{
+    /// <summary>The package whose version a project of the repository sets, so NuGet packages can update it.</summary>
+    public string? PackageId { get; init; }
+
+    /// <summary>The project whose user secrets are the place for the value.</summary>
+    public string? SecretsProject { get; init; }
+}
 
 public sealed record PrCheckResult(PrCheckKind Kind, PrCheckState State, string Summary)
 {
@@ -48,13 +55,19 @@ public sealed record PrCheckRequest(string Repository, string? Target, string Co
 /// <summary>Where the repository is: its branch, and the files that aren't committed (relative, with forward slashes).</summary>
 public sealed record PrWorkTree(GitStatus Status, IReadOnlyDictionary<string, string> Uncommitted);
 
+/// <summary>What <c>dotnet format</c> did.</summary>
+/// <param name="Written">The files it changed, to undo them; null when it changed none.</param>
+/// <param name="LastLine">The last line it wrote: why, when it failed.</param>
+public sealed record FormatFix(bool Success, bool Stopped, FileBatch? Written, string LastLine, string Output);
+
 /// <summary>The results, and the files of the repository that changed while the checks ran.</summary>
 public sealed record PrCheckReport(IReadOnlyList<PrCheckResult> Results, IReadOnlyList<string> ChangedFiles);
 
 /// <summary>
 /// Runs on one repository what a pull request build usually does: build, tests, <c>dotnet format --verify-no-changes</c>,
-/// packages with known vulnerabilities and forgotten secrets. It only reads the code: nothing is fixed, committed or
-/// pushed. bin and obj change, as in any build.
+/// packages with known vulnerabilities and forgotten secrets. A check only reads the code: nothing is fixed, committed or
+/// pushed. bin and obj change, as in any build. <see cref="FixFormatAsync"/> is the one thing here that writes to the
+/// code, and only runs when the user asks for it.
 /// </summary>
 public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
 {
@@ -63,6 +76,9 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
     private const int MaxFindings = 500;
     private static readonly TimeSpan s_gitTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan s_commandTimeout = TimeSpan.FromMinutes(30);
+
+    // Unlike a scan, this can't leave out a folder that is only usually not code, such as "Packages".
+    private static readonly HashSet<string> s_notCode = new(StringComparer.OrdinalIgnoreCase) { ".git", "bin", "obj", "node_modules" };
 
     private readonly DotnetStream _dotnet = dotnet;
     private readonly TrackedFiles _tracked = new(git);
@@ -131,6 +147,61 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
         return new PrCheckReport([.. run.Results.OrderBy(r => r.Kind)], changed);
     }
 
+    /// <summary>
+    /// Runs <c>dotnet format</c> on the solution the check used. Files it changes can be put back with the batch, also when
+    /// it failed or was stopped halfway.
+    /// </summary>
+    /// <param name="listed">The files the check found, in case one is outside the repository's folder.</param>
+    public async Task<FormatFix> FixFormatAsync(string repository, string target, IEnumerable<string> listed, Action<string>? onLine = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+        var before = await Task.Run(() => ReadCode(repository, listed, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var lines = new List<string>();
+        string[] arguments = ["format", target, "--no-restore", "--verbosity", "normal"];
+        var exitCode = -1;
+        var stopped = false;
+        try
+        {
+            exitCode = await _dotnet.StreamAsync(Path.GetDirectoryName(target), arguments, s_commandTimeout, (line, _) =>
+            {
+                if (lines.Count < MaxLines)
+                {
+                    lines.Add(line);
+                }
+
+                onLine?.Invoke(line);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            stopped = true;
+        }
+
+        var output = new CommandOutput(exitCode, lines, CommandLine(arguments));
+        var written = await Task.Run(() => FileBatch.FromChanged(before), CancellationToken.None).ConfigureAwait(false);
+        return new FormatFix(output.Success, stopped, written, output.LastLine, output.Shown);
+    }
+
+    /// <summary>The code dotnet format may write to, as it is now: not every rule says beforehand which files it touches.</summary>
+    private static Dictionary<string, byte[]> ReadCode(string repository, IEnumerable<string> listed, CancellationToken cancellationToken)
+    {
+        var code = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        foreach (var path in FolderWalker.Files(repository, n => HasExtension(n, ".cs") || HasExtension(n, ".vb"), s_notCode, int.MaxValue, cancellationToken)
+                     .Concat(listed.Select(Path.GetFullPath).Where(File.Exists)))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!code.ContainsKey(path))
+            {
+                code.Add(path, File.ReadAllBytes(path));
+            }
+        }
+
+        return code;
+    }
+
+    private static string CommandLine(IEnumerable<string> arguments) =>
+        "dotnet " + string.Join(' ', arguments.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a));
+
     /// <summary>Everything ticked was checked, and nothing has to be fixed.</summary>
     public static bool IsReady(IReadOnlyCollection<PrCheckResult> results)
     {
@@ -190,7 +261,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
                 {
                     Findings = [.. counted.Select(f => new PrFinding(f.What, $"{f.Name}: {f.MaskedValue}. " + (f.TrackedByGit == true
                         ? "If it was ever pushed, change it: it stays in the history."
-                        : "The file is new: take the value out before you add it."), f.File, f.Line)).Take(MaxFindings)],
+                        : "The file is new: take the value out before you add it."), f.File, f.Line) { SecretsProject = SecretScanner.SecretsProjectOf(f.File) }).Take(MaxFindings)],
                 };
         }
 
@@ -389,8 +460,8 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
             }
 
             var findings = report.Packages.Select(p => new PrFinding($"{p.Id} {p.Version} · {p.Severity}",
-                $"{(p.IsTransitive ? "Comes with another package in" : "In")} {string.Join(", ", p.Projects)}." + (p.Advisories.Count > 1 ? $" {p.Advisories.Count} advisories." : string.Empty),
-                Link: p.Advisories.Count > 0 ? p.Advisories[0] : null)).ToList();
+                $"{(p.IsTransitive ? "Comes with another package in" : "In")} {string.Join(", ", p.Projects)}.{(p.IsTransitive ? " No project sets its version: update the package that brings it." : string.Empty)}" + (p.Advisories.Count > 1 ? $" {p.Advisories.Count} advisories." : string.Empty),
+                Link: p.Advisories.Count > 0 ? p.Advisories[0] : null) { PackageId = p.IsTransitive ? null : p.Id }).ToList();
             if (findings.Count > 0)
             {
                 return new PrCheckResult(PrCheckKind.Packages, PrCheckState.Failed, $"{Count(findings.Count, "package")} with a known vulnerability.")
@@ -443,7 +514,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
                 lines.Add(line);
                 onLine?.Invoke(line);
             }, cancellationToken).ConfigureAwait(false);
-            return new CommandOutput(exitCode, lines, "dotnet " + string.Join(' ', arguments.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
+            return new CommandOutput(exitCode, lines, CommandLine(arguments));
         }
     }
 
@@ -454,7 +525,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
         /// <summary>dotnet isn't installed, or ran out of time.</summary>
         public bool CouldNotRun => ExitCode == -1;
 
-        public string LastLine => Lines.Reverse().FirstOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? $"dotnet ended with code {ExitCode}.";
+        public string LastLine => PrCheckOutput.Reason(Lines, ExitCode);
 
         public string Shown => $"> {Command}\n" + (Lines.Count > ShownLines ? $"(the last {ShownLines} lines)\n" : string.Empty) + string.Join('\n', Lines.TakeLast(ShownLines));
     }

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
 using DevToolsHub.Repos.Core;
 
@@ -23,6 +24,11 @@ public sealed class SecretRowViewModel(SecretFinding finding, string root)
     public string Folder => Path.GetDirectoryName(Finding.File) ?? root;
 
     public string Name => Finding.Name;
+
+    /// <summary>The project whose user secrets are the place for the value; null when there is none.</summary>
+    public string? SecretsProject { get; } = SecretScanner.SecretsProjectOf(finding.File);
+
+    public bool CanMoveToSecrets => SecretsProject is not null;
 
     public string What => Finding.What;
 
@@ -103,6 +109,10 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
             ? "Nothing found: no password, key or token in the appsettings, .config, .env and launchSettings files."
             : $"{_all.Count} possible secret(s) in {files} file(s); {inGit} in files that git keeps. Values are masked.";
     }
+
+    [RelayCommand]
+    private Task OpenSecretsAsync() => Selected is { SecretsProject: { } project } row
+        ? Host.Tools.OpenAsync(new ToolTarget("user-secrets", row.Finding.Repository ?? row.Folder, project)) : Task.CompletedTask;
 
     private void ApplyFilter()
     {

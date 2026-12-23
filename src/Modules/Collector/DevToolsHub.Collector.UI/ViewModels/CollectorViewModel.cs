@@ -8,6 +8,12 @@ using DevToolsHub.Collector.Core.ViewModels;
 
 namespace DevToolsHub.Collector.UI.ViewModels;
 
+/// <summary>A test project without a coverage package that works, and the ones that can be added to it.</summary>
+public sealed record CoverageProblem(ProjectModel Project, string Text, IReadOnlyList<string> Packages)
+{
+    public bool CanAdd => Packages.Count > 0 && Project.FullPath is not null;
+}
+
 public partial class CollectorViewModel : ViewModelBase, IDisposable
 {
     private static readonly FileFilter[] s_solutionFiles = [new("Solution files", ["*.sln", "*.slnx"])];
@@ -16,6 +22,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
 
     private readonly ISelectionService _selectionService;
     private readonly IReportGeneratorService _reportGeneratorService;
+    private readonly IPackageAdder _packageAdder;
     private CancellationTokenSource? _operationCts;
 
     [ObservableProperty] private string? _solutionPath;
@@ -31,6 +38,7 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTestProjects))]
     [NotifyPropertyChangedFor(nameof(HasNoTestProjects))]
+    [NotifyPropertyChangedFor(nameof(MissingCoverlet))]
     [NotifyPropertyChangedFor(nameof(MissingCoverletText))]
     [NotifyPropertyChangedFor(nameof(HasMissingCoverlet))]
     [NotifyPropertyChangedFor(nameof(CoverageSummaryText))]
@@ -50,20 +58,68 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
 
     partial void OnRunnerModeChanged(TestRunnerMode value) => OnPropertyChanged(nameof(RunnerModeText));
 
-    /// <summary>One line per test project whose coverage package can't work with the runner mode.</summary>
-    public string MissingCoverletText
-    {
-        get
-        {
-            var problems = TestProjects
-                .Where(p => p.IsTestProject && p.HasCoverageSetupError)
-                .Select(p => $"{p.Name}: {p.CoverageSetupError}")
-                .ToList();
-            return string.Join(Environment.NewLine, problems);
-        }
-    }
+    /// <summary>The test projects whose coverage package can't work with the runner mode, or that have none.</summary>
+    public IReadOnlyList<CoverageProblem> MissingCoverlet =>
+    [
+        .. TestProjects.Where(p => p.IsTestProject && p.HasCoverageSetupError)
+            .Select(p => new CoverageProblem(p, $"{p.Name}: {p.CoverageSetupError}", CoveragePlanner.PackagesToAdd(p.CoverageTools, RunnerMode))),
+    ];
 
-    public bool HasMissingCoverlet => !string.IsNullOrEmpty(MissingCoverletText);
+    /// <summary>One line for each of them.</summary>
+    public string MissingCoverletText => string.Join(Environment.NewLine, MissingCoverlet.Select(p => p.Text));
+
+    public bool HasMissingCoverlet => MissingCoverlet.Count > 0;
+
+    /// <summary>Asks which package, adds it with dotnet and reads the solution again.</summary>
+    [RelayCommand]
+    private async Task AddCoveragePackageAsync(CoverageProblem? problem)
+    {
+        if (problem is not { CanAdd: true, Project.FullPath: { } path } || IsBusy || SolutionPath is not { } solution)
+        {
+            return;
+        }
+
+        var choice = await _host.Dialogs.ChooseAsync("Add a coverage package?",
+            $"Adds the newest stable version of the package you pick to {problem.Project.Name}, from its feeds, and restores it. These work with the way its tests run. The version goes in Directory.Packages.props if the repository keeps them there. Nothing is committed.",
+            [.. problem.Packages, "Cancel"], defaultIndex: problem.Packages.Count);
+        if (choice < 0 || choice >= problem.Packages.Count)
+        {
+            return;
+        }
+
+        var package = problem.Packages[choice];
+        string? error;
+        try
+        {
+            var cancellationToken = BeginCancelableOperation();
+            IsBusy = true;
+            StatusMessage = $"Adding {package} to {problem.Project.Name}...";
+            error = await _packageAdder.AddAsync(path, package, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Operation canceled.";
+            return;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+            EndCancelableOperation();
+        }
+
+        if (error is not null)
+        {
+            StatusMessage = $"{package} wasn't added: {error}";
+            return;
+        }
+
+        await LoadSolutionAsync(solution);
+        StatusMessage = $"Added {package} to {problem.Project.Name}.";
+    }
 
     public string CoverageSummaryText
     {
@@ -102,12 +158,14 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
     public CollectorViewModel(
         IToolHost host,
         ISelectionService? selectionService = null,
-        IReportGeneratorService? reportGeneratorService = null)
+        IReportGeneratorService? reportGeneratorService = null,
+        IPackageAdder? packageAdder = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
         _selectionService = selectionService ?? new SelectionService();
         _reportGeneratorService = reportGeneratorService ?? new ReportGeneratorServiceWrapper();
+        _packageAdder = packageAdder ?? new DotnetPackageAdder();
         SolutionPath = "Please select a solution file (.sln/.slnx)";
     }
 
@@ -160,18 +218,20 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
 
             // Atribuições em thread da UI
             CurrentSolution = parsed;
-            TestProjects = new ObservableCollection<ProjectModel>(parsed.TestProjects);
-
             // Aplica estados desmarcados guardados por solução
             RunnerMode = CoveragePlanner.DetectRunnerMode(path);
-            foreach (var project in TestProjects)
+            foreach (var project in parsed.TestProjects)
             {
                 project.ApplyDeselectionStates(SolutionPath!, _selectionService);
                 project.ApplyRunnerMode(RunnerMode);
             }
 
+            // Only now: a project doesn't tell the view when these change.
+            TestProjects = new ObservableCollection<ProjectModel>(parsed.TestProjects);
+
             LoadCoverageHistory();
 
+            OnPropertyChanged(nameof(MissingCoverlet));
             OnPropertyChanged(nameof(MissingCoverletText));
             OnPropertyChanged(nameof(HasMissingCoverlet));
 

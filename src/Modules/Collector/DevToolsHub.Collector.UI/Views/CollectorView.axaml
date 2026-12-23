@@ -109,7 +109,18 @@
             </Border>
 
             <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasMissingCoverlet}">
-                <TextBlock Text="{Binding MissingCoverletText}" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding MissingCoverlet}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CoverageProblem">
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanAdd}"
+                                        Command="{Binding $parent[ItemsControl].((vm:CollectorViewModel)DataContext).AddCoveragePackageCommand}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="Asks which one, then adds it with dotnet add package">Add the package...</Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Border>
             <Border DockPanel.Dock="Top" Classes="Banner" Margin="0,0,0,12" IsVisible="{Binding HasCoverageSummary}"
                     Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">

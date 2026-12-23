@@ -356,10 +356,127 @@ public sealed class PrCheckerTests : IDisposable
         Assert.Equal("To fix before the pull request: formatting. Not checked: tests.", vm.Verdict);
         Assert.Equal(PrCheckKind.Format, vm.Selected.Kind);
         Assert.Equal("Price.cs:4", Assert.Single(vm.Selected.Findings).Place);
-        Assert.True(vm.CanCopyFormat);
+        Assert.True(vm.CanFixFormat);
 
         await vm.CopyReportCommand.ExecuteAsync(null);
         Assert.Contains("- Price.cs:4 Price.cs: 1 place", await host.Clipboard.GetTextAsync(), StringComparison.Ordinal);
+    }
+
+    private const string Messy = "class Price\n{\n        int Value;\n}\n";
+    private const string Tidy = "class Price\n{\n    int Value;\n}\n";
+
+    /// <summary>A repository with a file to format; dotnet format writes it when it is told to.</summary>
+    private async Task<(PrCheckViewModel Vm, TestHost.Answers Dialogs, TestHost.OpenedTools Opened, string File)> UnformattedAsync(Action<string>? fix = null)
+    {
+        var file = _temp.Write("shop/Price.cs", Messy);
+        _cli.Answer = arguments =>
+        {
+            if (arguments[0] != "format")
+            {
+                return arguments[0] switch { "test" => (0, "Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3, Duration: 9 ms - Shop.Tests.dll (net10.0)"), "list" => (0, NoneVulnerable), _ => (0, string.Empty) };
+            }
+
+            if (!arguments.Contains("--verify-no-changes"))
+            {
+                (fix ?? (f => File.WriteAllText(f, Tidy)))(file);
+                return (0, "Formatted 1 of 2 files.");
+            }
+
+            return File.ReadAllText(file) == Tidy ? (0, string.Empty) : (2, $"{file}(3,1): error WHITESPACE: Fix. [x.csproj]");
+        };
+        var host = TestHost.Answering(out var dialogs, out var opened);
+        host.Workspace.SetFolder(_temp.Root);
+        var vm = new PrCheckViewModel(host, new PrChecker(_git, _cli), () => []);
+        await vm.StartAsync();
+        await vm.Loading;
+        await vm.RunCommand.ExecuteAsync(null);
+        return (vm, dialogs, opened, file);
+    }
+
+    [Fact]
+    public async Task The_formatting_is_fixed_after_asking_and_only_it_is_checked_again()
+    {
+        var (vm, dialogs, _, file) = await UnformattedAsync();
+        Assert.True(vm.CanFixFormat);
+        _git.Answer = (_, arguments) => new GitResult(0, arguments.Contains("-z") ? " M Price.cs\0" : string.Empty, string.Empty);
+        dialogs.Answer = 1;
+        _cli.Calls.Clear();
+        await vm.FixFormatCommand.ExecuteAsync(null);
+        Assert.Empty(_cli.Calls);
+        Assert.Contains("Format 1 file?", Assert.Single(dialogs.Asked), StringComparison.Ordinal);
+        Assert.Contains("It has changes that aren't committed", dialogs.Asked[0], StringComparison.Ordinal);
+        Assert.Equal(Messy, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+
+        dialogs.Answer = 0;
+        await vm.FixFormatCommand.ExecuteAsync(null);
+        Assert.Equal([$"format {_solution} --no-restore --verbosity normal", $"restore {_solution} -p:RestoreLockedMode=true", $"format {_solution} --verify-no-changes --no-restore"], _cli.Calls);
+        Assert.Equal(Tidy, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+        Assert.Equal(PrCheckState.Passed, vm.Checks.Single(c => c.Kind == PrCheckKind.Format).State);
+        Assert.Contains("Formatted 1 of 2 files.", vm.Checks.Single(c => c.Kind == PrCheckKind.Format).Output, StringComparison.Ordinal);
+        Assert.Equal([PrCheckKind.Build, PrCheckKind.Tests], vm.Checks.Where(c => c.IsStale).Select(c => c.Kind));
+        Assert.Equal(("Nothing to fix, but build, tests ran on the code from before: press Check once more.", "warn"), (vm.Verdict, vm.VerdictClass));
+        Assert.False(vm.CanFixFormat);
+        Assert.True(vm.CanUndoFormat);
+
+        await vm.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(Messy, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+        Assert.True(vm.CanFixFormat);
+        Assert.DoesNotContain(vm.Checks, c => c.IsStale);
+        Assert.Equal("To fix before the pull request: formatting.", vm.Verdict);
+
+        await vm.FixFormatCommand.ExecuteAsync(null);
+        await vm.RunCommand.ExecuteAsync(null);
+        Assert.Equal("Ready for the pull request.", vm.Verdict);
+    }
+
+    [Fact]
+    public async Task What_has_no_automatic_fix_stays_in_the_list()
+    {
+        var (vm, _, _, _) = await UnformattedAsync(_ => { });
+        await vm.FixFormatCommand.ExecuteAsync(null);
+        Assert.False(vm.CanFixFormat);
+        Assert.True(vm.ShowsFormat);
+        Assert.Contains("no automatic fix", vm.FormatHint, StringComparison.Ordinal);
+        Assert.Single(vm.Selected.Findings);
+        Assert.False(vm.CanUndo);
+        Assert.DoesNotContain(vm.Checks, c => c.IsStale);
+    }
+
+    [Fact]
+    public async Task Stopping_the_formatting_keeps_an_undo_for_what_it_wrote()
+    {
+        var (vm, _, _, file) = await UnformattedAsync();
+        var block = _cli.Block = new TaskCompletionSource();
+        var fix = vm.FixFormatCommand.ExecuteAsync(null);
+        await block.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(file, Tidy, TestContext.Current.CancellationToken);
+        vm.StopCommand.Execute(null);
+        await fix.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(vm.CanRun);
+        Assert.True(vm.CanUndoFormat);
+        await vm.UndoCommand.ExecuteAsync(null);
+        Assert.Equal(Messy, await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Findings_open_the_tool_that_fixes_them()
+    {
+        var project = _temp.Write("shop/src/Api/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
+        var settings = _temp.Write("shop/src/Api/appsettings.json", """{ "Payments": { "ApiKey": "correct-horse-99-battery" } }""");
+        var before = await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken);
+        _git.Answer = (_, arguments) => new GitResult(0, arguments[0] == "ls-files" ? "src/Api/appsettings.json\0" : string.Empty, string.Empty);
+        var (vm, _, opened, _) = await UnformattedAsync();
+        _cli.Answer = arguments => arguments[0] == "list" ? (0, VulnerableJson) : (0, string.Empty);
+        await vm.RunCommand.ExecuteAsync(null);
+
+        var packages = vm.Checks.Single(c => c.Kind == PrCheckKind.Packages).Findings;
+        Assert.Contains(packages, f => f.Finding.PackageId is null && f.Detail.Contains("update the package that brings it", StringComparison.Ordinal));
+        await vm.UpdatePackageCommand.ExecuteAsync(packages.Single(f => f.Finding.PackageId is not null));
+        var secret = Assert.Single(vm.Checks.Single(c => c.Kind == PrCheckKind.Secrets).Findings);
+        await vm.OpenSecretsCommand.ExecuteAsync(secret);
+
+        Assert.Equal([new Abstractions.ToolTarget("nuget-packages", _repo, "Newtonsoft.Json"), new Abstractions.ToolTarget("user-secrets", _repo, project)], opened.Targets);
+        Assert.Equal(before, await File.ReadAllTextAsync(settings, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -400,7 +517,7 @@ public sealed class PrCheckerTests : IDisposable
         }
     }
 
-    private sealed class FakeCli : DotnetStream
+    internal sealed class FakeCli : DotnetStream
     {
         public List<string> Calls { get; } = [];
 

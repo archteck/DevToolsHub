@@ -12,6 +12,51 @@ internal static class TestHost
     /// <summary>A host whose settings file is a new path in the temp folder (written only if a tool saves).</summary>
     public static ToolHost Memory() => Create(Path.Combine(Path.GetTempPath(), $"devtoolshub-test-{Guid.NewGuid():N}.json"));
 
+    /// <summary>A host that answers what the tools ask, and keeps where they sent the user.</summary>
+    public static ToolHost Answering(out Answers dialogs, out OpenedTools opened, int answer = 0)
+    {
+        dialogs = new Answers { Answer = answer };
+        opened = new OpenedTools();
+        var settings = new HubSettingsStore(Path.Combine(Path.GetTempPath(), $"devtoolshub-test-{Guid.NewGuid():N}.json"));
+        return new ToolHost(settings, dialogs, new MemoryClipboard(), new ListNotifier(), new FakeShortcuts(), tools: opened);
+    }
+
+    public sealed class OpenedTools : IToolOpener
+    {
+        public List<ToolTarget> Targets { get; } = [];
+
+        public Task OpenAsync(ToolTarget target)
+        {
+            Assert.Contains(ModuleCatalog.All, m => m.Id == target.ToolId);
+            Targets.Add(target);
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Presses the button <see cref="Answer"/> of every question, and keeps what was asked.</summary>
+    public sealed class Answers : IDialogService
+    {
+        private readonly NoDialogs _none = new();
+
+        public int Answer { get; set; }
+
+        public List<string> Asked { get; } = [];
+
+        public Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null) => _none.OpenFileAsync(title, filters);
+
+        public Task<string?> SaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileFilter>? filters = null) => _none.SaveFileAsync(title, suggestedFileName, filters);
+
+        public Task<string?> PickFolderAsync(string title, string? startFolder = null) => _none.PickFolderAsync(title, startFolder);
+
+        public Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> buttons, int defaultIndex = 0, int accentIndex = 0)
+        {
+            Asked.Add($"{title} {message} [{string.Join(", ", buttons)}]");
+            return Task.FromResult(Answer);
+        }
+
+        public Task<bool> OpenInSystemAsync(string path) => _none.OpenInSystemAsync(path);
+    }
+
     public static ToolHost Create(ISettingsStore store, INotifier? notifier = null) =>
         new(store, new NoDialogs(), new MemoryClipboard(), notifier ?? new ListNotifier(), new FakeShortcuts());
 

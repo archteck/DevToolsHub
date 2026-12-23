@@ -43,9 +43,41 @@ public sealed class HttpFileViewModelTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
+    private readonly PrCheckerTests.FakeCli _dotnet = new();
+
+    [Fact]
+    public async Task The_development_certificate_is_trusted_only_after_asking()
+    {
+        var vm = await OpenAsync();
+        _sender.Error = new HttpSendException("Couldn't connect");
+        await vm.SendCommand.ExecuteAsync(null);
+        Assert.False(vm.CanTrustCertificate);
+
+        _sender.Error = new HttpSendException("The certificate isn't trusted") { IsUntrustedLocalhost = true };
+        await vm.SendCommand.ExecuteAsync(null);
+        Assert.True(vm.CanTrustCertificate);
+
+        var answer = 1;
+        vm.Ask = (_, message, _) =>
+        {
+            Assert.Contains("browsers included", message, StringComparison.Ordinal);
+            return Task.FromResult(answer);
+        };
+        await vm.TrustCertificateCommand.ExecuteAsync(null);
+        Assert.Empty(_dotnet.Calls);
+        Assert.True(vm.CanTrustCertificate);
+
+        answer = 0;
+        await vm.TrustCertificateCommand.ExecuteAsync(null);
+        Assert.Equal(["dev-certs https --trust"], _dotnet.Calls);
+        Assert.False(vm.CanTrustCertificate);
+        Assert.Contains("trusted now", vm.ProblemText, StringComparison.Ordinal);
+        Assert.False(vm.IsSending);
+    }
+
     private HttpFileViewModel CreateViewModel() =>
         new(TestHost.Create(Path.Combine(_temp.Root, "settings.json")), _sender,
-            new SecretResolver(Path.Combine(_temp.Root, "usersecrets")), Path.Combine(_temp.Root, "no-legacy.json"))
+            new SecretResolver(Path.Combine(_temp.Root, "usersecrets")), Path.Combine(_temp.Root, "no-legacy.json"), _dotnet)
         {
             Ask = null,
         };

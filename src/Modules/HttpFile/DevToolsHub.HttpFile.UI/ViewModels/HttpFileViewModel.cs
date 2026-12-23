@@ -9,6 +9,8 @@ using DevToolsHub.HttpFile.Core.Services;
 using DevToolsHub.HttpFile.Core.Services.OpenApi;
 using DevToolsHub.Controls.Syntax;
 using DevToolsHub.HttpFile.UI.Services;
+using DotnetCli = DevToolsHub.DotnetEnv.Core.Services.DotnetCli;
+using IDotnetCli = DevToolsHub.DotnetEnv.Core.Services.IDotnetCli;
 
 namespace DevToolsHub.HttpFile.UI.ViewModels;
 
@@ -20,6 +22,7 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
     private readonly SettingsStore _settingsStore;
     private readonly IHttpSender _sender;
     private readonly SecretResolver _secrets;
+    private readonly IDotnetCli _dotnet;
     private readonly ExchangeStore _exchanges = new();
     private AppSettings _settings = new();
     private LoadedHttpFile? _file;
@@ -32,13 +35,15 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
 
     private bool _initialized;
 
-    public HttpFileViewModel(IToolHost host, IHttpSender sender, SecretResolver? secrets = null, string? legacySettingsPath = null)
+    public HttpFileViewModel(IToolHost host, IHttpSender sender, SecretResolver? secrets = null, string? legacySettingsPath = null,
+        IDotnetCli? dotnet = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
         _settingsStore = new SettingsStore(host.Settings, legacySettingsPath);
         Ask = (title, message, buttons) => host.Dialogs.ChooseAsync(title, message, buttons);
         _sender = sender;
+        _dotnet = dotnet ?? new DotnetCli();
         _secrets = secrets ?? new SecretResolver();
     }
 
@@ -92,6 +97,9 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
     [ObservableProperty] private string _requestText = string.Empty;
     [ObservableProperty] private string? _problemText;
     [ObservableProperty] private string? _warningText;
+
+    /// <summary>The request failed because localhost's certificate isn't trusted.</summary>
+    [ObservableProperty] private bool _canTrustCertificate;
     [ObservableProperty] private string _responseTitle = string.Empty;
 
     public bool HasFile => FilePath is not null;
@@ -693,6 +701,7 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         {
             _exchanges.Record(FilePath, block.Name, new Exchange(prepared, null, ex.Message, DateTimeOffset.Now));
             ProblemText = ex.Message;
+            CanTrustCertificate = ex.IsUntrustedLocalhost;
             ResponseStatus = "Failed";
             ResponseIsBad = true;
             StatusMessage = "The request failed.";
@@ -701,6 +710,54 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         {
             StatusMessage = "Cancelled.";
             ResponseStatus = "Cancelled";
+        }
+        finally
+        {
+            IsSending = false;
+            IsBusy = false;
+            _sendCts = null;
+        }
+    }
+
+    /// <summary>
+    /// <c>dotnet dev-certs https --trust</c>, after asking: it changes the certificates of this user, so it never runs by itself.
+    /// </summary>
+    [RelayCommand]
+    private async Task TrustCertificateAsync()
+    {
+        if (!CanTrustCertificate || IsSending || Ask is null
+            || await Ask("Trust the development certificate?",
+                "Runs dotnet dev-certs https --trust: programs of your user, browsers included, will trust the certificate ASP.NET Core uses for https on this computer. The system may ask you too. It doesn't help when the app on localhost uses another certificate.",
+                ["Trust it", "Cancel"]) != 0)
+        {
+            return;
+        }
+
+        using var running = new CancellationTokenSource();
+        _sendCts = running;
+        IsSending = true;
+        IsBusy = true;
+        StatusMessage = "Trusting the development certificate...";
+        var lines = new List<string>();
+        try
+        {
+            var exitCode = await _dotnet.StreamAsync(null, ["dev-certs", "https", "--trust"], TimeSpan.FromMinutes(5), (line, _) => lines.Add(line), running.Token);
+            if (exitCode == 0)
+            {
+                CanTrustCertificate = false;
+                ProblemText = "The development certificate is trusted now: send the request again.";
+                StatusMessage = "Trusted the development certificate.";
+            }
+            else
+            {
+                var why = string.Join(Environment.NewLine, lines.Where(l => !string.IsNullOrWhiteSpace(l)).TakeLast(6));
+                ProblemText = "The certificate wasn't trusted." + (why.Length > 0 ? Environment.NewLine + why : string.Empty);
+                StatusMessage = "The certificate wasn't trusted.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Cancelled.";
         }
         finally
         {
@@ -750,6 +807,7 @@ public sealed partial class HttpFileViewModel : ViewModelBase, IDisposable, IClo
         ResponseBody = string.Empty;
         RequestText = string.Empty;
         ProblemText = null;
+        CanTrustCertificate = false;
         WarningText = null;
         ResponseIsGood = ResponseIsBad = false;
         ResponseHeaders.Clear();

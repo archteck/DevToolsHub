@@ -137,6 +137,19 @@ public static class CoveragePlanner
         return CoverageTool.None;
     }
 
+    /// <summary>
+    /// The packages that would make coverage work, the best first. None when the project has one for the other runner: that
+    /// is a choice between runners, not a missing package.
+    /// </summary>
+    public static IReadOnlyList<string> PackagesToAdd(IReadOnlySet<CoverageTool> available, TestRunnerMode mode)
+    {
+        ArgumentNullException.ThrowIfNull(available);
+        return available.Count > 0 ? []
+            : mode == TestRunnerMode.MicrosoftTestingPlatform
+                ? [DisplayName(CoverageTool.CoverletMtp), DisplayName(CoverageTool.MicrosoftCodeCoverage)]
+                : [DisplayName(CoverageTool.CoverletCollector), DisplayName(CoverageTool.CoverletMsBuild)];
+    }
+
     /// <summary>Builds the dotnet test arguments for the chosen tool.</summary>
     /// <param name="includeNamespaces">Namespaces to keep (empty = all).</param>
     /// <param name="excludeNamespaces">Namespaces to drop.</param>

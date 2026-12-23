@@ -56,6 +56,46 @@ public sealed class EfMigrationsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task The_missing_design_package_is_added_in_the_version_of_the_project()
+    {
+        const string Line = "    <PackageReference Include=\"Microsoft.EntityFrameworkCore.Design\" PrivateAssets=\"all\" />\n";
+        var project = Path.Combine(_repos, "Bookstore", "src", "Bookstore.Api", "Bookstore.Api.csproj");
+        var with = (await File.ReadAllTextAsync(project, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n");
+        Assert.Contains(Line, with, StringComparison.Ordinal);
+        await File.WriteAllTextAsync(project, with.Replace(Line, string.Empty, StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        var vm = await OpenedAsync();
+        Assert.NotNull(vm.StartupWarning);
+        Assert.Equal("9.0.4", vm.DesignVersion);
+
+        var asked = string.Empty;
+        vm.Confirm = (_, message, _) =>
+        {
+            asked = message;
+            return Task.FromResult(false);
+        };
+        var commands = _runner.Commands.Count;
+        await vm.AddDesignPackageCommand.ExecuteAsync(null);
+        Assert.StartsWith("Adds Microsoft.EntityFrameworkCore.Design 9.0.4 to Bookstore.Api, ", asked, StringComparison.Ordinal);
+        Assert.Equal(commands, _runner.Commands.Count);
+
+        vm.Confirm = (_, _, _) => Task.FromResult(true);
+        _runner.OnRun = command =>
+        {
+            if (command.Arguments[0] == "add")
+            {
+                Assert.Equal(["add", project, "package", "Microsoft.EntityFrameworkCore.Design", "--version", "9.0.4"], command.Arguments);
+                File.WriteAllText(project, with);
+            }
+        };
+        await vm.AddDesignPackageCommand.ExecuteAsync(null);
+        Assert.Null(vm.StartupWarning);
+        Assert.False(vm.CanAddDesign);
+        Assert.Equal("BookstoreContext", vm.SelectedContext?.Title);
+        Assert.StartsWith("Added Microsoft.EntityFrameworkCore.Design 9.0.4", vm.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_run_options_say_what_is_set_and_never_the_connection()
     {
         var vm = await OpenedAsync();

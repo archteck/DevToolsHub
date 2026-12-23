@@ -93,6 +93,12 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
     private bool _build = true;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(RunOptionsTip))]
     private string? _startupWarning;
+
+    /// <summary>The version to add the missing package in: the one of EF Core here. Null when it can't be read.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanAddDesign))]
+    private string? _designVersion;
+
+    public bool CanAddDesign => DesignVersion is not null;
     [ObservableProperty] private bool _showsRunOptions;
     [ObservableProperty] private MigrationRowViewModel? _selectedMigration;
     [ObservableProperty] private string _migrationsSummary = string.Empty;
@@ -300,7 +306,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         ScanSummary = contextCount == 0
             ? _projects.Count == 0
                 ? "No project under this folder uses EF Core."
-                : $"{_projects.Count} project(s) reference EF Core, but no DbContext class was found."
+                : $"{_projects.Count(p => p.ReferencesEf)} project(s) reference EF Core, but no DbContext class was found."
             : $"{contextCount} DbContext(s) in {projectCount} project(s).";
         StatusMessage = "Ready.";
 
@@ -581,6 +587,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         if (SelectedStartup is not { } startup)
         {
             StartupWarning = null;
+            DesignVersion = null;
             SelectedFramework = null;
             return;
         }
@@ -595,9 +602,35 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
 
         SelectedFramework = Frameworks.FirstOrDefault();
         OnPropertyChanged(nameof(HasFrameworks));
+        DesignVersion = startup.ReferencesEfDesign ? null : startup.EfVersion ?? OpenContext?.Project.EfVersion;
         StartupWarning = startup.ReferencesEfDesign
             ? null
             : $"{startup.Name} doesn't reference Microsoft.EntityFrameworkCore.Design. dotnet ef needs it in the startup project (or the package came in another way and this is fine).";
+    }
+
+    /// <summary>Adds the package the startup project lacks, after asking.</summary>
+    [RelayCommand]
+    private async Task AddDesignPackageAsync()
+    {
+        if (OpenContext is not { } item || SelectedStartup is not { } startup || DesignVersion is not { } version || IsRunning)
+        {
+            return;
+        }
+
+        if (Confirm is null || !await Confirm("Add the package?",
+                $"Adds {EfCommandBuilder.DesignPackage} {version} to {startup.Name}, the version of EF Core this project uses, and restores it. The version goes in Directory.Packages.props if the repository keeps them there. Nothing is committed.",
+                "Add the package"))
+        {
+            return;
+        }
+
+        ShowsRunOptions = false;
+        var states = CurrentStates();
+        if ((await RunAsync(EfCommandBuilder.AddDesignPackage(startup, version))).Succeeded)
+        {
+            await RescanAsync(item.Key, states);
+            StatusMessage = $"Added {EfCommandBuilder.DesignPackage} {version} to {startup.Name}.";
+        }
     }
 
     partial void OnEnvironmentNameChanged(string? value)

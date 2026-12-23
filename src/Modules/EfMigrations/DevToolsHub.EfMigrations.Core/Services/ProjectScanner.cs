@@ -338,6 +338,32 @@ public static partial class ProjectScanner
 
     // ---------------------------------------------------------------- putting it together
 
+    /// <summary>A project it references, directly or not, references EF Core.</summary>
+    private static bool UsesEf(RawProject project, Dictionary<string, RawProject> byPath)
+    {
+        var seen = new HashSet<string>(PathComparer);
+        var pending = new Stack<string>(project.ProjectReferences);
+        while (pending.TryPop(out var path))
+        {
+            if (!seen.Add(path) || !byPath.TryGetValue(path, out var next))
+            {
+                continue;
+            }
+
+            if (next.ReferencesEf)
+            {
+                return true;
+            }
+
+            foreach (var reference in next.ProjectReferences)
+            {
+                pending.Push(reference);
+            }
+        }
+
+        return false;
+    }
+
     private static List<EfProject> Assemble(List<RawProject> raw)
     {
         // Which classes are DbContexts: the base is a known EF context type, or another context class.
@@ -363,6 +389,7 @@ public static partial class ProjectScanner
             .SelectMany(p => p.Sources!.Migrations.Select(m => (Context: ShortName(m.ContextName), p.ProjectPath)))
             .ToLookup(x => x.Context, x => x.ProjectPath, StringComparer.Ordinal);
 
+        var byPath = raw.GroupBy(p => p.ProjectPath, PathComparer).ToDictionary(g => g.Key, g => g.First(), PathComparer);
         var result = new List<EfProject>();
         foreach (var p in raw)
         {
@@ -405,7 +432,8 @@ public static partial class ProjectScanner
                 }
             }
 
-            if (!p.ReferencesEf && contexts.Count == 0)
+            // An app that only has EF Core through its data project is still the one to start with.
+            if (!p.ReferencesEf && contexts.Count == 0 && !(p.IsExecutable && UsesEf(p, byPath)))
             {
                 continue;
             }

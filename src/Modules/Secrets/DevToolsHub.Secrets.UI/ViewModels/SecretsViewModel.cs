@@ -15,7 +15,7 @@ public enum UnsavedChoice
     Cancel,
 }
 
-public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
+public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, IShowsTarget
 {
     private readonly IToolHost _host;
     private readonly SettingsStore _settingsStore;
@@ -34,6 +34,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
     private bool _restoringSettings;
 
     private bool _initialized;
+    private ToolTarget? _target;
 
     public SecretsViewModel(IToolHost host, UserSecretsPaths paths, string? legacySettingsPath = null)
     {
@@ -120,7 +121,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoot);
         _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
         await ScanAsync();
-        if (_settings.LastSecretsId is { } last && Stores.FirstOrDefault(s =>
+        if (SelectedStore is null && _settings.LastSecretsId is { } last && Stores.FirstOrDefault(s =>
                 string.Equals(s.UserSecretsId, last, StringComparison.OrdinalIgnoreCase)) is { } item)
         {
             SelectedStore = item;
@@ -153,6 +154,42 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         _settingsStore.Save(_settings);
         await ScanAsync();
         StatusMessage = "Folder closed.";
+    }
+
+    /// <summary>Another tool found a value that belongs in the secrets of this project: opens them.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _target = target;
+        if (!_initialized || IsBusy || ShowTarget())
+        {
+            // Not there yet: the scan to come, or in progress, shows it.
+            return;
+        }
+
+        var workspace = _host.Workspace.Folder;
+        ProjectRoot = workspace is not null && !Path.GetRelativePath(workspace, target.Folder).StartsWith("..", StringComparison.Ordinal) ? workspace : target.Folder;
+        await ScanAsync();
+    }
+
+    private bool ShowTarget()
+    {
+        if (_target?.Item is not { } project
+            || _allItems.FirstOrDefault(i => Workspace.SamePath(i.Project?.ProjectPath, project)) is not { } item)
+        {
+            return false;
+        }
+
+        _target = null;
+        StoreFilter = null;
+        if (!Stores.Contains(item))
+        {
+            // A project without a UserSecretsId yet is only listed with all of them.
+            ShowAllProjects = true;
+        }
+
+        SelectedStore = item;
+        return true;
     }
 
     // ---------------------------------------------------------------- workspace
@@ -213,6 +250,8 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
                 _settingsStore.Save(_settings);
                 _host.Workspace.SetFolder(root);
             }
+
+            ShowTarget();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

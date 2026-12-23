@@ -14,7 +14,7 @@ Building, testing and finding out what went wrong: coverage, pipelines, stack tr
 
 ## Test coverage
 
-Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverlet. Was the CollectorUI app (its database is copied over the first time).
+Opens a solution, finds its test projects, runs them with coverage and makes the HTML report with ReportGenerator. Keeps the history of each project, with a trend chart, and warns when a test project has no coverage package: **Add the package** lists the ones that work with the way its tests run, and adds the one you pick with `dotnet add package`. Was the CollectorUI app (its database is copied over the first time).
 
 ![Test coverage](images/coverage.png)
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:views="using:DevToolsHub.Repos.UI.Views"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.CentralPackagesView"
              x:DataType="vm:CentralPackagesViewModel">
@@ -27,7 +28,9 @@
                 <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
             </hub:EmptyState>
         </Border>
-        <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding HasRepositories}">
+        <DockPanel IsVisible="{Binding HasRepositories}">
+        <views:RestoreBanner DockPanel.Dock="Top" DataContext="{Binding Restore}" />
+        <Grid ColumnDefinitions="260,12,*">
             <hub:PaneSplitter Grid.Column="1" Key="CentralPackages" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
@@ -186,5 +189,6 @@
                 </Grid>
             </Panel>
         </Grid>
+        </DockPanel>
     </Panel>
 </UserControl>

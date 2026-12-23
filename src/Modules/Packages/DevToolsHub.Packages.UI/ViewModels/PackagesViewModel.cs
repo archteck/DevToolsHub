@@ -19,7 +19,7 @@ public enum PackageFilter
     MixedVersions,
 }
 
-public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
+public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, IShowsTarget
 {
     private readonly IToolHost _host;
     private readonly SettingsStore _settingsStore;
@@ -32,6 +32,10 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
     private bool _restoringSettings;
 
     private bool _initialized;
+
+    // The package another tool sent the user to, and the repository it is about: only its places are ticked.
+    private ToolTarget? _target;
+    private bool _showTarget;
 
     public PackagesViewModel(IToolHost host, IPackageSource source, NuGetConfigReader? configs = null,
         string? legacySettingsPath = null)
@@ -145,6 +149,56 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
 
     [RelayCommand]
     private async Task ScanAsync() => await ScanCoreAsync(lookUp: true);
+
+    /// <summary>Another tool found something in this package: shows it, whatever the filters were.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _target = target;
+        _showTarget = true;
+        if (IsBusy || !_initialized)
+        {
+            // The list may be there already, with the feeds still to answer; if not, the scan shows it.
+            ShowTarget();
+        }
+        else if (_scannedRoot is not null && IsUnder(target.Folder, _scannedRoot))
+        {
+            // Files may have changed since; what the feeds said is kept.
+            await ScanCoreAsync(lookUp: false);
+        }
+        else
+        {
+            ProjectRoot = _host.Workspace.Folder is { } workspace && IsUnder(target.Folder, workspace) ? workspace : target.Folder;
+            await ScanAsync();
+        }
+    }
+
+    private void ShowTarget()
+    {
+        if (!_showTarget || _target?.Item is not { } id || _allRows.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase)) is not { } row)
+        {
+            return;
+        }
+
+        _showTarget = false;
+        FilterIndex = (int)PackageFilter.All;
+        PackageFilterText = row.Id;
+        SelectedProject = Projects.Count > 0 ? Projects[0] : null;
+        ShowChanges = false;
+        SelectedPackage = row;
+        if (Slots.Any(s => !s.IsSelected && s.IsEditable))
+        {
+            StatusMessage = $"{row.Id}: only the places in {Path.GetFileName(Path.TrimEndingDirectorySeparator(_target.Folder))} are ticked.";
+        }
+    }
+
+    private bool IsTarget(string id) => string.Equals(_target?.Item, id, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsUnder(string path, string folder)
+    {
+        var relative = Path.GetRelativePath(folder, path);
+        return relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !Path.IsPathRooted(relative);
+    }
 
     // ---------------------------------------------------------------- workspace
 
@@ -362,6 +416,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         RebuildList();
         SelectedPackage = previousPackage is null ? null : Packages.FirstOrDefault(p => string.Equals(p.Id, previousPackage, StringComparison.OrdinalIgnoreCase));
 
+        ShowTarget();
         _settings.ProjectRoot = root;
         _settingsStore.Save(_settings);
         _host.Workspace.SetFolder(root);
@@ -655,6 +710,12 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
             _showLastUpdate = false;
         }
 
+        if (value is not null && _target is not null && !IsTarget(value.Id))
+        {
+            // The user went on to another package.
+            _target = null;
+        }
+
         if (value is null)
         {
             Slots.Clear();
@@ -697,6 +758,11 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
                 ? _allRows.Where(r => !ReferenceEquals(r, row) && r.Slots.Any(s => s.LocationKey == key)).Select(r => r.Id).ToList()
                 : [];
             var vm = new SlotViewModel(slot, row.Usages.Where(u => ReferenceEquals(u.Slot, slot)), _scannedRoot, row.Info, sharedWith);
+            if (_target is { } target && IsTarget(row.Id) && !IsUnder(slot.Location?.FilePath ?? slot.DeclaredIn, target.Folder))
+            {
+                vm.IsSelected = false;
+            }
+
             vm.PropertyChanged += OnSlotChanged;
             Slots.Add(vm);
         }

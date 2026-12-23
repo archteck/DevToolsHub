@@ -24,6 +24,8 @@ public static partial class EfCommandBuilder
 {
     public const string ToolPackage = "dotnet-ef";
 
+    public const string DesignPackage = "Microsoft.EntityFrameworkCore.Design";
+
     public static EfCommand ListMigrations(EfTarget target) =>
         Ef(target, "List migrations", ["migrations", "list", "--json"], connection: true);
 
@@ -105,6 +107,17 @@ public static partial class EfCommandBuilder
     /// <summary>Installs the tools of the repository's tool manifest (.config/dotnet-tools.json).</summary>
     public static EfCommand RestoreTools(string workingDirectory) =>
         Plain("Restore local tools", ["tool", "restore"], workingDirectory);
+
+    /// <summary>
+    /// Adds the package dotnet ef needs to the startup project, in the version of EF Core the project uses. dotnet writes it
+    /// in Directory.Packages.props when the repository has central versions, and changes nothing when it doesn't restore.
+    /// </summary>
+    public static EfCommand AddDesignPackage(EfProject project, string version)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+        return Plain($"Add {DesignPackage} {version}", ["add", project.ProjectPath, "package", DesignPackage, "--version", version], project.Directory);
+    }
 
     /// <summary>A valid C# class name that no migration of the context already has.</summary>
     public static string? ValidateMigrationName(string? name, DbContextInfo context)

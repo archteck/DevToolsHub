@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.RestoreBanner"
+             x:DataType="vm:RestoreViewModel"
+             IsVisible="{Binding IsOffered}">
+    <Border Classes="Banner" Classes.Warning="{Binding IsProblem}">
+        <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Top" Command="{Binding RestoreCommand}" IsVisible="{Binding CanRestore}"
+                        ToolTip.Tip="Runs dotnet restore on the solutions of the repository. If it has package lock files, they are updated.">Restore</Button>
+                <Button Grid.Column="2" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Top" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}">Stop</Button>
+                <Button Grid.Column="3" Classes="IconButton" Padding="6" Margin="6,0,0,0" VerticalAlignment="Top" Command="{Binding CloseCommand}"
+                        ToolTip.Tip="Close" AutomationProperties.Name="Close"><hub:Icon Kind="Close" Size="14" /></Button>
+            </Grid>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsRunning}" Height="2" MinHeight="2" />
+            <Expander Header="What dotnet wrote" HorizontalAlignment="Stretch" IsVisible="{Binding HasOutput}">
+                <hub:CodeEditor Height="180" IsReadOnly="True" WordWrap="True" Text="{Binding Output, Mode=OneWay}" />
+            </Expander>
+        </StackPanel>
+    </Border>
+</UserControl>

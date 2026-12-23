@@ -24,6 +24,20 @@ public sealed record VulnerabilityReport(IReadOnlyList<VulnerablePackage> Packag
 /// <summary>Reads what the dotnet commands of the pull request check write (in English, see DotnetCli).</summary>
 public static partial class PrCheckOutput
 {
+    private const string RequestedSdk = "Requested SDK version:";
+
+    /// <summary>
+    /// Why a command failed, in one line: the SDK global.json asks for, when it isn't installed (dotnet then ends with a
+    /// list of the ones that are), else the last line it wrote.
+    /// </summary>
+    public static string Reason(IReadOnlyList<string> lines, int exitCode)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        return lines.FirstOrDefault(l => l.TrimStart().StartsWith(RequestedSdk, StringComparison.Ordinal)) is { } requested
+            ? $"The .NET SDK {requested.Trim()[RequestedSdk.Length..].Trim()} that global.json asks for isn't installed."
+            : lines.LastOrDefault(l => !string.IsNullOrWhiteSpace(l))?.Trim() ?? $"dotnet ended with code {exitCode}.";
+    }
+
     private const int MaxMessageLines = 8;
 
     /// <summary>The errors and warnings of a build, restore or format, each once (MSBuild repeats them in its summary).</summary>

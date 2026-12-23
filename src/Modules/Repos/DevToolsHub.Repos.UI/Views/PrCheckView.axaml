@@ -12,6 +12,8 @@
     <DockPanel>
         <hub:ToolHeader DockPanel.Dock="Top" Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
             <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndoFormat}" IsEnabled="{Binding IsIdle}"
+                        Content="{Binding UndoText}" ToolTip.Tip="Puts the files that were formatted back as they were" />
                 <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}" />
                 <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                         ToolTip.Tip="Look for repositories again">Scan</Button>
@@ -52,7 +54,7 @@
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
                 <hub:EmptyState Title="Find it here before the pipeline does"
-                                Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed. A build runs what the projects say, so only check repositories you trust.">
+                                Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed unless you press Fix formatting. A build runs what the projects say, so only check repositories you trust.">
                     <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
                 </hub:EmptyState>
             </Border>
@@ -90,7 +92,9 @@
                                                     Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
                                                 <TextBlock Text="{Binding StateText}" />
                                             </Border>
-                                            <TextBlock Classes="Hint" FontSize="11" HorizontalAlignment="Right" Text="{Binding DurationText}" />
+                                            <TextBlock Classes="Hint" FontSize="11" HorizontalAlignment="Right" Text="{Binding DurationText}" IsVisible="{Binding !IsStale}" />
+                                            <TextBlock Classes="Hint" FontSize="11" HorizontalAlignment="Right" Text="before the fix" IsVisible="{Binding IsStale}"
+                                                       ToolTip.Tip="This ran on the code from before the formatting was fixed. Press Check to run it again." />
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
@@ -104,10 +108,13 @@
                             <Panel>
                                 <hub:EmptyState Classes="Pane" Text="{Binding Selected.EmptyText}" IsVisible="{Binding !Selected.HasFindings}" />
                                 <DockPanel IsVisible="{Binding Selected.HasFindings}">
-                                    <Border DockPanel.Dock="Top" Margin="0,8,0,4" IsVisible="{Binding CanCopyFormat}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Classes="Hint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding FormatCommandText, StringFormat='To fix them all, run in the repository: {0}'}" />
-                                            <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" Command="{Binding CopyTextCommand}" CommandParameter="{Binding FormatCommandText}">Copy command</Button>
+                                    <Border DockPanel.Dock="Top" Margin="0,8,0,4" IsVisible="{Binding ShowsFormat}">
+                                        <Grid ColumnDefinitions="*,Auto,Auto">
+                                            <TextBlock Classes="Hint" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding FormatHint}" />
+                                            <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" Command="{Binding FixFormatCommand}" IsVisible="{Binding CanFixFormat}" IsEnabled="{Binding IsIdle}"
+                                                    ToolTip.Tip="Asks first, formats the files and checks the formatting again. Undo puts them back.">Fix formatting</Button>
+                                            <Button Grid.Column="2" Classes="Small" Margin="8,0,0,0" Command="{Binding CopyTextCommand}" CommandParameter="{Binding FormatCommandText}"
+                                                    IsVisible="{Binding CanFixFormat}" ToolTip.Tip="{Binding FormatCommandText}">Copy command</Button>
                                         </Grid>
                                     </Border>
                                     <ListBox Classes="Plain" ItemsSource="{Binding Selected.Findings}">
@@ -122,12 +129,20 @@
                                                         <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
                                                         <TextBlock Classes="Mono" FontSize="11.5" Opacity="0.75" Text="{Binding Place}" TextWrapping="Wrap" IsVisible="{Binding HasPlace}" />
                                                     </StackPanel>
-                                                    <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPlace}"
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                    <Button Classes="Small" IsVisible="{Binding CanUpdate}"
+                                                            Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).UpdatePackageCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open NuGet packages at this one, to update it">Update...</Button>
+                                                    <Button Classes="Small" IsVisible="{Binding CanMoveToSecrets}"
+                                                            Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenSecretsCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open User secrets at this project. The value isn't copied and the file isn't changed.">User secrets</Button>
+                                                    <Button Classes="Small" IsVisible="{Binding HasPlace}"
                                                             Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="Open the file at this line">Open</Button>
-                                                    <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasLink}"
+                                                    <Button Classes="Small" IsVisible="{Binding HasLink}"
                                                             Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="Open the advisory in the browser">Advisory</Button>
+                                                    </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
