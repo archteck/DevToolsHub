@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Data.Converters;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using DevToolsHub.Toolbox.Core;
 using DevToolsHub.Toolbox.UI.ViewModels;
@@ -8,6 +11,9 @@ namespace DevToolsHub.Toolbox.UI.Views;
 
 public partial class JsonLogsView : UserControl
 {
+    /// <summary>The saved filter in use stands out.</summary>
+    public static readonly IValueConverter ActiveWeight = new FuncValueConverter<bool, FontWeight>(active => active ? FontWeight.SemiBold : FontWeight.Normal);
+
     private JsonLogsViewModel? _vm;
 
     public JsonLogsView()
@@ -64,6 +70,9 @@ public partial class JsonLogsView : UserControl
         // After the list has its new items: show the newest event.
         Dispatcher.UIThread.Post(() => EntryList.ScrollIntoView(vm.IsDescending ? 0 : vm.Entries.Count - 1), DispatcherPriority.Background);
     }
+
+    private void OnUseFilter(object? sender, RoutedEventArgs e) =>
+        Dispatcher.UIThread.Post(() => SavedFiltersButton.Flyout?.Hide()); // After the button did its work.
 
     private void OnShowPicked(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
     {

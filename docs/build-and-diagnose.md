@@ -93,21 +93,25 @@ Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog
 
 ![A Serilog file in the log viewer, showing only the errors](images/json-logs.png)
 
+**Saved filters.** Keep the search, the levels and the times with a name, and use them again in any log: `-1h` is always the last hour of the log that is open. The button shows the name of the filter in use. Saving with the same name replaces it. Only what you typed and picked is saved, in the settings file of the app, and nothing of the log.
+
+![The saved filters of the log viewer](images/log-filters.png)
+
 **From the log to the code.** On an event with an exception, **Go to the code** opens it in [stack trace](#stack-trace), where each line of your code opens in the editor. On a query of EF Core, **Open the SQL** takes it to [SQL formatter](data-and-sql.md#sql-formatter), with its values in it.
 
 **Queries** counts together the EF Core queries that only differ in their values, for the time and the filters you picked: how many times each ran, how long it took in all and its slowest run. One that ran 10 times or more in one request (or in one second, when the log doesn't say which request) is marked: that is often a query inside a loop (N+1). EF Core logs its queries as `Information`; if there are none, look at the level of `Microsoft.EntityFrameworkCore.Database.Command` in the app's `appsettings.json`.
 
 ![The queries of a log: the slowest, and one that ran 24 times in a second](images/log-queries.png)
 
-**A log for each day.** **Open folder...**, or a folder dropped on the window, reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one. Several files can't be followed.
+**A log for each day.** **Open folder...**, or a folder dropped on the window, reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one.
 
 ![Three days of logs: errors by hour, and the one that is new](images/log-overview.png)
 
-**Follow** reads what the app adds to a file every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). Following keeps the newest 200,000 events (or as many as the file had when it was opened, if more), so it can stay on for days. Files that are still being written can be opened.
+**Follow** reads what the app adds to a file every second, like `tail -f`, scrolling to the newest event (half-written lines wait for their end; a file that starts over is read again). Following keeps the newest 200,000 events (or that many more than the log had when it was opened, if it was already bigger), so it can stay on for days. Files that are still being written can be opened. Several files are followed together, by time, and a folder also goes on in the new file that the app starts at midnight or when one gets too big (unless you picked a single day).
 
 ![Following a Serilog file as the app writes it](images/json-logs-follow.png)
 
-A file over 200 MB opens at its last 50 MB, and several files or a folder at their newest 200 MB; the line at the top says when something was left out. A big log takes memory: about 1 GB for 150 MB of files.
+A file over 200 MB opens at its last 50 MB, and several files or a folder at their newest 200 MB; the line at the top says when something was left out. A big log takes memory: 150 MB of files took about 650 MB while they were read, and 350 MB once the window was in the background.
 
 A text log has no fixed format: it is whatever `outputTemplate` the app gives Serilog. The usual ones (Serilog's own for files and the console, and most lines that start with a time and a level, also from NLog and log4net) are worked out from the lines. The lines after an event, such as the SQL of EF Core or a stack trace, go with it. If times, levels or sources are read wrong, press **Format**, paste the `outputTemplate` (or the line of `Program.cs` or `appsettings.json` that sets it) and press Enter: each `{Property}` in it can then be searched with `Property=value`. The template is remembered, and a log it doesn't fit is read as if there was none. A text log only has what the template writes: properties that aren't in it are not in the file.
 

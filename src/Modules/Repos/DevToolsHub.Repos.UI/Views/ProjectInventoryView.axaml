@@ -99,7 +99,7 @@
                 <Panel>
                     <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
                                     Text="Pick a project to see its references and packages." />
-                    <ScrollViewer IsVisible="{Binding HasSelection}">
+                    <ScrollViewer IsVisible="{Binding HasSelection}" Margin="0,0,-10,0" Padding="0,0,10,0">
                         <StackPanel Spacing="10">
                             <TextBlock Classes="Title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />
                             <TextBlock Classes="Hint" Text="{Binding Selected.RelativePath}" TextWrapping="Wrap" />

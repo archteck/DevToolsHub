@@ -25,9 +25,9 @@
             <!-- When it runs in the next seven days -->
             <Border Classes="Card" Padding="16,12" Margin="0,0,0,12" IsVisible="{Binding HasRuns}">
                 <StackPanel Spacing="3">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="Auto,*">
                         <TextBlock Classes="Section" Text="THE NEXT 7 DAYS, HOUR BY HOUR" />
-                        <TextBlock Grid.Column="1" Classes="Hint" Text="The stronger the colour, the more it runs" />
+                        <TextBlock Grid.Column="1" Classes="Hint" Margin="10,0,0,0" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Text="The stronger the colour, the more it runs" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Week}">
                         <ItemsControl.ItemTemplate>

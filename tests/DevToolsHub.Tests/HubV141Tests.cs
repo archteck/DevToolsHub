@@ -353,7 +353,7 @@ public sealed class HubV141Tests : IDisposable
 
         Assert.Equal([("a", "api.log"), ("b", "worker.clef"), ("c", "api.log")], vm.Entries.Select(e => (e.Message, e.File)));
         Assert.Equal("   at Shop.Run()", vm.Entries[2].Exception);
-        Assert.False(vm.CanFollow);
+        Assert.True(vm.CanFollow);
         Assert.False(vm.IsReading);
         vm.Search = "File==worker.clef";
         Assert.Equal("b", Assert.Single(vm.Entries).Message);

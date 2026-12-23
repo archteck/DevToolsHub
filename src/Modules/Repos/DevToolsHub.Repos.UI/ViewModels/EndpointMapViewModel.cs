@@ -235,7 +235,7 @@ public sealed partial class EndpointMapViewModel : ReviewingToolViewModel
 
     protected override void ShowSummary()
     {
-        if (SinceMain && _changes is { } changes)
+        if (SinceMain && _changes is { } changes && (_apps.Count > 0 || changes.Changes.Count > 0))
         {
             var counts = Enum.GetValues<EndpointChangeKind>().Select(k => (Kind: k, Count: changes.Changes.Count(c => c.Kind == k))).Where(c => c.Count > 0)
                 .Select(c => $"{c.Count} {c.Kind switch { EndpointChangeKind.LessProtected => "less protected", EndpointChangeKind.New => "new", EndpointChangeKind.Removed => "removed", _ => "that ask for something else" }}");

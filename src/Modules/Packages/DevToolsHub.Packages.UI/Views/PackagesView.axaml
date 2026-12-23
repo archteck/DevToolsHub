@@ -126,6 +126,8 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <hub:EmptyState Title="No packages here" IsVisible="{Binding IsNothingFound}"
+                                        Text="No .NET project in this folder has a NuGet package. Pick another folder at the top." />
                         <hub:EmptyState Title="No packages yet" IsVisible="{Binding !HasScan}"
                                         Text="Pick a folder with .NET projects and press Scan. The project files, Directory.Build.props and Directory.Packages.props are read, and each package is checked on the feeds in your NuGet.Config (nuget.org by default)." />
                     </Panel>

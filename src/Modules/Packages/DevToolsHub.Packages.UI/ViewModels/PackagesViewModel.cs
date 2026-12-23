@@ -116,6 +116,9 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
     public bool HasScan => _scannedRoot is not null;
 
+    /// <summary>The folder was read and no project in it has a package.</summary>
+    public bool IsNothingFound => HasScan && _allRows.Count == 0;
+
     public bool CanUpdateSelected => SelectedPackage is not null && NuGetVersion.TryParse(SelectedTarget, out _)
                                                                  && Slots.Any(s => s is { IsSelected: true, IsEditable: true });
 
@@ -396,6 +399,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         _insideRows.Clear();
         InsideNote = string.Empty;
         _allRows.AddRange(rows);
+        OnPropertyChanged(nameof(IsNothingFound));
         foreach (var row in _allRows)
         {
             // Keep what nuget.org said for packages already looked up (after an edit, a rescan needs no network).

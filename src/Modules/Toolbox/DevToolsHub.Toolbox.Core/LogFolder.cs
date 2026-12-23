@@ -48,12 +48,15 @@ public static partial class LogFolder
 /// <summary>Several log files as one.</summary>
 /// <param name="Entries">Their events, oldest first; each has the name of its <see cref="LogEntry.File"/>.</param>
 /// <param name="Skipped">Lines that belong to no event.</param>
-/// <param name="Format">How the first text log was read; null when all are JSON.</param>
+/// <param name="Logs">The files that were read, to follow them.</param>
 /// <param name="Files">The files with events.</param>
 /// <param name="LeftOut">Files, or the start of one, that didn't fit in the size asked for.</param>
 /// <param name="Failed">What went wrong with the files that couldn't be read.</param>
-public sealed record LogSet(IReadOnlyList<LogEntry> Entries, int Skipped, TextLogFormat? Format, IReadOnlyList<LogFile> Files, int LeftOut, IReadOnlyList<string> Failed)
+public sealed record LogSet(IReadOnlyList<LogEntry> Entries, int Skipped, IReadOnlyList<FollowedLog> Logs, IReadOnlyList<LogFile> Files, int LeftOut, IReadOnlyList<string> Failed)
 {
+    /// <summary>How the first text log was read; null when all are JSON.</summary>
+    public TextLogFormat? Format => Logs.Select(l => l.Format).FirstOrDefault(f => f is not null);
+
     /// <summary>
     /// Reads the files, those of the newest days first until <paramref name="maxBytes"/> are read. Each is opened
     /// without locking its writer out, and read in the format it has.
@@ -81,41 +84,31 @@ public sealed record LogSet(IReadOnlyList<LogEntry> Entries, int Skipped, TextLo
         var names = Names([.. chosen.Select(c => c.File.Path)]);
         var read = new Part[chosen.Count];
         Parallel.For(0, chosen.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4), CancellationToken = cancel },
-            i => read[i] = ReadOne(chosen[i].File, chosen[i].Bytes, names[i], template));
+            i => read[i] = ReadOne(chosen[i].File, chosen[i].Bytes, names[i], template, cancel));
 
         // By day first, so events that have no time at all stay with the ones of their file.
         var parts = read.Select((p, i) => (Part: p, chosen[i].File)).OrderBy(p => p.File.Day).ToList();
-        List<LogEntry> all = [.. parts.SelectMany(p => p.Part.Entries)];
-        long[] keys = [.. parts.SelectMany(p => LogOrder.Keys(p.Part.Entries))];
-        return new(LogOrder.ByTime(all, keys), read.Sum(p => p.Skipped), parts.Select(p => p.Part.Format).FirstOrDefault(f => f is not null),
+        var all = new List<LogEntry>(parts.Sum(p => p.Part.Entries.Count));
+        var keys = new List<long>(all.Capacity);
+        foreach (var (part, _) in parts)
+        {
+            all.AddRange(part.Entries);
+            keys.AddRange(LogOrder.Keys(part.Entries));
+        }
+
+        return new(LogOrder.ByTime(all, keys), read.Sum(p => p.Skipped), [.. parts.Select(p => p.Part.Log).OfType<FollowedLog>()],
             [.. parts.Where(p => p.Part.Entries.Count > 0).Select(p => p.File)], leftOut, [.. read.Select(p => p.Error).OfType<string>()]);
     }
 
-    private static Part ReadOne(LogFile file, long bytes, string name, TextLogFormat? template)
+    private static Part ReadOne(LogFile file, long bytes, string name, TextLogFormat? template, CancellationToken cancel)
     {
         try
         {
-            var tail = new LogTail(file.Path);
-            var read = bytes < file.Size ? tail.ReadLast(bytes) : tail.ReadFromStart();
-            var text = read.Partial.Length == 0 ? read.Text : read.Text + read.Partial;
-            var format = TextLogFormat.Choose(text, template);
-            var (entries, skipped, _) = JsonLogs.Parse(text, format);
-            if (!entries.Any(e => e.Timestamp is not null || e.Level != LogLevel.Unknown))
-            {
-                return new([], 0, null, null); // Not a log: a settings file or a readme next to them.
-            }
-
-            // A log with only the time of day, in a file with the day in its name, has whole dates after all.
-            var keys = file.IsDayInName && entries.Any(e => e.IsTimeOnly) ? LogOrder.Keys(entries) : null;
-            var first = keys is null ? default : new DateTime(entries.First(e => e.IsTimeOnly).Timestamp!.Value.ToLocalTime().Ticks).Date;
-            return new([.. entries.Select((e, i) => keys is not null && e.IsTimeOnly
-                ? e with
-                {
-                    File = name,
-                    IsTimeOnly = false,
-                    Timestamp = new DateTimeOffset(DateTime.SpecifyKind(file.Day.ToDateTime(TimeOnly.MinValue) + (new DateTime(keys[i]) - first), DateTimeKind.Local)),
-                }
-                : e with { File = name })], skipped, format, null);
+            var log = new FollowedLog(file.Path, template) { Name = name, Day = file.IsDayInName ? file.Day : null };
+            var read = log.Read(bytes < file.Size ? bytes : long.MaxValue, cancel);
+            return file.Size > 0 && !read.Added.Any(e => e.Timestamp is not null || e.Level != LogLevel.Unknown)
+                ? new([], 0, null, null) // Not a log: a settings file or a readme next to them.
+                : new(read.Added, read.Skipped, log, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -130,5 +123,5 @@ public sealed record LogSet(IReadOnlyList<LogEntry> Entries, int Skipped, TextLo
         return [.. paths.Select(p => twice.Contains(Path.GetFileName(p)) ? Path.Combine(Path.GetFileName(Path.GetDirectoryName(p)) ?? string.Empty, Path.GetFileName(p)) : Path.GetFileName(p))];
     }
 
-    private sealed record Part(IReadOnlyList<LogEntry> Entries, int Skipped, TextLogFormat? Format, string? Error);
+    private sealed record Part(IReadOnlyList<LogEntry> Entries, int Skipped, FollowedLog? Log, string? Error);
 }

@@ -10,7 +10,7 @@
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                    <TextBlock Classes="Section" Text="SQL, AN EF CORE LOG OR AN SP_EXECUTESQL CALL" VerticalAlignment="Center" />
+                    <TextBlock Classes="Section" Text="SQL, OR A LOG WITH QUERIES" VerticalAlignment="Center" />
                     <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                 </Grid>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"

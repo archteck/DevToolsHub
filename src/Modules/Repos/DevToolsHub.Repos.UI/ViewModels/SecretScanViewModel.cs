@@ -124,7 +124,7 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
         var inGit = left.Count(r => r.IsTracked);
         Summary = _all.Count == 0
             ? "Nothing found: no password, key or token in the appsettings, .config, .env and launchSettings files."
-            : $"{left.Count} possible secret(s) in {files} file(s); {inGit} in files that git keeps{FineSummary}. Values are masked.";
+            : $"{SolutionRowViewModel.Plural(left.Count, "possible secret")} in {SolutionRowViewModel.Plural(files, "file")}; {inGit} in files that git keeps{FineSummary}. Values are masked.";
     }
 
     [RelayCommand]

@@ -59,7 +59,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="240,10,6*,10,5*">
+    <Grid ColumnDefinitions="220,10,6*,10,5*">
         <hub:ToolHeader>
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <hub:FolderPicker Folder="{Binding RootFolder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
@@ -129,7 +129,7 @@
         <hub:PaneSplitter Grid.Column="1" Key="HttpFile" Background="Transparent" ResizeDirection="Columns" />
 
         <!-- Middle: the file -->
-        <Border Grid.Column="2" Classes="Card" Padding="0" MinWidth="380">
+        <Border Grid.Column="2" Classes="Card" Padding="0" MinWidth="310">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="14,12">
                     <StackPanel Grid.ColumnSpan="3" Spacing="1">
@@ -178,7 +178,7 @@
         <hub:PaneSplitter Grid.Column="3" Key="HttpFileResponse" Background="Transparent" ResizeDirection="Columns" />
 
         <!-- Right: the response -->
-        <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="300">
+        <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="250">
             <Panel>
                 <hub:EmptyState Title="No response yet" IsVisible="{Binding !HasResponsePane}"
                                 Text="Send a request to see it here." />
