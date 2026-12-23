@@ -16,6 +16,10 @@ Opens, edits (with colours) and sends the requests of `.http` files, in the Visu
 
 ![Sending a request from a .http file](images/http.png)
 
+**History** has the last 50 responses since the app opened, from every file: pick one to see its body, headers and request again. **Compare** shows what changed since the last time you sent the same request, or against any other response of the history. Both are only in memory: responses can have tokens and personal data, so they are never written to disk, and closing the app forgets them. **Clear** forgets them now.
+
+![What changed between two responses of the same request](images/http-compare.png)
+
 ## API client generator
 
 A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates, updates and refreshes API clients from an OpenAPI URL or file, picks the endpoints in a tree, reads an existing `kiota-lock.json` (Refresh empties the output folder first, so it asks and lists the files Kiota didn't write), remembers recent clients and shows the equivalent `kiota` command for scripts or CI. Was the KiotaUiClient app.

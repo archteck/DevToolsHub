@@ -36,7 +36,7 @@ Line by line diff of two texts or files (open or drop them, two at once fills bo
 
 ## Cron expressions
 
-What a cron expression means in plain English and its next runs in local time. 5 fields or 6 with seconds (Quartz, Hangfire), names like `MON` and macros like `@daily`. A map of the next seven days shows the hours it runs in.
+What a cron expression means in plain English and its next runs in local time. 5 fields, 6 with seconds first (Hangfire, Quartz) or 7 with the year last (Quartz), names like `MON`, macros like `@daily`, and the `L`, `W` and `#` of Quartz (last day, nearest weekday, third Friday). Quartz counts the days of the week from 1 (Sunday) and the others from 0, so `2` is Monday in one and Tuesday in the other: an expression with a year, or with seconds and a `?`, is read as Quartz, and the tool says which way it read it. A map of the next seven days shows the hours it runs in.
 
 ![A cron expression, the hours it runs in and its next runs](images/cron.png)
 

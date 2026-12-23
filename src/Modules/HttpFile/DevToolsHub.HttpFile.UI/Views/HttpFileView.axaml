@@ -180,13 +180,13 @@
         <!-- Right: the response -->
         <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="300">
             <Panel>
-                <hub:EmptyState Title="No response yet" IsVisible="{Binding !HasResponse}"
+                <hub:EmptyState Title="No response yet" IsVisible="{Binding !HasResponsePane}"
                                 Text="Send a request to see it here." />
 
-                <DockPanel IsVisible="{Binding HasResponse}">
+                <DockPanel IsVisible="{Binding HasResponsePane}">
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
                         <TextBlock Classes="Title" Text="{Binding ResponseTitle}" TextTrimming="CharacterEllipsis" />
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding HasResponse}">
                             <Border Classes="Pill" Classes.good="{Binding ResponseIsGood}" Classes.bad="{Binding ResponseIsBad}"
                                     IsVisible="{Binding ResponseStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                 <TextBlock FontSize="12.5" Text="{Binding ResponseStatus}" />
@@ -210,7 +210,7 @@
                         <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" />
                     </Border>
 
-                    <TabControl Classes="Seg" Padding="0,8,0,0">
+                    <TabControl Classes="Seg" Padding="0,8,0,0" SelectedIndex="{Binding ResponseTab}">
                         <TabItem Header="Body">
                             <ae:TextEditor x:Name="ResponseEditor" Classes="Code" IsReadOnly="True" WordWrap="{Binding WrapResponse}"
                                            Background="{DynamicResource CodeBackgroundBrush}" Padding="8,6" />
@@ -246,6 +246,55 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                        </TabItem>
+                        <TabItem Header="{Binding HistoryTitle}" ToolTip.Tip="The responses since you opened the app. They are never written to disk.">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                                    <TextBlock Classes="Hint" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Text="Kept in memory only, the last 50: closing the app forgets them." />
+                                    <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding ClearHistoryCommand}" IsEnabled="{Binding HasHistory}"
+                                            ToolTip.Tip="Forget these responses now. The ones other requests use as variables stay.">Clear</Button>
+                                </Grid>
+                                <hub:TableHeader DockPanel.Dock="Top" Key="HttpFileHistory" Columns="auto:56-100,auto:52-90,auto:48-100,*:90" List="{Binding #HistoryList}" Margin="0,2,0,6">
+                                    <TextBlock Classes="Section" Text="TIME" />
+                                    <TextBlock Grid.Column="1" Classes="Section" Text="STATUS" />
+                                    <TextBlock Grid.Column="2" Classes="Section" Text="TOOK" />
+                                    <TextBlock Grid.Column="3" Classes="Section" Text="REQUEST" />
+                                </hub:TableHeader>
+                                <ListBox x:Name="HistoryList" Classes="Plain" ItemsSource="{Binding History}" SelectedItem="{Binding SelectedHistory}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:HistoryEntryViewModel">
+                                            <hub:TableRow>
+                                                <TextBlock Classes="Mono" FontSize="12" Text="{Binding Time}" VerticalAlignment="Center" />
+                                                <Border Grid.Column="1" Classes="Pill" Classes.good="{Binding IsGood}" Classes.bad="{Binding IsBad}" Padding="6,1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Status}" FontSize="11" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding Duration}" VerticalAlignment="Center" />
+                                                <StackPanel Grid.Column="3" Spacing="1">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Classes="Hint" Text="{Binding Request}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </hub:TableRow>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="Compare" ToolTip.Tip="What changed since the last time you sent this request, or against any other response of the history">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding CompareChoices.Count}">
+                                    <TextBlock Classes="Label" Text="Compared with" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding CompareChoices}" SelectedItem="{Binding CompareWith}" PlaceholderText="Pick a response"
+                                              AutomationProperties.Name="Response to compare with">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:HistoryEntryViewModel">
+                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </DockPanel>
+                                <hub:FileDiff Before="{Binding CompareBefore}" After="{Binding CompareAfter}" FileName="{Binding CompareFileName}" EmptyText="{Binding CompareEmptyText}" />
+                            </DockPanel>
                         </TabItem>
                     </TabControl>
                 </DockPanel>

@@ -35,6 +35,8 @@ public sealed partial class CronViewModel : SmallToolViewModel
         new("0 0 1 * *", "First day of the month"),
         new("0 9,18 * * MON-FRI", "09:00 and 18:00 on weekdays"),
         new("0 */30 9-17 * * *", "Every 30 min, 09-17 (with seconds)"),
+        new("0 0 12 ? * MON#1", "First Monday of the month (Quartz)"),
+        new("0 0 18 LW * ?", "Last working day of the month (Quartz)"),
     ];
 
     [ObservableProperty]
@@ -42,6 +44,13 @@ public sealed partial class CronViewModel : SmallToolViewModel
 
     [ObservableProperty]
     private string _description = string.Empty;
+
+    /// <summary>How the days of the week were counted, when they are numbers in an expression with seconds.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNote))]
+    private string _note = string.Empty;
+
+    public bool HasNote => Note.Length > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRuns))]
@@ -66,12 +75,16 @@ public sealed partial class CronViewModel : SmallToolViewModel
         if (cron is null)
         {
             Description = string.Empty;
+            Note = string.Empty;
             NextRuns = [];
             Week = [];
             return;
         }
 
         Description = cron.Describe();
+        Note = !cron.HasSeconds || !cron.HasNumberedWeekdays ? string.Empty
+            : cron.IsQuartz ? "Read as Quartz, where 1 is Sunday and 2 is Monday. In Hangfire and NCrontab 1 is Monday."
+            : "Read as Hangfire or NCrontab, where 0 is Sunday and 1 is Monday. Quartz counts from 1 (Sunday), and has a ? in one of the two day fields.";
         var now = _clock.GetLocalNow().DateTime;
         var inv = CultureInfo.InvariantCulture;
         NextRuns = [.. cron.Next(now, 10).Select(t => new CronRun(

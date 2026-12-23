@@ -153,20 +153,7 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
     }
 
     /// <summary>Opens a source file in the editor picked in the stack trace tool, or in the first one installed.</summary>
-    protected async Task OpenAtLineAsync(string path, int line, Func<IReadOnlyList<CodeOpener>> findEditors)
-    {
-        var saved = Host.Settings.Load(StackTraceViewModel.SettingsId, StackTraceJsonContext.Default.StackTraceToolSettings)?.Editor;
-        var editors = await Task.Run(findEditors).ConfigureAwait(true);
-        var editor = saved is null ? editors.Count > 0 ? editors[0] : null : editors.FirstOrDefault(e => e.Name == saved);
-        if (!(editor?.Open(path, line) ?? await Host.Dialogs.OpenInSystemAsync(path).ConfigureAwait(true)))
-        {
-            Host.Notifier.ShowError($"Couldn't open {path}.");
-        }
-        else if (editor is null)
-        {
-            Host.Notifier.ShowInfo($"Opened {Path.GetFileName(path)}: go to line {line}.");
-        }
-    }
+    protected Task OpenAtLineAsync(string path, int line, Func<IReadOnlyList<CodeOpener>> findEditors) => CodeEditors.OpenAtLineAsync(Host, path, line, findEditors);
 
     [RelayCommand]
     private async Task CopyTextAsync(string? text)

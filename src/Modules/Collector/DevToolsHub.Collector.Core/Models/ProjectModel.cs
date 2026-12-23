@@ -3,6 +3,7 @@ using System.Diagnostics;
 using DevToolsHub.Collector.Core.ViewModels;
 using System.Collections.ObjectModel;
 using DevToolsHub.Collector.Core.Services;
+using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.Collector.Core.Models;
 
@@ -19,6 +20,17 @@ public class ProjectModel
     // Path to generated HTML coverage report (index.html)
     public string? CoverageReportIndexPath { get; set; }
     public bool HasCoverageReport => !string.IsNullOrWhiteSpace(CoverageReportIndexPath);
+
+    /// <summary>The tests of the last run; null when they didn't run.</summary>
+    public TestRunSummary? Tests { get; set; }
+
+    /// <summary>The Cobertura file that the last run wrote; null when it wrote none.</summary>
+    public string? CoberturaPath { get; set; }
+
+    /// <summary>Why the last run gave no coverage. What the project shows is then from an earlier one.</summary>
+    public string? RunProblem { get; set; }
+
+    public bool HasRunProblem => !string.IsNullOrEmpty(RunProblem);
 
     // Coverage packages referenced by the project (coverlet.msbuild, coverlet.collector, coverlet.MTP, MS CodeCoverage).
     public HashSet<CoverageTool> CoverageTools { get; } = [];

@@ -45,15 +45,78 @@ public static partial class StackTraceParser
     public static bool Looks(string? text) => !string.IsNullOrWhiteSpace(text) && FrameRegex().Matches(Unescape(text))
         .Any(m => m.Groups["member"].Value is var member && member.Contains('.', StringComparison.Ordinal) && !member.Contains(' ', StringComparison.Ordinal));
 
-    public static IReadOnlyList<TraceError> Parse(string text)
+    /// <summary>The first exception of the text and what caused it; see <see cref="ParseAll"/> for a text with several.</summary>
+    public static IReadOnlyList<TraceError> Parse(string text) => ParseAll(text) is [var first, ..] ? first : [];
+
+    /// <summary>
+    /// Every exception of the text, each with what caused it: a piece of a log can have several that have nothing to do
+    /// with each other.
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<TraceError>> ParseAll(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var traces = new List<List<TraceError>>();
+        var part = new List<string>();
+        var hasFrames = false;
+        var isInner = false;
+        foreach (var raw in Unescape(text).Split('\n'))
+        {
+            var line = raw.TrimEnd('\r').TrimEnd();
+            var closes = line.EndsWith("<---", StringComparison.Ordinal);
+            line = closes ? line[..^4] : line;
+            var isFrame = FrameRegex().IsMatch(line);
+
+            // After its calls, an exception is over: the next one is either another inner one of an AggregateException,
+            // or one that has nothing to do with it.
+            if (hasFrames && !isFrame && (OtherInnerRegex().IsMatch(line) || IsHeader(line)))
+            {
+                End();
+                isInner = OtherInnerRegex().IsMatch(line);
+            }
+
+            part.Add(line);
+            hasFrames |= isFrame;
+        }
+
+        End();
+
+        // A line that only names an exception, between two that have calls, says nothing.
+        if (traces.Exists(t => t.Exists(e => e.Frames.Count > 0)))
+        {
+            traces.RemoveAll(t => t.TrueForAll(e => e.Frames.Count == 0));
+        }
+
+        return traces;
+
+        void End()
+        {
+            var errors = ParseOne(part);
+            if (isInner && traces.Count > 0)
+            {
+                // .NET Framework writes the first inner exception twice.
+                var known = traces[^1];
+                known.AddRange(errors.Where(e => !known.Exists(k => k.Type == e.Type && k.Message == e.Message && k.Frames.SequenceEqual(e.Frames))));
+            }
+            else if (errors.Count > 0)
+            {
+                traces.Add(errors);
+            }
+
+            part.Clear();
+            hasFrames = false;
+        }
+
+        static bool IsHeader(string line) => !line.Contains("--->", StringComparison.Ordinal) && HeaderRegex().IsMatch(line);
+    }
+
+    private static List<TraceError> ParseOne(List<string> lines)
+    {
         // The headers come outermost first (---> inner), the frames innermost first, each group closed by "End of inner exception".
         var headers = new List<(string Type, string Message)>();
         var groups = new List<List<TraceFrame>> { new() };
-        foreach (var raw in Unescape(text).Split('\n'))
+        var isMention = false;
+        foreach (var line in lines)
         {
-            var line = raw.TrimEnd('\r');
             if (FrameRegex().Match(line) is { Success: true } match)
             {
                 if (Frame(match) is { } frame)
@@ -82,6 +145,14 @@ public static partial class StackTraceParser
             {
                 if (HeaderRegex().Match(parts[i]) is { Success: true } header)
                 {
+                    // The line of the log that comes before an exception often names it: that isn't another one.
+                    var starts = parts[i][..header.Index].Trim().Length == 0;
+                    if (isMention && starts && parts.Length == 1)
+                    {
+                        headers.Clear();
+                    }
+
+                    isMention = !starts && headers.Count == 0 && parts.Length == 1;
                     headers.Add((header.Groups["type"].Value, header.Groups["message"].Value.Trim()));
                 }
                 else if (headers.Count > 0 && groups[^1].Count == 0 && groups.Count == 1 && parts[i].Trim().Length > 0)
@@ -288,6 +359,9 @@ public static partial class StackTraceParser
 
     [GeneratedRegex(@"^---.*(?:inner exception|exce(?:ç|p)(?:ão|ción).*intern|exception interne|inneren Ausnahme).*---$", RegexOptions.IgnoreCase)]
     private static partial Regex InnerEndRegex();
+
+    [GeneratedRegex(@"^\s*---> \(Inner Exception #\d+\)")]
+    private static partial Regex OtherInnerRegex();
 
     [GeneratedRegex(@"\\n\s+(?:at|em|en|à|bei|в) ")]
     private static partial Regex EscapedBreakRegex();

@@ -21,8 +21,12 @@ internal sealed partial class StackTraceJsonContext : JsonSerializerContext;
 /// <summary>A row of the result: an exception's title, or a call.</summary>
 public abstract class TraceRowViewModel;
 
-public sealed class TraceTitleViewModel(TraceError error, bool isInner) : TraceRowViewModel
+public sealed class TraceTitleViewModel(TraceError error, bool isInner, int times = 1) : TraceRowViewModel
 {
+    public string TimesText { get; } = times > 1 ? $"{times:N0} times" : string.Empty;
+
+    public bool IsRepeated { get; } = times > 1;
+
     public string Lead { get; } = isInner ? "Caused by" : string.Empty;
 
     public bool IsInner { get; } = isInner;
@@ -75,7 +79,8 @@ public sealed partial class StackTraceViewModel : SmallToolViewModel
 
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
     private IReadOnlyList<CodeOpener> _editors = [];
-    private IReadOnlyList<TraceError> _errors = [];
+    // The different exceptions of the text, with how many times each is in it.
+    private IReadOnlyList<(IReadOnlyList<TraceError> Errors, int Times)> _traces = [];
     private Task<List<string>>? _files;
     private string? _filesRoot;
     private int _version;
@@ -160,7 +165,8 @@ public sealed partial class StackTraceViewModel : SmallToolViewModel
 
     private void Read()
     {
-        _errors = string.IsNullOrWhiteSpace(Input) ? [] : StackTraceParser.Parse(Input);
+        _traces = string.IsNullOrWhiteSpace(Input) ? []
+            : [.. StackTraceParser.ParseAll(Input).GroupBy(t => StackTraceParser.ToText(t, onlyMine: false), StringComparer.Ordinal).Select(g => (g.First(), g.Count()))];
         Show();
     }
 
@@ -168,31 +174,34 @@ public sealed partial class StackTraceViewModel : SmallToolViewModel
     {
         Rows.Clear();
         var hidden = 0;
-        for (var i = 0; i < _errors.Count; i++)
+        foreach (var (errors, times) in _traces)
         {
-            if (_errors[i].Type.Length > 0)
+            for (var i = 0; i < errors.Count; i++)
             {
-                Rows.Add(new TraceTitleViewModel(_errors[i], i > 0));
-            }
-
-            foreach (var frame in _errors[i].Frames)
-            {
-                if (OnlyMine && frame.IsFramework)
+                if (errors[i].Type.Length > 0)
                 {
-                    hidden++;
+                    Rows.Add(new TraceTitleViewModel(errors[i], i > 0, i == 0 ? times : 1));
                 }
-                else
+
+                foreach (var frame in errors[i].Frames)
                 {
-                    Rows.Add(new TraceFrameViewModel(frame));
+                    if (OnlyMine && frame.IsFramework)
+                    {
+                        hidden++;
+                    }
+                    else
+                    {
+                        Rows.Add(new TraceFrameViewModel(frame));
+                    }
                 }
             }
         }
 
         OnPropertyChanged(nameof(HasRows));
-        var calls = _errors.Sum(e => e.Frames.Count);
+        var calls = _traces.Sum(t => t.Errors.Sum(e => e.Frames.Count));
         Summary = string.IsNullOrWhiteSpace(Input) ? "Paste an exception: from a log, Visual Studio, the event viewer or a JSON log line."
             : calls == 0 ? "No stack trace in that text: its lines start with \"at\"."
-            : $"{SolutionRowViewModel.Plural(calls, "call")}" + (hidden > 0 ? $", {hidden} of .NET and libraries hidden" : string.Empty) + ". The top one is where it broke.";
+            : (_traces.Count > 1 ? $"{_traces.Count:N0} different exceptions, " : string.Empty) + SolutionRowViewModel.Plural(calls, "call") + (hidden > 0 ? $", {hidden} of .NET and libraries hidden" : string.Empty) + (_traces.Count > 1 ? ". The top call of each is where it broke." : ". The top one is where it broke.");
         _ = LocateAsync();
     }
 
@@ -232,7 +241,7 @@ public sealed partial class StackTraceViewModel : SmallToolViewModel
     private void Clear() => Input = string.Empty;
 
     [RelayCommand]
-    private Task CopyCleanAsync() => CopyCommand.ExecuteAsync(StackTraceParser.ToText(_errors, OnlyMine));
+    private Task CopyCleanAsync() => CopyCommand.ExecuteAsync(string.Join(Environment.NewLine, _traces.Select(t => StackTraceParser.ToText(t.Errors, OnlyMine))));
 
     [RelayCommand]
     private async Task OpenFrameAsync(TraceFrameViewModel? frame)

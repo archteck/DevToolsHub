@@ -594,18 +594,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     public async Task OpenAsync(ToolTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (_allTools.FirstOrDefault(t => t.Id == target.ToolId) is not { } tool)
+        if (!OpenById(target.ToolId))
         {
-            var name = _everyTool.FirstOrDefault(t => t.Id == target.ToolId)?.Title ?? target.ToolId;
-            ShowError($"{name} is turned off: turn it on in Settings to open it from here.");
             return;
         }
 
-        OpenTool(tool);
         if (CurrentTool is IShowsTarget shows)
         {
             await shows.ShowAsync(target);
         }
+    }
+
+    /// <summary>A tool hands another one a text it has: an exception of a log, say.</summary>
+    public void OpenText(string toolId, string text)
+    {
+        if (OpenById(toolId) && CurrentTool is IAcceptsText accepts)
+        {
+            accepts.ReceiveText(text);
+        }
+    }
+
+    private bool OpenById(string toolId)
+    {
+        if (_allTools.FirstOrDefault(t => t.Id == toolId) is not { } tool)
+        {
+            var name = _everyTool.FirstOrDefault(t => t.Id == toolId)?.Title ?? toolId;
+            ShowError($"{name} is turned off: turn it on in Settings to open it from here.");
+            return false;
+        }
+
+        OpenTool(tool);
+        return true;
     }
 
     // ---------------------------------------------------------------- paste anything, drop anything
@@ -661,7 +680,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         files = logs ? files : [.. files.Take(2)];
         if (files.Count == 0)
         {
-            ShowError("Drop files, not folders.");
+            OpenFolder(paths);
             return;
         }
 
@@ -705,6 +724,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         _pendingText = null;
         _pendingFiles = files;
         Route(matches, matches[0]);
+    }
+
+    /// <summary>A folder dropped on the window: the one where an app writes its logs is the only kind a tool opens.</summary>
+    private void OpenFolder(IReadOnlyList<string> paths)
+    {
+        var hasLogs = false;
+        try
+        {
+            hasLogs = paths.Count == 1 && Directory.Exists(paths[0]) && LogFolder.List(paths[0]).Any(f => f.IsDayInName || ContentDetector.ForFile(f.Path) is [{ ToolId: "json-logs" }, ..]);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Can't be read: the same as one without logs.
+        }
+
+        if (!hasLogs || Known([new("json-logs", "a folder of logs")]) is not [var match])
+        {
+            ShowError("Drop files, or a folder with logs.");
+            return;
+        }
+
+        _pendingText = null;
+        _pendingFiles = paths;
+        Route([match], match);
     }
 
     [RelayCommand]

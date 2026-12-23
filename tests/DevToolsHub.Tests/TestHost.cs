@@ -31,6 +31,14 @@ internal static class TestHost
             Targets.Add(target);
             return Task.CompletedTask;
         }
+
+        public List<(string ToolId, string Text)> Texts { get; } = [];
+
+        public void OpenText(string toolId, string text)
+        {
+            Assert.Contains(ModuleCatalog.All, m => m.Id == toolId);
+            Texts.Add((toolId, text));
+        }
     }
 
     /// <summary>Presses the button <see cref="Answer"/> of every question, and keeps what was asked.</summary>

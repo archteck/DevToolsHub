@@ -50,6 +50,9 @@ public interface IPackageSource
     /// <summary>Looks the package up on each feed and merges what they say.</summary>
     Task<PackageLookup> GetPackageAsync(string id, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default);
 
+    /// <summary>The lists of vulnerable packages that the feeds publish. A source without them says that it has none.</summary>
+    Task<KnownVulnerabilities> GetVulnerabilitiesAsync(IReadOnlyList<FeedSource> feeds, CancellationToken ct = default) => Task.FromResult(KnownVulnerabilities.None);
+
     /// <summary>Forgets what was fetched, so the next call asks again.</summary>
     void ClearCache();
 
@@ -73,12 +76,15 @@ public sealed class NuGetClient : IPackageSource, IDisposable
 {
     public const string NuGetOrgRegistration = "https://api.nuget.org/v3/registration5-gz-semver2/";
 
+    public const string NuGetOrgVulnerabilities = "https://api.nuget.org/v3/vulnerabilities/index.json";
+
     private static readonly string[] RegistrationTypes =
         ["RegistrationsBaseUrl/3.6.0", "RegistrationsBaseUrl/3.4.0", "RegistrationsBaseUrl/Versioned", "RegistrationsBaseUrl"];
 
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, Task<PackageInfo?>> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Lazy<Task<FeedEndpoints>>> _endpoints = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Task<List<(string, NuGetVersionRange, VulnerabilityInfo)>?>> _vulnerabilities = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(6);
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _stopping;
@@ -99,7 +105,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PackagesUI");
     }
 
-    private sealed record FeedEndpoints(string? Registration, string? FlatContainer);
+    private sealed record FeedEndpoints(string? Registration, string? FlatContainer, string? Vulnerabilities);
 
     public async Task<PackageLookup> GetPackageAsync(string id, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
     {
@@ -125,10 +131,59 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         };
     }
 
+    public async Task<KnownVulnerabilities> GetVulnerabilitiesAsync(IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(feeds);
+        var results = await Task.WhenAll(feeds.Where(f => !f.IsLocal && f.CredentialProblem is null).Select(async feed =>
+        {
+            var task = _vulnerabilities.GetOrAdd(feed.Key, _ => FetchVulnerabilitiesAsync(feed));
+            try
+            {
+                return (feed.Name, Items: await task.WaitAsync(ct), Error: (string?)null);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or FeedException
+                                           or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                // Don't keep a failure: ask again.
+                ct.ThrowIfCancellationRequested();
+                _vulnerabilities.TryRemove(new(feed.Key, task));
+                return (feed.Name, Items: null, Error: $"{feed.Name}: {ex.Message}");
+            }
+        }));
+        return KnownVulnerabilities.Merge(results.Where(r => r.Items is not null).Select(r => (r.Name, r.Items!.AsEnumerable())), [.. results.Select(r => r.Error).OfType<string>()]);
+    }
+
+    /// <summary>Null when the feed has no such list.</summary>
+    private async Task<List<(string, NuGetVersionRange, VulnerabilityInfo)>?> FetchVulnerabilitiesAsync(FeedSource feed)
+    {
+        var endpoint = feed.IsNuGetOrg ? NuGetOrgVulnerabilities : (await GetEndpointsAsync(feed)).Vulnerabilities;
+        if (endpoint is null)
+        {
+            return null;
+        }
+
+        using var index = await GetJsonAsync(new Uri(endpoint), feed);
+        if (index is null)
+        {
+            return null;
+        }
+
+        var items = new List<(string, NuGetVersionRange, VulnerabilityInfo)>();
+        foreach (var page in index.RootElement.EnumerateArray())
+        {
+            // A page that is missing would make vulnerable packages look clean.
+            using var document = await GetJsonAsync(new Uri(page.GetProperty("@id").GetString()!), feed) ?? throw new FeedException("a part of its list of vulnerable packages is missing.");
+            items.AddRange(KnownVulnerabilities.ReadPage(document.RootElement));
+        }
+
+        return items;
+    }
+
     public void ClearCache()
     {
         _cache.Clear();
         _endpoints.Clear();
+        _vulnerabilities.Clear();
         _providerRetries.Clear();
     }
 
@@ -209,7 +264,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         }
 
         var endpoints = feed.IsNuGetOrg
-            ? new FeedEndpoints(NuGetOrgRegistration, null)
+            ? new FeedEndpoints(NuGetOrgRegistration, null, NuGetOrgVulnerabilities)
             : await GetEndpointsAsync(feed);
         try
         {
@@ -294,7 +349,8 @@ public sealed class NuGetClient : IPackageSource, IDisposable
                 throw new FeedException("the feed's index.json lists no package metadata service.");
             }
 
-            return new FeedEndpoints(registration is null ? null : WithSlash(registration), flat is null ? null : WithSlash(flat));
+            return new FeedEndpoints(registration is null ? null : WithSlash(registration), flat is null ? null : WithSlash(flat),
+                byType.GetValueOrDefault("VulnerabilityInfo/6.7.0"));
         }
     }
 

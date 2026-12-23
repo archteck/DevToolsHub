@@ -25,6 +25,9 @@ public sealed record StatusBadge(string Text, string Kind, string Tip)
     public bool IsMuted => Kind == "muted";
 }
 
+/// <summary>A package with a known vulnerability that came inside another.</summary>
+public sealed record VulnerableInside(InsidePackage Package, IReadOnlyList<VulnerabilityInfo> Vulnerabilities, NuGetVersion? FixedIn);
+
 /// <summary>One package across every scanned project: the versions in use and what nuget.org says about them.</summary>
 public sealed partial class PackageRowViewModel : ViewModelBase
 {
@@ -36,7 +39,26 @@ public sealed partial class PackageRowViewModel : ViewModelBase
         Recompute(includePrerelease: false);
     }
 
+    /// <summary>A package that no project asks for, but that a restore brings, with a known vulnerability.</summary>
+    public PackageRowViewModel(IReadOnlyList<VulnerableInside> inside)
+    {
+        ArgumentNullException.ThrowIfNull(inside);
+        Id = inside[0].Package.Id;
+        Slots = [];
+        Usages = [];
+        Inside = inside;
+        Lookup = LookupState.Found;
+        Recompute(includePrerelease: false);
+    }
+
     public string Id { get; private set; }
+
+    public IReadOnlyList<VulnerableInside> Inside { get; } = [];
+
+    public bool IsInside => Inside.Count > 0;
+
+    /// <summary>The lowest version without the known vulnerabilities; empty when the lists don't say.</summary>
+    public string FixedText { get; private set; } = string.Empty;
 
     public IReadOnlyList<VersionSlot> Slots { get; }
 
@@ -85,11 +107,17 @@ public sealed partial class PackageRowViewModel : ViewModelBase
         }
     }
 
-    public bool UsedBy(ProjectInfo project) => Usages.Any(u => ReferenceEquals(u.Project, project));
+    public bool UsedBy(ProjectInfo project) => Usages.Any(u => ReferenceEquals(u.Project, project)) || Inside.Any(i => ReferenceEquals(i.Package.Project, project));
 
     /// <summary>Works out the version columns and badges again, e.g. after nuget.org answered or the prerelease switch changed.</summary>
     public void Recompute(bool includePrerelease)
     {
+        if (IsInside)
+        {
+            ShowInside();
+            return;
+        }
+
         var used = UsedSlots.ToList();
         var shown = used.Select(s => s.Version?.ToString() ?? s.RawVersion).Where(t => t.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -177,6 +205,22 @@ public sealed partial class PackageRowViewModel : ViewModelBase
 
         Badges = badges;
         OnPropertyChanged(nameof(NeedsAttention));
+    }
+
+    private void ShowInside()
+    {
+        var bringers = Inside.Select(i => i.Package.Path[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var worst = Inside.SelectMany(i => i.Vulnerabilities).MaxBy(v => v.Severity)!;
+        VersionsText = string.Join(", ", Inside.Select(i => i.Package.Version).Distinct().Order());
+        FixedText = Inside.All(i => i.FixedIn is not null) ? Inside.Max(i => i.FixedIn)!.ToString() : string.Empty;
+        LatestText = FixedText.Length > 0 ? $"fix: {FixedText}" : "—";
+        ProjectsText = $"comes with {bringers[0]}{(bringers.Count > 1 ? $" and {bringers.Count - 1} more" : string.Empty)}";
+        IsVulnerable = true;
+        Badges =
+        [
+            new StatusBadge($"Vulnerable · {worst.SeverityText}", "bad", string.Join(Environment.NewLine, Inside.SelectMany(i => i.Vulnerabilities).Select(v => v.AdvisoryUrl).Distinct())),
+            new StatusBadge("Inside another", "muted", $"No project asks for it: it {ProjectsText}."),
+        ];
     }
 
     public bool Matches(string? filter) =>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DevToolsHub.Collector.Core.Models;
+using DevToolsHub.Repos.Core;
 using System.Text.RegularExpressions;
 
 namespace DevToolsHub.Collector.Core.Services;
@@ -56,6 +57,10 @@ public static partial class ReportGeneratorService
 
         int successCount = 0;
         var failures = new List<string>();
+        foreach (var project in testProjects)
+        {
+            (project.Tests, project.CoberturaPath, project.RunProblem) = (null, null, null);
+        }
 
         foreach (var testProject in selectedProjects)
         {
@@ -95,31 +100,42 @@ public static partial class ReportGeneratorService
                 testProject.Coverage = CoverageSummary.TryReadReportSummary(
                                            Path.Combine(Path.GetDirectoryName(indexPath)!, "Summary.json"))
                                        ?? CoverageSummary.TryRead(coberturaPath);
+                testProject.CoberturaPath = coberturaPath;
                 successCount++;
                 Log.Information("Coverage report generated for {Project}: {IndexPath}", projectName, indexPath);
             }
             else
             {
                 failures.Add($"{projectName}: {message}");
-                Log.Error("Coverage generation failed for {Project}: {Message}", projectName, message);
+                testProject.RunProblem = message;
+
+                // The message can have what the tests print, which stays out of the log.
+                Log.Error("Coverage generation failed for {Project}", projectName);
             }
         }
 
         await Task.Delay(1, cancellationToken);
 
+        var failedTests = selectedProjects.Sum(p => p.Tests?.Failed ?? 0);
+        var failedText = failedTests == 0 ? string.Empty : $" {failedTests:N0} {(failedTests == 1 ? "test" : "tests")} failed.";
         if (successCount == 0)
         {
             var err = failures.FirstOrDefault() ?? "Unknown error";
-            Log.Error("Failed to generate coverage reports. First/last error: {Error}", err);
+            Log.Error("Failed to generate coverage reports for {Total} project(s)", selectedProjects.Count);
             return $"Failed to generate coverage reports. {err}";
         }
 
         if (failures.Count > 0)
         {
-            Log.Warning("Generated {Success}/{Total} coverage report(s). Some projects failed. Last error: {LastError}",
-                successCount, selectedProjects.Count, failures[^1]);
+            Log.Warning("Generated {Success}/{Total} coverage report(s). Some projects failed.",
+                successCount, selectedProjects.Count);
             return
                 $"Generated {successCount}/{selectedProjects.Count} coverage report(s). Some projects failed. Last error: {failures[^1]}";
+        }
+
+        if (failedTests > 0)
+        {
+            return $"Coverage reports generated.{failedText}";
         }
 
         Log.Information("Coverage reports generated successfully for all {Total} selected projects",
@@ -173,22 +189,29 @@ public static partial class ReportGeneratorService
 
         try
         {
+            var started = DateTime.UtcNow;
             var testResult = await RunProcessAsync("dotnet", plan.Arguments, cancellationToken, workingDirectory);
-
-            if (testResult.ExitCode != 0)
-            {
-                Log.Error("dotnet test failed for {ProjectPath} with exit code {ExitCode}", projectPath,
-                    testResult.ExitCode);
-                return (false, null, $"Tests failed:\n{GetFailureDetails(testResult)}", null);
-            }
 
             var output = testResult.StdOut;
             // What the tests print stays out of the log: it is the user's data. The tool shows it when a run fails.
+            testProject.Tests = ReadTests(output, plan.Tool);
+
+            // A failed test doesn't stop most tools from writing the coverage, so the report is made all the same.
+            var hasFailed = testResult.ExitCode != 0;
+            if (hasFailed)
+            {
+                Log.Warning("dotnet test ended with code {ExitCode} for {ProjectPath}", testResult.ExitCode, projectPath);
+            }
 
             string? coberturaPath;
             if (plan.Tool == CoverageTool.CoverletMsBuild)
             {
                 coberturaPath = TryExtractCoberturaPath(output, out var extracted) ? extracted : null;
+                if (hasFailed && (coberturaPath is null || !File.Exists(coberturaPath) || File.GetLastWriteTimeUtc(coberturaPath) < started))
+                {
+                    // The one on disk is from an earlier run.
+                    coberturaPath = null;
+                }
             }
             else
             {
@@ -243,6 +266,14 @@ public static partial class ReportGeneratorService
                 return (true, indexPath, rgOutput, coberturaPath);
             }
 
+            if (hasFailed)
+            {
+                var failed = testProject.Tests.Failed;
+                return (false, null, failed > 0 && plan.Tool == CoverageTool.CoverletMsBuild
+                    ? $"{failed:N0} {(failed == 1 ? "test" : "tests")} failed, and coverlet.msbuild writes no coverage then. coverlet.collector does."
+                    : $"Tests failed:\n{GetFailureDetails(testResult)}", null);
+            }
+
             Log.Warning("Coverage path not found in output for {ProjectPath}", projectPath);
             // Se não encontrarmos o caminho, devolvemos o output original como mensagem
             return (false, null, $"Build succeeded but coverage path not found:\n{output}", null);
@@ -257,6 +288,13 @@ public static partial class ReportGeneratorService
             Log.Error(ex, "Exception during coverage/report generation for {ProjectPath}", projectPath);
             return (false, null, $"Exception during coverage generation: {ex.Message}", null);
         }
+    }
+
+    /// <summary>The totals and the failures, each once: a project for two frameworks runs its tests twice.</summary>
+    internal static TestRunSummary ReadTests(string output, CoverageTool tool)
+    {
+        var tests = PrCheckOutput.Tests(output.ReplaceLineEndings("\n").Split('\n'), testingPlatform: tool is CoverageTool.CoverletMtp or CoverageTool.MicrosoftCodeCoverage);
+        return tests with { Failures = [.. tests.Failures.DistinctBy(f => (f.Name, f.File, f.Line, f.Message))] };
     }
 
     private static async Task<string> RunCommand(string file, string[] args, CancellationToken cancellationToken)
@@ -299,6 +337,8 @@ public static partial class ReportGeneratorService
             psi.WorkingDirectory = workingDirectory;
         }
 
+        // The output is read in English.
+        psi.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         foreach (var arg in args)
         {
             psi.ArgumentList.Add(arg);

@@ -22,5 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+    <!-- Reads the output of dotnet test and what git says changed. -->
+    <ProjectReference Include="..\..\Repos\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
   </ItemGroup>
 </Project>

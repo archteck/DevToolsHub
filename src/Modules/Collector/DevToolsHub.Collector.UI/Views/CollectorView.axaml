@@ -4,6 +4,7 @@
              xmlns:views="using:DevToolsHub.Collector.UI.Views"
              xmlns:models="using:DevToolsHub.Collector.Core.Models"
              xmlns:controls="using:DevToolsHub.Collector.UI.Controls"
+             xmlns:core="using:DevToolsHub.Collector.Core.Services"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Collector.UI.Views.CollectorView"
              x:DataType="vm:CollectorViewModel"
@@ -127,7 +128,80 @@
                 <TextBlock Text="{Binding CoverageSummaryText}" TextWrapping="Wrap" />
             </Border>
 
-            <Border Classes="Card" Padding="14,6,14,14">
+            <StackPanel DockPanel.Dock="Top" Classes="Segments" Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,12" IsVisible="{Binding HasRun}">
+                <RadioButton Classes="Seg" GroupName="CoverageView" IsChecked="{Binding IsProjects}">Coverage</RadioButton>
+                <RadioButton Classes="Seg" GroupName="CoverageView" IsChecked="{Binding IsFailedTests}" Content="{Binding FailedTestsTitle}" />
+                <RadioButton Classes="Seg" GroupName="CoverageView" IsChecked="{Binding IsChanges}" Content="{Binding ChangesTitle}"
+                             ToolTip.Tip="The lines of code your branch changes that no test runs" />
+            </StackPanel>
+
+            <Panel>
+            <Border Classes="Card" Padding="16,12" IsVisible="{Binding IsFailedTests}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding FailedTestsText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <hub:TableHeader DockPanel.Dock="Top" Key="CoverageFailedTests" Columns="*:260,auto:120-260" List="{Binding #FailedList}" Margin="0,2,0,6" IsVisible="{Binding HasFailedTests}">
+                        <TextBlock Classes="Section" Text="TEST" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="WHERE" />
+                    </hub:TableHeader>
+                    <ListBox x:Name="FailedList" Classes="Plain" ItemsSource="{Binding FailedTests}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FailedTestViewModel">
+                                <hub:TableRow>
+                                    <StackPanel Spacing="2" Margin="0,2">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name, Converter={x:Static hub:Breaks.AtWords}}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding Message}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Hint" Text="{Binding Project}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="Small" VerticalAlignment="Top" HorizontalAlignment="Left" IsVisible="{Binding HasPlace}"
+                                            Command="{Binding $parent[ListBox].((vm:CollectorViewModel)DataContext).OpenTestCommand}" CommandParameter="{Binding}"
+                                            ToolTip.Tip="{Binding File}">
+                                        <TextBlock Text="{Binding PlaceText}" />
+                                    </Button>
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="Card" Padding="16,12" IsVisible="{Binding IsChanges}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding ChangesText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Text="{Binding NotMeasuredText}" IsVisible="{Binding HasNotMeasured}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    <hub:TableHeader DockPanel.Dock="Top" Key="CoverageChanges" Columns="*:220,auto:90-130,*:200" List="{Binding #ChangedList}" Margin="0,2,0,6" IsVisible="{Binding HasChangedFiles}">
+                        <TextBlock Classes="Section" Text="FILE" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="TESTED" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="LINES NO TEST RUNS" />
+                    </hub:TableHeader>
+                    <ListBox x:Name="ChangedList" Classes="Plain" ItemsSource="{Binding ChangedFiles}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:ChangedFileCoverage">
+                                <hub:TableRow>
+                                    <TextBlock Classes="Mono" FontSize="12" Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding CoveredText}" VerticalAlignment="Center" />
+                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Untested}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="core:LineRange">
+                                                <Button Classes="Small" Margin="0,2,6,2" ToolTip.Tip="Open these lines in your editor"
+                                                        Command="{Binding $parent[ListBox].((vm:CollectorViewModel)DataContext).OpenLinesCommand}" CommandParameter="{Binding}">
+                                                    <TextBlock Text="{Binding Text}" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="Card" Padding="14,6,14,14" IsVisible="{Binding IsProjects}">
                 <TabControl Classes="Pages" Padding="0" ItemsSource="{Binding TestProjects}">
                     <TabControl.ItemTemplate>
                         <DataTemplate DataType="models:ProjectModel">
@@ -140,14 +214,21 @@
                     </TabControl.ItemTemplate>
                     <TabControl.ContentTemplate>
                         <DataTemplate DataType="models:ProjectModel">
-                            <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="0,12,0,0">
+                            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="0,12,0,0">
                                 <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,0,0,10">
                                     <CheckBox IsChecked="{Binding IsSelected}" Content="Include in the report" />
                                     <TextBlock Text="{Binding CoverageToolText}" Classes="Hint" VerticalAlignment="Center" />
                                 </StackPanel>
 
+                                <Border Grid.Row="1" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasRunProblem}">
+                                    <StackPanel Spacing="2">
+                                        <SelectableTextBlock Text="{Binding RunProblem}" TextWrapping="Wrap" MaxLines="8" />
+                                        <TextBlock Classes="Hint" Text="What is below is from an earlier run." IsVisible="{Binding HasCoverage}" />
+                                    </StackPanel>
+                                </Border>
+
                                 <!-- Result of the last run -->
-                                <Border Grid.Row="1" IsVisible="{Binding HasCoverage}" Padding="14,12" Margin="0,0,0,12"
+                                <Border Grid.Row="2" IsVisible="{Binding HasCoverage}" Padding="14,12" Margin="0,0,0,12"
                                         CornerRadius="10" Background="{DynamicResource CodeBackgroundBrush}">
                                     <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                                         <StackPanel Margin="0,0,28,0">
@@ -186,10 +267,10 @@
                                     </Grid>
                                 </Border>
 
-                                <TextBox Grid.Row="2" Margin="0,0,0,10" PlaceholderText="Filter namespaces..."
+                                <TextBox Grid.Row="3" Margin="0,0,0,10" PlaceholderText="Filter namespaces..."
                                          Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=220}" />
 
-                                <TreeView Grid.Row="3" x:CompileBindings="False" ItemsSource="{Binding NamespaceTree}" MinHeight="200">
+                                <TreeView Grid.Row="4" x:CompileBindings="False" ItemsSource="{Binding NamespaceTree}" MinHeight="200">
                                     <TreeView.Styles>
                                         <Style Selector="TreeViewItem">
                                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -209,6 +290,7 @@
                     </TabControl.ContentTemplate>
                 </TabControl>
             </Border>
+            </Panel>
         </DockPanel>
     </Grid>
 </UserControl>

@@ -37,6 +37,8 @@ Paste a SQL Server connection string (straight from `appsettings.json` with its 
 
 Formats T-SQL: one clause per line, the select list and `AND`/`OR` on their own lines, subqueries indented. Paste a whole EF Core log entry (`Executed DbCommand ... [Parameters=[...]]`) or an `exec sp_executesql` from Profiler and the parameter values go into the query, ready to run in SSMS; or keep them as `DECLARE` lines. Says when the log hides the values (`EnableSensitiveDataLogging`).
 
+A piece of log with many queries, or several `sp_executesql` calls, shows them as a list with their time and how long each took: pick one to see it formatted, each with its own values, or **Copy all**. It also says when the same query ran many times.
+
 ![An EF Core log entry turned into a query ready for SSMS](images/sql-formatter.png)
 
 ## SQL table to C#
