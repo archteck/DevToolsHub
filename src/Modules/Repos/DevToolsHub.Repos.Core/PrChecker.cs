@@ -50,7 +50,11 @@ public sealed record PrCheckResult(PrCheckKind Kind, PrCheckState State, string 
 }
 
 /// <param name="Target">The solution or project the dotnet checks run on; null when the repository has none.</param>
-public sealed record PrCheckRequest(string Repository, string? Target, string Configuration, IReadOnlySet<PrCheckKind> Checks);
+public sealed record PrCheckRequest(string Repository, string? Target, string Configuration, IReadOnlySet<PrCheckKind> Checks)
+{
+    /// <summary>The secrets that the user looked at and said are fine; null when there are none.</summary>
+    public Func<SecretFinding, bool>? IsFine { get; init; }
+}
 
 /// <summary>Where the repository is: its branch, and the files that aren't committed (relative, with forward slashes).</summary>
 public sealed record PrWorkTree(GitStatus Status, IReadOnlyDictionary<string, string> Uncommitted);
@@ -244,6 +248,10 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
             var found = await Task.Run(() => SecretScanner.Scan(request.Repository, cancellationToken), cancellationToken).ConfigureAwait(false);
             found = await owner._tracked.MarkAsync(found, cancellationToken).ConfigureAwait(false);
 
+            var all = found.Count;
+            found = request.IsFine is { } isFine ? [.. found.Where(f => !isFine(f))] : found;
+            var fine = all - found.Count;
+
             // A file git ignores doesn't go in a pull request; a new one does, as soon as it is added.
             var ignored = found.Where(f => f.TrackedByGit == false).Select(f => f.File).ToHashSet(StringComparer.Ordinal);
             foreach (var repository in found.Where(f => f.TrackedByGit == false).Select(f => f.Repository!).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -255,6 +263,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
             var counted = found.Where(f => !ignored.Contains(f.File)).ToList();
             var left = found.Count - counted.Count;
             var note = left > 0 ? $" {Count(left, "more")} in files git ignores: they don't go in the pull request." : string.Empty;
+            note += fine > 0 ? $" {fine} marked as fine in Forgotten secrets." : string.Empty;
             return counted.Count == 0
                 ? new PrCheckResult(PrCheckKind.Secrets, PrCheckState.Passed, "No password, key or token in the configuration files." + note)
                 : new PrCheckResult(PrCheckKind.Secrets, PrCheckState.Failed, $"{Count(counted.Count, "possible secret")} in {Count(counted.Select(f => f.File).Distinct().Count(), "file")}." + note)

@@ -14,6 +14,9 @@ public sealed record AssemblyReport(
     string? Error)
 {
     public bool Success => Error is null;
+
+    /// <summary>The value of a field; empty when the assembly doesn't have it.</summary>
+    public string Value(string field) => Fields.FirstOrDefault(f => f.Name == field)?.Value ?? string.Empty;
 }
 
 /// <summary>

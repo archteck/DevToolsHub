@@ -44,11 +44,42 @@ public sealed partial class AccessChipViewModel(EndpointAccess access) : Observa
 }
 
 /// <summary>One endpoint in the list.</summary>
-public sealed class EndpointRowViewModel(EndpointApp app, EndpointInfo endpoint, string root)
+public sealed class EndpointRowViewModel(EndpointApp app, EndpointInfo endpoint, string root, EndpointChange? change = null) : ReviewedRow
 {
     public EndpointApp App { get; } = app;
 
     public EndpointInfo Endpoint { get; } = endpoint;
+
+    /// <summary>What the branch did to it; null when it didn't change, or nothing was compared.</summary>
+    public EndpointChange? Change { get; } = change;
+
+    public bool HasChange => Change is not null;
+
+    /// <summary>It is in the main branch and not here: there is no code to open.</summary>
+    public bool IsThere => Change?.Kind != EndpointChangeKind.Removed;
+
+    public string ChangeText => Change switch
+    {
+        { Kind: EndpointChangeKind.New } => "New",
+        { Kind: EndpointChangeKind.Removed } => "Removed",
+        { Before: { } before } when before.Access != Endpoint.Access => before.Access == EndpointAccess.Unknown ? "Was unclear" : $"Was {EndpointMap.AccessText(before.Access).ToLowerInvariant()}",
+        not null => "Asks for something else",
+        _ => string.Empty,
+    };
+
+    public string ChangeClass => Change?.Kind switch
+    {
+        EndpointChangeKind.LessProtected => "bad",
+        EndpointChangeKind.Removed => "warn",
+        _ => "info",
+    };
+
+    public bool HasBefore => Change?.Before is not null;
+
+    public string BeforeText => Change?.Before is { } before ? string.Join(Environment.NewLine, before.Reasons.Prepend(EndpointMap.AccessText(before.Access) + ":")) : string.Empty;
+
+    public override string? ReviewKey { get; } = endpoint.Access is EndpointAccess.Protected or EndpointAccess.Anonymous || change?.Kind == EndpointChangeKind.Removed ? null
+        : $"{app.ProjectPath}|{endpoint.Method} {endpoint.Route}|{endpoint.Handler}|{endpoint.Access}|{string.Join('|', endpoint.Reasons)}";
 
     public string Route => Endpoint.Route;
 
@@ -80,19 +111,22 @@ public sealed class EndpointRowViewModel(EndpointApp app, EndpointInfo endpoint,
 }
 
 /// <summary>The routes and pages of the ASP.NET Core and Blazor apps in the workspace, and what protects each one.</summary>
-public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
+public sealed partial class EndpointMapViewModel : ReviewingToolViewModel
 {
     private const string AllApps = "All apps";
 
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
+    private readonly IGitRunner _git;
+    private EndpointChanges? _changes;
+    private List<EndpointRowViewModel> _removed = [];
     private List<EndpointRowViewModel> _all = [];
     private IReadOnlyList<EndpointApp> _apps = [];
     private IReadOnlyList<string> _legacy = [];
     private string? _root;
     private bool _filling;
 
-    public EndpointMapViewModel(IToolHost host, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
-        : base(host) => _findEditors = findEditors ?? CodeOpener.Find;
+    public EndpointMapViewModel(IToolHost host, IGitRunner git, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
+        : base(host, "endpoint-map") => (_git, _findEditors) = (git, findEditors ?? CodeOpener.Find);
 
     public ObservableCollection<EndpointRowViewModel> Endpoints { get; } = [];
 
@@ -112,9 +146,23 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNotices), nameof(NoticesTitle))]
     private IReadOnlyList<string> _notices = [];
 
+    /// <summary>Shows only what the branches change, against where they left the main one.</summary>
+    [ObservableProperty]
+    private bool _sinceMain;
+
+    /// <summary>Why the list of changes is empty; null when it isn't, or when it is the filter.</summary>
+    [ObservableProperty]
+    private string? _noChangesText;
+
+    protected override IEnumerable<ReviewedRow> Rows => _all;
+
+    protected override IReadOnlyList<ReviewedRow> Shown => Endpoints;
+
+    protected override void PickRow(ReviewedRow? row) => Selected = row as EndpointRowViewModel;
+
     public bool HasSelection => Selected is not null;
 
-    public bool HasEndpoints => _all.Count > 0;
+    public bool HasEndpoints => _all.Count > 0 || _removed.Count > 0;
 
     public bool HasNotices => Notices.Count > 0;
 
@@ -124,14 +172,42 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
 
     partial void OnSelectedAppChanged(string? value) => ApplyFilter();
 
+    /// <summary>The code is read again, so what shows is what is there now.</summary>
+    async partial void OnSinceMainChanged(bool value)
+    {
+        if (value && !IsBusy && _root is not null)
+        {
+            await ScanCommand.ExecuteAsync(null).ConfigureAwait(true);
+            if (_changes is null)
+            {
+                SinceMain = false;
+            }
+        }
+        else if (!value && _root is not null)
+        {
+            _changes = null;
+            ShowRows();
+            ApplyFilter();
+            ShowSummary();
+        }
+    }
+
     protected override async Task ScanCoreAsync(string folder, CancellationToken cancellationToken)
     {
         Summary = $"Reading the code under {folder}...";
         var scan = await Task.Run(() => EndpointMap.Scan(folder, cancellationToken), cancellationToken).ConfigureAwait(true);
+        EndpointChanges? changes = null;
+        if (SinceMain)
+        {
+            Summary = "Reading the code as it was in the main branch...";
+            changes = await Task.Run(() => EndpointChanges.ReadAsync(_git, folder, scan, cancellationToken), cancellationToken).ConfigureAwait(true);
+        }
+
         _root = folder;
         _apps = scan.Apps;
         _legacy = scan.LegacyProjects;
-        _all = [.. scan.Apps.SelectMany(a => a.Endpoints.Select(e => new EndpointRowViewModel(a, e, folder)))];
+        _changes = changes;
+        ShowRows();
 
         _filling = true;
         var app = SelectedApp;
@@ -146,13 +222,35 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
         _filling = false;
         ApplyFilter();
         OnPropertyChanged(nameof(HasEndpoints));
-
-        var open = _all.Count(r => r.Endpoint.Access == EndpointAccess.NotDefined);
-        var unknown = _all.Count(r => r.Endpoint.Access == EndpointAccess.Unknown);
-        Summary = scan.Apps.Count == 0
-            ? $"No ASP.NET Core or Blazor app under {folder}." + LegacyText
-            : $"{_all.Count} endpoints in {scan.Apps.Count} {(scan.Apps.Count == 1 ? "app" : "apps")} · {open} with no authorization defined · {unknown} that the code doesn't settle.{LegacyText}";
+        ShowSummary();
     }
+
+    private void ShowRows()
+    {
+        var changed = (_changes?.Changes ?? []).Where(c => c.Kind != EndpointChangeKind.Removed).ToDictionary(c => c.Endpoint, c => c, ReferenceEqualityComparer.Instance as IEqualityComparer<EndpointInfo>);
+        _all = [.. _apps.SelectMany(a => a.Endpoints.Select(e => new EndpointRowViewModel(a, e, _root!, changed.GetValueOrDefault(e))))];
+        _removed = [.. (_changes?.Changes ?? []).Where(c => c.Kind == EndpointChangeKind.Removed).Select(c => new EndpointRowViewModel(c.App, c.Endpoint, _changes!.Root, c))];
+        ReadMarks();
+    }
+
+    protected override void ShowSummary()
+    {
+        if (SinceMain && _changes is { } changes)
+        {
+            var counts = Enum.GetValues<EndpointChangeKind>().Select(k => (Kind: k, Count: changes.Changes.Count(c => c.Kind == k))).Where(c => c.Count > 0)
+                .Select(c => $"{c.Count} {c.Kind switch { EndpointChangeKind.LessProtected => "less protected", EndpointChangeKind.New => "new", EndpointChangeKind.Removed => "removed", _ => "that ask for something else" }}");
+            Summary = changes.Changes.Count == 0 ? $"No endpoint changed since {BaseText}." : $"Since {BaseText}: {string.Join(" · ", counts)}{FineSummary}.";
+            return;
+        }
+
+        var open = _all.Count(r => !r.IsFine && r.Endpoint.Access == EndpointAccess.NotDefined);
+        var unknown = _all.Count(r => !r.IsFine && r.Endpoint.Access == EndpointAccess.Unknown);
+        Summary = _apps.Count == 0
+            ? $"No ASP.NET Core or Blazor app under {_root}." + LegacyText
+            : $"{_all.Count} endpoints in {_apps.Count} {(_apps.Count == 1 ? "app" : "apps")} · {open} with no authorization defined · {unknown} that the code doesn't settle{FineSummary}.{LegacyText}";
+    }
+
+    private string BaseText => _changes?.Bases is [var one] ? one : "the main branch";
 
     private string LegacyText => _legacy.Count == 0 ? string.Empty
         : $" {_legacy.Count} .NET Framework web {(_legacy.Count == 1 ? "project isn't" : "projects aren't")} read.";
@@ -173,7 +271,7 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
 
     [RelayCommand]
     private Task OpenCodeAsync(EndpointRowViewModel? row) =>
-        row is null ? Task.CompletedTask : OpenAtLineAsync(row.Endpoint.File, row.Endpoint.Line, _findEditors);
+        row is not { IsThere: true } ? Task.CompletedTask : OpenAtLineAsync(row.Endpoint.File, row.Endpoint.Line, _findEditors);
 
     [RelayCommand]
     private async Task CopyCsvAsync()
@@ -210,7 +308,7 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
 
     private string Csv() => EndpointMap.ToCsv(Endpoints.Select(r => (r.App, r.Endpoint)), _root!);
 
-    private void ApplyFilter()
+    protected override void ApplyFilter()
     {
         if (_filling || _root is null)
         {
@@ -219,7 +317,11 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
 
         var app = _apps.FirstOrDefault(a => NameOf(a) == SelectedApp);
         var text = FilterText.Trim();
-        var inApp = _all.Where(r => app is null || r.App == app).ToList();
+        var comparing = SinceMain && _changes is not null;
+        var rows = comparing ? _all.Where(r => r.HasChange).Concat(ShowFine ? [] : _removed).ToList() : _all;
+
+        // A removed endpoint has the app it was in, which is another object with the same name.
+        var inApp = rows.Where(r => (app is null || r.App == app || (!r.IsThere && r.App.Name == app.Name)) && IsInView(r)).ToList();
         foreach (var chip in Chips)
         {
             chip.Count = inApp.Count(r => r.Endpoint.Access == chip.Access);
@@ -229,12 +331,14 @@ public sealed partial class EndpointMapViewModel : WorkspaceToolViewModel
         var previous = Selected;
         Endpoints.Clear();
         // What needs a look comes first.
-        foreach (var row in inApp.Where(r => (chosen.Count == 0 || chosen.Contains(r.Endpoint.Access)) && r.Matches(text)).OrderBy(r => r.Endpoint.Access))
+        foreach (var row in inApp.Where(r => (chosen.Count == 0 || chosen.Contains(r.Endpoint.Access)) && r.Matches(text)).OrderBy(r => comparing ? (int)r.Change!.Kind : 0).ThenBy(r => r.Endpoint.Access))
         {
             Endpoints.Add(row);
         }
 
         Selected = previous is not null && Endpoints.Contains(previous) ? previous : null;
-        Notices = app is not null ? app.Notices : [.. _apps.SelectMany(a => a.Notices.Select(n => _apps.Count > 1 ? $"{NameOf(a)}: {n}" : n))];
+        IsAllFine = !ShowFine && !comparing && _all.Count > 0 && _all.TrueForAll(r => r.IsFine);
+        NoChangesText = comparing && Endpoints.Count == 0 && _changes!.Changes.Count == 0 ? $"No route or page is new, gone, or protected in another way since {BaseText}." : null;
+        Notices = comparing ? _changes!.Notices : app is not null ? app.Notices : [.. _apps.SelectMany(a => a.Notices.Select(n => _apps.Count > 1 ? $"{NameOf(a)}: {n}" : n))];
     }
 }

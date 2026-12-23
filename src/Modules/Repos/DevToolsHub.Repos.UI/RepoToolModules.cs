@@ -333,7 +333,7 @@ public sealed class EndpointMapTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } =
         ["endpoints", "routes", "routing", "authorize", "authorization", "allowanonymous", "requireauthorization", "minimal api", "controller", "blazor", "razor pages", "signalr", "security", "asp.net core"];
 
-    public object CreateViewModel(IToolHost host) => new EndpointMapViewModel(host);
+    public object CreateViewModel(IToolHost host) => new EndpointMapViewModel(host, new GitRunner());
 }
 
 public sealed class InjectionCheckTool : IToolModule

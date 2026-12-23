@@ -5,10 +5,10 @@ using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
 
-public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles
+public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolViewModel(host), IAcceptsFiles, IDisposable
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsFile))]
     private AssemblyReport? _report;
 
     [ObservableProperty]
@@ -49,15 +49,16 @@ public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolVie
 
     public Task OpenFilesAsync(IReadOnlyList<string> paths)
     {
-        if (paths.Count > 0)
-        {
-            Load(paths[0]);
-        }
-
-        return Task.CompletedTask;
+        return paths.Count == 0 ? Task.CompletedTask : LoadAnyAsync(paths[0]);
     }
 
     public void Load(string path)
+    {
+        CloseFolder();
+        Show(path);
+    }
+
+    private void Show(string path)
     {
         Path = path;
         var report = AssemblyInspector.Read(path);
@@ -124,13 +125,13 @@ public sealed partial class AssemblyInfoViewModel(IToolHost host) : SmallToolVie
     protected override void OnPaste(string text)
     {
         var path = text.Trim().Trim('"');
-        if (File.Exists(path))
+        if (File.Exists(path) || Directory.Exists(path))
         {
-            Load(path);
+            _ = LoadAnyAsync(path);
         }
         else
         {
-            Host.Notifier.ShowError("Paste the path of a .dll or .exe, or drop the file here.");
+            Host.Notifier.ShowError("Paste the path of a .dll, an .exe or a folder with them, or drop it here.");
         }
     }
 

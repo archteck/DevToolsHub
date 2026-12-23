@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DevToolsHub.Repos.Core;
@@ -23,7 +25,11 @@ public sealed record SecretFinding(
     string MaskedValue,
     string What,
     string? Repository,
-    bool? TrackedByGit);
+    bool? TrackedByGit)
+{
+    /// <summary>A number made from the value, to notice that it changed. Too small to find the value from it.</summary>
+    public byte Check { get; init; }
+}
 
 /// <summary>
 /// Looks for secrets left in configuration files: appsettings*.json, web.config and other .config files,
@@ -161,7 +167,7 @@ public static partial class SecretScanner
 
             foreach (var (kind, name, value, what) in found.DistinctBy(f => f.Value))
             {
-                yield return new SecretFinding(file, i + 1, kind, name, Mask(value), what, repository, null);
+                yield return new SecretFinding(file, i + 1, kind, name, Mask(value), what, repository, null) { Check = SHA256.HashData(Encoding.UTF8.GetBytes(value))[0] };
             }
         }
     }

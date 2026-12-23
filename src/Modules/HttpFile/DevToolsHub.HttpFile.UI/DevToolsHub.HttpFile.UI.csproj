@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\DevToolsHub.Controls\DevToolsHub.Controls.csproj" />
     <ProjectReference Include="..\DevToolsHub.HttpFile.Core\DevToolsHub.HttpFile.Core.csproj" />
+    <!-- Reads a description as it is in the main branch. -->
+    <ProjectReference Include="..\..\Repos\DevToolsHub.Repos.Core\DevToolsHub.Repos.Core.csproj" />
     <!-- Runs dotnet, to trust the development certificate. -->
     <ProjectReference Include="..\..\DotnetEnv\DevToolsHub.DotnetEnv.Core\DevToolsHub.DotnetEnv.Core.csproj" />
   </ItemGroup>

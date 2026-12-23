@@ -319,7 +319,7 @@ public sealed class AssemblyInfoTool : IToolModule
 
     public string Title => ".NET assembly info";
 
-    public string Description => "Versions, target framework, Debug or Release and references of a DLL or EXE";
+    public string Description => "Versions, target framework, Debug or Release and references of a DLL or EXE, or of a whole published folder";
 
     public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 

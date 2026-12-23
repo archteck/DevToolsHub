@@ -7,9 +7,11 @@ using DevToolsHub.Repos.Core;
 namespace DevToolsHub.Repos.UI.ViewModels;
 
 /// <summary>A finding as the list shows it.</summary>
-public sealed class SecretRowViewModel(SecretFinding finding, string root)
+public sealed class SecretRowViewModel(SecretFinding finding, string root) : ReviewedRow
 {
     public SecretFinding Finding { get; } = finding;
+
+    public override string? ReviewKey { get; } = ReviewedFindings.KeyOf(finding);
 
     public string File => FolderWalker.Relative(root, Finding.File);
 
@@ -64,8 +66,10 @@ public sealed class SecretRowViewModel(SecretFinding finding, string root)
 }
 
 /// <summary>Secrets left in configuration files of the workspace's repositories.</summary>
-public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tracked) : WorkspaceToolViewModel(host)
+public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tracked) : ReviewingToolViewModel(host, ToolId)
 {
+    internal const string ToolId = "secret-scan";
+
     private List<SecretRowViewModel> _all = [];
 
     public ObservableCollection<SecretRowViewModel> Findings { get; } = [];
@@ -79,6 +83,12 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
 
     [ObservableProperty]
     private SecretRowViewModel? _selected;
+
+    protected override IEnumerable<ReviewedRow> Rows => _all;
+
+    protected override IReadOnlyList<ReviewedRow> Shown => Findings;
+
+    protected override void PickRow(ReviewedRow? row) => Selected = row as SecretRowViewModel;
 
     public bool HasFindings => _all.Count > 0;
 
@@ -100,27 +110,36 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
             .ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase)
             .ThenBy(f => f.Line)
             .Select(f => new SecretRowViewModel(f, folder))];
+        ReadMarks();
         ApplyFilter();
         OnPropertyChanged(nameof(HasFindings));
         OnPropertyChanged(nameof(NoFindings));
-        var files = _all.Select(r => r.Finding.File).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        var inGit = _all.Count(r => r.IsTracked);
+        ShowSummary();
+    }
+
+    protected override void ShowSummary()
+    {
+        var left = _all.Where(r => !r.IsFine).ToList();
+        var files = left.Select(r => r.Finding.File).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var inGit = left.Count(r => r.IsTracked);
         Summary = _all.Count == 0
             ? "Nothing found: no password, key or token in the appsettings, .config, .env and launchSettings files."
-            : $"{_all.Count} possible secret(s) in {files} file(s); {inGit} in files that git keeps. Values are masked.";
+            : $"{left.Count} possible secret(s) in {files} file(s); {inGit} in files that git keeps{FineSummary}. Values are masked.";
     }
 
     [RelayCommand]
     private Task OpenSecretsAsync() => Selected is { SecretsProject: { } project } row
         ? Host.Tools.OpenAsync(new ToolTarget("user-secrets", row.Finding.Repository ?? row.Folder, project)) : Task.CompletedTask;
 
-    private void ApplyFilter()
+    protected override void ApplyFilter()
     {
         var text = FilterText.Trim();
         Findings.Clear();
-        foreach (var row in _all.Where(r => r.Matches(text) && (!OnlyTracked || r.IsTracked)))
+        foreach (var row in _all.Where(r => IsInView(r) && r.Matches(text) && (!OnlyTracked || r.IsTracked)))
         {
             Findings.Add(row);
         }
+
+        IsAllFine = !ShowFine && _all.Count > 0 && _all.TrueForAll(r => r.IsFine);
     }
 }

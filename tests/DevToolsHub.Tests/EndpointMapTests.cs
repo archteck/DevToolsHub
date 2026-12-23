@@ -533,7 +533,7 @@ public sealed class EndpointMapTests : IDisposable
             """);
         var host = TestHost.Memory();
         host.Workspace.SetFolder(_temp.Root);
-        using var vm = new EndpointMapViewModel(host, () => []);
+        using var vm = new EndpointMapViewModel(host, new GitRunner(), () => []);
         await vm.StartAsync();
 
         Assert.Equal(["/d,e", "/c", "/b", "/a"], vm.Endpoints.Select(e => e.Route));

@@ -11,18 +11,20 @@
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
             <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,6,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" RowDefinitions="Auto,6,Auto">
                     <TextBlock Text="Clients use" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBox Grid.Column="1" Text="{Binding OldSource}" PlaceholderText="Path or URL of the old version" />
-                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding BrowseOldCommand}" ToolTip.Tip="Pick the file of the old version">Browse...</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SwapCommand}"
+                    <TextBox Grid.Column="1" Text="{Binding OldSource}" PlaceholderText="Path or URL of the old version, or main:openapi.json" />
+                    <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding UseMainCommand}"
+                            ToolTip.Tip="Compare the file of the new version with the one the main branch has in git">As in main</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding BrowseOldCommand}" ToolTip.Tip="Pick the file of the old version">Browse...</Button>
+                    <Button Grid.Column="4" Margin="6,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding SwapCommand}"
                             ToolTip.Tip="The old version becomes the new one, and the new one the old">Swap</Button>
                     <TextBlock Grid.Row="2" Text="New version" VerticalAlignment="Center" Margin="0,0,12,0" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NewSource}" PlaceholderText="Path or URL of the new version" />
-                    <Button Grid.Row="2" Grid.Column="2" Margin="6,0,0,0" Command="{Binding BrowseNewCommand}" ToolTip.Tip="Pick the file of the new version">Browse...</Button>
-                    <Button Grid.Row="2" Grid.Column="3" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Classes="accent" Command="{Binding CompareCommand}" IsVisible="{Binding !IsBusy}"
+                    <TextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding NewSource}" PlaceholderText="Path or URL of the new version" />
+                    <Button Grid.Row="2" Grid.Column="3" Margin="6,0,0,0" Command="{Binding BrowseNewCommand}" ToolTip.Tip="Pick the file of the new version">Browse...</Button>
+                    <Button Grid.Row="2" Grid.Column="4" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Classes="accent" Command="{Binding CompareCommand}" IsVisible="{Binding !IsBusy}"
                             ToolTip.Tip="Read both and compare them (F5)">Compare</Button>
-                    <Button Grid.Row="2" Grid.Column="3" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
+                    <Button Grid.Row="2" Grid.Column="4" Margin="6,0,0,0" MinWidth="92" HorizontalContentAlignment="Center" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
                             ToolTip.Tip="Stop (Esc)">Cancel</Button>
                 </Grid>
                 <TextBlock Classes="Hint" Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding !HasError}" />

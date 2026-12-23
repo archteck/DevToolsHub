@@ -24,6 +24,8 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 ## What is kept
 
 - The settings hold folders and choices, never passwords, tokens or connection strings. For the home page they also keep how many packages the last check found, and how many were vulnerable. Feed logins and connection strings stay in memory.
+- What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
+- **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - The responses of `.http` files, in the history too, are only in memory until the app closes.
 - The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
 

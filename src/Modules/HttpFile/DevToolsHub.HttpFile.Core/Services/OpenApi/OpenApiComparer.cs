@@ -25,16 +25,30 @@ public static partial class OpenApiComparer
         return await Task.Run(() => Compare(before, after, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The same, for descriptions that <paramref name="read"/> knows how to get; it gives null for paths and URLs.</summary>
+    public static async Task<OpenApiComparison> CompareAsync(string oldSource, string newSource, Func<string, CancellationToken, Task<(byte[] Description, string Version)?>> read, HttpClient? http = null, CancellationToken cancellationToken = default)
+    {
+        var before = await ReadAsync("old", oldSource, http, cancellationToken, read).ConfigureAwait(false);
+        var after = await ReadAsync("new", newSource, http, cancellationToken, read).ConfigureAwait(false);
+        return await Task.Run(() => Compare(before, after, cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Compares two descriptions that are already in memory, as JSON or YAML.</summary>
     public static async Task<OpenApiComparison> CompareTextAsync(string oldText, string newText, CancellationToken cancellationToken = default) => Compare(
         await OpenApiSource.ParseAsync(Encoding.UTF8.GetBytes(oldText), null, "old", cancellationToken).ConfigureAwait(false),
         await OpenApiSource.ParseAsync(Encoding.UTF8.GetBytes(newText), null, "new", cancellationToken).ConfigureAwait(false),
         cancellationToken);
 
-    private static async Task<OpenApiSource> ReadAsync(string which, string pathOrUrl, HttpClient? http, CancellationToken cancellationToken)
+    private static async Task<OpenApiSource> ReadAsync(string which, string pathOrUrl, HttpClient? http, CancellationToken cancellationToken,
+        Func<string, CancellationToken, Task<(byte[] Description, string Version)?>>? read = null)
     {
         try
         {
+            if (read is not null && await read(pathOrUrl, cancellationToken).ConfigureAwait(false) is var (description, version))
+            {
+                return await OpenApiSource.ParseAsync(description, null, Path.GetFileName(pathOrUrl), cancellationToken).ConfigureAwait(false) with { Version = version };
+            }
+
             return await OpenApiSource.ReadAsync(pathOrUrl, http, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException or ArgumentException
@@ -59,7 +73,8 @@ public static partial class OpenApiComparer
     private static string NameOf(OpenApiSource source)
     {
         var title = source.Document.Info?.Title is { Length: > 0 } t ? t : source.Name;
-        return source.Document.Info?.Version is { Length: > 0 } version ? $"{title} {version}" : title;
+        var name = source.Document.Info?.Version is { Length: > 0 } version ? $"{title} {version}" : title;
+        return source.Version.Length > 0 ? $"{name} ({source.Version})" : name;
     }
 
     private sealed record Operation(string Path, HttpMethod Method, IOpenApiPathItem Item, OpenApiOperation Description)

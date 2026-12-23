@@ -7,6 +7,7 @@ using DevToolsHub.Abstractions;
 using DevToolsHub.HttpFile.Core.Services;
 using DevToolsHub.HttpFile.Core.Services.OpenApi;
 using DevToolsHub.HttpFile.UI.Services;
+using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.HttpFile.UI.ViewModels;
 
@@ -75,11 +76,13 @@ public sealed class OpenApiChangeViewModel(OpenApiChange change)
 }
 
 /// <summary>Compares two versions of an OpenAPI description and shows what breaks the clients of the old one.</summary>
-public sealed partial class OpenApiCompareViewModel(IToolHost host) : ViewModelBase, IDisposable, IAcceptsFiles, IHasExample
+public sealed partial class OpenApiCompareViewModel(IToolHost host, IGitRunner git) : ViewModelBase, IDisposable, IAcceptsFiles, IHasExample
 {
-    private const string Intro = "Files (JSON or YAML, OpenAPI 2.0 to 3.2) or addresses, such as https://localhost:5001/openapi/v1.json. The descriptions are only read: the API isn't called.";
+    private const string Intro = "Files (JSON or YAML, OpenAPI 2.0 to 3.2), addresses, such as https://localhost:5001/openapi/v1.json, or a version in git, such as main:docs/openapi.json. The descriptions are only read: the API isn't called.";
 
     private static readonly FileFilter[] s_descriptions = [new("OpenAPI descriptions", ["*.json", "*.yaml", "*.yml"]), new("All files", ["*"])];
+
+    private const int LargestDescription = 64 * 1024 * 1024;
 
     private CancellationTokenSource? _work;
     private OpenApiComparison? _result;
@@ -139,8 +142,51 @@ public sealed partial class OpenApiCompareViewModel(IToolHost host) : ViewModelB
         // The same answer about the localhost certificate as in the .http files tool.
         var trust = new SettingsStore(host.Settings).Load().TrustLocalhostCertificates;
         using var http = HttpSender.CreateClient(new SendOptions { Timeout = TimeSpan.FromSeconds(30), TrustLocalhostCertificates = trust });
-        return await OpenApiComparer.CompareAsync(Unquote(OldSource), Unquote(NewSource), http, token).ConfigureAwait(true);
+        return await OpenApiComparer.CompareAsync(Unquote(OldSource), Unquote(NewSource), ReadFromGitAsync, http, token).ConfigureAwait(true);
     });
+
+    private async Task<(byte[] Description, string Version)?> ReadFromGitAsync(string source, CancellationToken cancellationToken)
+    {
+        if (File.Exists(source) || FileInGit.TryParse(source) is not { } file)
+        {
+            return null;
+        }
+
+        // In the repository of the other file, or else the one of the workspace.
+        var near = new[] { Unquote(OldSource), Unquote(NewSource) }.FirstOrDefault(File.Exists) ?? host.Workspace.Folder
+            ?? throw new InvalidDataException($"Give the path of a file for the other version, to know which repository {file} is in.");
+        return (await file.ReadAsync(git, near, LargestDescription, cancellationToken).ConfigureAwait(false), file.Version);
+    }
+
+    /// <summary>What clients use is what the main branch has: fills the old version and compares.</summary>
+    [RelayCommand]
+    private async Task UseMainAsync()
+    {
+        var file = new[] { Unquote(NewSource), Unquote(OldSource) }.FirstOrDefault(File.Exists);
+        if (file is null)
+        {
+            HasError = true;
+            Summary = "Pick the file of the new version first: the old one is the same file in the main branch.";
+            return;
+        }
+
+        try
+        {
+            var main = await FileInGit.OnMainAsync(git, file).ConfigureAwait(true);
+            (OldSource, NewSource) = (main.ToString(), file);
+        }
+        catch (InvalidDataException ex)
+        {
+            HasError = true;
+            Summary = ex.Message;
+            return;
+        }
+
+        if (CanCompare)
+        {
+            await CompareAsync().ConfigureAwait(true);
+        }
+    }
 
     private static string Unquote(string source) => source.Trim().Trim('"');
 

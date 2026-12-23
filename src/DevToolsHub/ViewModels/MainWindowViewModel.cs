@@ -726,22 +726,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         Route(matches, matches[0]);
     }
 
-    /// <summary>A folder dropped on the window: the one where an app writes its logs is the only kind a tool opens.</summary>
+    /// <summary>A folder dropped on the window: the one where an app writes its logs, or the one where it was published.</summary>
     private void OpenFolder(IReadOnlyList<string> paths)
     {
-        var hasLogs = false;
+        ContentMatch? found = null;
         try
         {
-            hasLogs = paths.Count == 1 && Directory.Exists(paths[0]) && LogFolder.List(paths[0]).Any(f => f.IsDayInName || ContentDetector.ForFile(f.Path) is [{ ToolId: "json-logs" }, ..]);
+            if (paths.Count == 1 && Directory.Exists(paths[0]))
+            {
+                // A published app can have its logs next to it: the assemblies say what the folder is.
+                found = AssemblyFolder.HasAssemblies(paths[0]) ? new("assembly-info", "a published folder")
+                    : LogFolder.List(paths[0]).Any(f => f.IsDayInName || ContentDetector.ForFile(f.Path) is [{ ToolId: "json-logs" }, ..]) ? new("json-logs", "a folder of logs")
+                    : null;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Can't be read: the same as one without logs.
+            // Can't be read: the same as one with nothing for a tool.
         }
 
-        if (!hasLogs || Known([new("json-logs", "a folder of logs")]) is not [var match])
+        if (found is null || Known([found]) is not [var match])
         {
-            ShowError("Drop files, or a folder with logs.");
+            ShowError("Drop files, a folder with logs, or a published folder.");
             return;
         }
 
