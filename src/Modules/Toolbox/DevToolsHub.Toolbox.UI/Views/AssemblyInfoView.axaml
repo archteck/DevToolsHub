@@ -7,13 +7,15 @@
              x:DataType="vm:AssemblyInfoViewModel"
              hub:CopyButton.CopyCommand="{Binding CopyCommand}"
              DragDrop.AllowDrop="True">
-    <Grid ColumnDefinitions="3*,16,2*">
+    <Panel>
         <hub:ToolHeader>
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <Button Command="{Binding PasteCommand}" ToolTip.Tip="Paste a path, e.g. from Explorer's Copy as path">Paste path</Button>
+                <Button Command="{Binding OpenFolderCommand}" ToolTip.Tip="All the assemblies of a published folder, such as the one of an IIS site">Open a folder...</Button>
                 <Button Command="{Binding OpenCommand}">Open a .dll or .exe...</Button>
             </StackPanel>
         </hub:ToolHeader>
+    <Grid ColumnDefinitions="3*,16,2*" IsVisible="{Binding ShowsFile}">
         <hub:PaneSplitter Grid.Column="1" Key="AssemblyInfo" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
@@ -30,8 +32,11 @@
                 </StackPanel>
                 <Panel>
                     <hub:EmptyState Title="Which build is this?" IsVisible="{Binding IsEmpty}"
-                                    Text="Open or drop a .NET DLL or EXE, for example from the IIS site folder, to see its versions, target framework, Debug or Release, platform and references. The file is read, never loaded or run.">
-                        <Button Classes="accent" Command="{Binding OpenCommand}">Open a .dll or .exe...</Button>
+                                    Text="Open or drop a .NET DLL or EXE to see its versions, target framework, Debug or Release, platform and references. Or a whole published folder, such as the one of an IIS site, to see which files are Debug builds or older than what the others ask for. The files are read, never loaded or run.">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button Classes="accent" Command="{Binding OpenFolderCommand}">Open a folder...</Button>
+                            <Button Command="{Binding OpenCommand}">Open a .dll or .exe...</Button>
+                        </StackPanel>
                     </hub:EmptyState>
                     <ScrollViewer IsVisible="{Binding !IsEmpty}">
                         <ItemsControl ItemsSource="{Binding Report.Fields}">
@@ -64,4 +69,93 @@
             </DockPanel>
         </Border>
     </Grid>
+    <Grid ColumnDefinitions="*,12,320" IsVisible="{Binding IsFolder}">
+        <hub:PaneSplitter Grid.Column="1" Key="AssemblyFolder" ResizeDirection="Columns" Background="Transparent" />
+        <Border Classes="Card" Padding="8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="8,6,8,8" Spacing="2">
+                    <TextBlock FontWeight="SemiBold" Text="{Binding FolderPath}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding FolderPath}" />
+                    <TextBlock Classes="Hint" Text="{Binding FolderText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="8,0,8,8">
+                    <TextBox Text="{Binding FileFilter}" PlaceholderText="Filter by name, version, framework, Debug or platform" />
+                    <CheckBox Grid.Column="1" Margin="10,0,0,0" IsChecked="{Binding HideMicrosoft}"
+                              ToolTip.Tip="Leave out .NET itself and Microsoft's packages, except the ones to look at">Hide Microsoft's</CheckBox>
+                    <Button Grid.Column="2" Margin="10,0,0,0" Command="{Binding CopyCsvCommand}" ToolTip.Tip="Copy what the list shows, for Excel">Copy as CSV</Button>
+                </Grid>
+                <hub:TableHeader DockPanel.Dock="Top" Key="AssemblyFolder" Columns="*:180,auto:90-200,auto:80-180,auto:66-110,auto:70-160" List="{Binding #FileList}" Margin="0,0,0,6">
+                    <TextBlock Classes="Section" Text="FILE" />
+                    <TextBlock Grid.Column="1" Classes="Section" Text="FILE VERSION" />
+                    <TextBlock Grid.Column="2" Classes="Section" Text="BUILT FOR" />
+                    <TextBlock Grid.Column="3" Classes="Section" Text="BUILD" />
+                    <TextBlock Grid.Column="4" Classes="Section" Text="PLATFORM" />
+                </hub:TableHeader>
+                <Panel>
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReading}" Height="2" MinHeight="2" VerticalAlignment="Top" />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !Files.Count}" Text="Nothing to show with this filter." />
+                    <ListBox Name="FileList" Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="core:AssemblyFile">
+                                <hub:TableRow Margin="4,3">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding Path}">
+                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding RelativePath, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Problems}" IsVisible="{Binding HasProblems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding}" TextWrapping="Wrap" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding FileVersion}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="2" FontSize="12" Text="{Binding Framework}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Panel Grid.Column="3" VerticalAlignment="Center">
+                                        <TextBlock Classes="Hint" Text="Release" IsVisible="{Binding !IsDebug}" />
+                                        <Border Classes="Pill warn" HorizontalAlignment="Left" IsVisible="{Binding IsDebug}"><TextBlock Text="Debug" /></Border>
+                                    </Panel>
+                                    <TextBlock Grid.Column="4" Classes="Hint" Text="{Binding Platform}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <Border Grid.Column="2" Classes="Card" Padding="16,12">
+            <Panel>
+                <hub:EmptyState Classes="Pane" IsVisible="{Binding IsEmpty}" Text="Pick an assembly to see all its versions and references." />
+                <ScrollViewer IsVisible="{Binding !IsEmpty}">
+                    <StackPanel Spacing="8" Margin="0,0,14,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <SelectableTextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Report.Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" Command="{Binding CopySummaryCommand}" ToolTip.Tip="Copy all of it as text">Copy</Button>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Report.Fields}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:AssemblyField">
+                                    <StackPanel Margin="0,0,0,8">
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Name}" />
+                                        <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="Section Next" Text="REFERENCES" />
+                        <TextBox Text="{Binding ReferenceFilter}" PlaceholderText="Filter (e.g. Newtonsoft)" />
+                        <ItemsControl ItemsSource="{Binding References}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:AssemblyReferenceInfo">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Classes="Mono Hint" Margin="8,0,0,0" Text="{Binding Version}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
+        </Border>
+    </Grid>
+    </Panel>
 </UserControl>

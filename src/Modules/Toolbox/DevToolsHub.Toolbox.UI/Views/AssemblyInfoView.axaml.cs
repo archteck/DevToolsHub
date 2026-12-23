@@ -21,9 +21,9 @@ public partial class AssemblyInfoView : UserControl
     {
         e.Handled = true;
         var path = e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath();
-        if (path is not null && File.Exists(path) && DataContext is AssemblyInfoViewModel vm)
+        if (path is not null && (File.Exists(path) || Directory.Exists(path)) && DataContext is AssemblyInfoViewModel vm)
         {
-            vm.Load(path);
+            _ = vm.LoadAnyAsync(path);
         }
     }
 }

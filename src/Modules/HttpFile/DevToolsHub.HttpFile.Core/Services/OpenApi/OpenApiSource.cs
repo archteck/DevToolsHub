@@ -8,6 +8,9 @@ namespace DevToolsHub.HttpFile.Core.Services.OpenApi;
 /// <param name="Name">The file name, without folders.</param>
 internal sealed record OpenApiSource(OpenApiDocument Document, Uri? Source, string Name, IReadOnlyList<string> Warnings)
 {
+    /// <summary>The branch, tag or commit it was read from; empty for any other.</summary>
+    public string Version { get; init; } = string.Empty;
+
     /// <summary>Reads a description from a file path or an http(s) URL.</summary>
     public static async Task<OpenApiSource> ReadAsync(string pathOrUrl, HttpClient? http, CancellationToken cancellationToken)
     {

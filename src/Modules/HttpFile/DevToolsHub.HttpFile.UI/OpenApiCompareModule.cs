@@ -1,5 +1,6 @@
 using DevToolsHub.Abstractions;
 using DevToolsHub.HttpFile.UI.ViewModels;
+using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.HttpFile.UI;
 
@@ -18,5 +19,5 @@ public sealed class OpenApiCompareModule : IToolModule
     public IReadOnlyList<string> Keywords { get; } =
         ["openapi", "swagger", "breaking changes", "compare", "diff", "contract", "version", "kiota", "nswag", "client", "compatibility"];
 
-    public object CreateViewModel(IToolHost host) => new OpenApiCompareViewModel(host);
+    public object CreateViewModel(IToolHost host) => new OpenApiCompareViewModel(host, new GitRunner());
 }

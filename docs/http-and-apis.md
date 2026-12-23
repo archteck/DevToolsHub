@@ -30,6 +30,10 @@ A front end for [Microsoft Kiota](https://github.com/microsoft/kiota): generates
 
 Two versions of an OpenAPI description (files or addresses, JSON or YAML, 2.0 to 3.2), and what the new one does to a client written for the old one, generated with Kiota or not. Drop both files on the window to compare them, the old one first. The descriptions are only read: the API isn't called.
 
+**As in main** compares the file of the new version with the same file in the main branch, before you open the pull request. A branch, a tag or a commit can also be written, as git does: `v1.2.0:docs/openapi.json`. The file has to be in git: one that only the build makes isn't there.
+
+![A description next to the one the main branch has](images/openapi-main.png)
+
 | | Means | Such as |
 |---|---|---|
 | **Breaks clients** | A call that works today fails, or loses something | An operation or property removed, another type, a new required parameter, a login where there was none |
@@ -59,6 +63,12 @@ Every route and page of the ASP.NET Core and Blazor apps under the workspace fol
 It follows groups (`MapGroup`), your own extension methods and `Startup`, base classes, `_Imports.razor`, the conventions of Razor Pages, filters for all controllers, and policies. The rules are the ones ASP.NET Core has: `AllowAnonymous` wins over any `[Authorize]`, the fallback policy only covers what has neither, and an `[Authorize]` page needs `AuthorizeRouteView` when the Blazor router is interactive.
 
 Pick an endpoint to see why, and **Open code** to go to its line, in the editor picked in the [stack trace](build-and-diagnose.md#stack-trace) tool. Filter by authorization, app or text, and export the list as CSV.
+
+**Since main** shows only what your branches change, uncommitted changes included, against the commit where each one left the main branch: the endpoints that ask for less than before come first, then the new ones, the removed ones, and the ones with another role or policy. The old code is read from git into a temporary folder, which is deleted at the end; your files and branches aren't touched.
+
+![The endpoints a branch opens, adds and removes](images/endpoint-changes.png)
+
+**Fine as it is** takes an endpoint you looked at out of the list and the counts, such as a health check that anyone can call. It comes back when its route, its method or what protects it changes. **Marked as fine** shows them, to look at one again.
 
 A few things aren't read, and the tool says so under the list when it finds them: middleware of your own that checks users, endpoints that packages such as FastEndpoints add, code under `#if DEBUG`, and .NET Framework projects. **Protected** means that a login is asked for, not that the right people pass: the roles and policies are yours to check.
 

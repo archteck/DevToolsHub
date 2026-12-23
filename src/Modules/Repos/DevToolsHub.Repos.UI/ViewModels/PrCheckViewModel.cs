@@ -415,7 +415,8 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
         IProgress<PrCheckResult> onResult = new Progress<PrCheckResult>(r => ShowProgress(r, repository.Path));
         try
         {
-            var request = new PrCheckRequest(repository.Path, Target?.Path, Configuration, wanted);
+            var reviewed = new ReviewedFindings(Host.Settings, SecretScanViewModel.ToolId);
+            var request = new PrCheckRequest(repository.Path, Target?.Path, Configuration, wanted) { IsFine = f => reviewed.Since(ReviewedFindings.KeyOf(f)) is not null };
             var token = _run.Token;
             var onLine = LineReporter();
             var report = await Task.Run(() => _checker.RunAsync(request, onResult.Report, onLine, token), token).ConfigureAwait(true);

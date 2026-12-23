@@ -387,7 +387,7 @@ public sealed class OpenApiComparerTests : IDisposable
         Assert.True(ContentDetector.IsOpenApi(old));
 
         var host = TestHost.Memory();
-        using var vm = new OpenApiCompareViewModel(host);
+        using var vm = new OpenApiCompareViewModel(host, new DevToolsHub.Repos.Core.GitRunner());
         Assert.False(vm.CompareCommand.CanExecute(null));
         await vm.OpenFilesAsync([old, now]);
         Assert.True(vm.HasResult, vm.Summary);

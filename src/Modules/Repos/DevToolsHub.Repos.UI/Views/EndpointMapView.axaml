@@ -29,7 +29,10 @@
             <hub:PaneSplitter Grid.Column="1" Key="EndpointMap" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
-                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Chips}" Margin="8,6,8,4">
+                    <DockPanel DockPanel.Dock="Top" Margin="8,6,8,4">
+                        <ToggleButton DockPanel.Dock="Right" VerticalAlignment="Top" Padding="8,3" FontSize="12" Classes="Small" Margin="6,0,0,0" IsChecked="{Binding ShowFine}" IsVisible="{Binding HasFine}" Content="{Binding FineTitle}"
+                                      ToolTip.Tip="Show only the ones you said are fine" />
+                    <ItemsControl ItemsSource="{Binding Chips}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
@@ -51,11 +54,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="8,2,8,8">
+                    </DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="8,2,8,8">
                         <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by route, method, code, file or policy" />
                         <ComboBox Grid.Column="1" Margin="10,0,0,0" MinWidth="150" MaxWidth="260" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp}"
                                   ToolTip.Tip="Show the endpoints of one app" />
-                        <DropDownButton Grid.Column="2" Margin="10,0,0,0" Content="Export">
+                        <ToggleButton Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding SinceMain}" IsEnabled="{Binding IsIdle}"
+                                      ToolTip.Tip="Only what your branches add, remove or protect in another way, since they left the main one">Since main</ToggleButton>
+                        <DropDownButton Grid.Column="3" Margin="10,0,0,0" Content="Export">
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
                                     <MenuItem Header="Copy as CSV" Command="{Binding CopyCsvCommand}" />
@@ -81,14 +87,24 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </Expander>
-                    <ListBox Name="EndpointList" Classes="Plain" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding Selected}">
+                    <Panel>
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding IsAllFine}" Text="Nothing left to look at: you marked everything here as fine." />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding NoChangesText, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding NoChangesText}" />
+                    <ListBox Name="EndpointList" Classes="Plain" SelectionMode="Multiple" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding Selected}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:EndpointRowViewModel">
                                 <hub:TableRow Margin="4,3">
                                     <TextBlock Classes="Mono" FontSize="12" Text="{Binding Method}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
                                         <TextBlock Classes="Mono" Text="{Binding Route, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
-                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Margin="0,2,6,0" Classes="Pill" Classes.bad="{Binding ChangeClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                    Classes.warn="{Binding ChangeClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                    Classes.info="{Binding ChangeClass, Converter={x:Static vm:Converters.IsInfo}}" IsVisible="{Binding HasChange}">
+                                                <TextBlock Text="{Binding ChangeText}" />
+                                            </Border>
+                                            <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     <Border Grid.Column="3" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -102,6 +118,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    </Panel>
                 </DockPanel>
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,14">
@@ -119,11 +136,23 @@
                                 <TextBlock Text="{Binding Selected.AccessText}" />
                             </Border>
                             <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Explanation}" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.FineText}" IsVisible="{Binding Selected.IsFine}" />
                             <WrapPanel Classes="Toolbar">
-                                <Button Classes="Small" Command="{Binding OpenCodeCommand}" CommandParameter="{Binding Selected}"
+                                <Button Classes="Small" Command="{Binding OpenCodeCommand}" CommandParameter="{Binding Selected}" IsVisible="{Binding Selected.IsThere}"
                                         ToolTip.Tip="Open the file at its line, in the editor picked in the Stack trace tool">Open code</Button>
                                 <Button Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Selected.Route}">Copy route</Button>
+                                <Button Classes="Small" Command="{Binding MarkFineCommand}" CommandParameter="{Binding #EndpointList.SelectedItems}" IsVisible="{Binding Selected.CanMark}"
+                                        ToolTip.Tip="Leave it out of the list and the counts until it changes. Ctrl or Shift and a click pick several">Fine as it is</Button>
+                                <Button Classes="Small" Command="{Binding LookAgainCommand}" CommandParameter="{Binding #EndpointList.SelectedItems}" IsVisible="{Binding Selected.IsFine}"
+                                        ToolTip.Tip="Put it back in the list. Ctrl or Shift and a click pick several">Look at it again</Button>
                             </WrapPanel>
+                            <Border HorizontalAlignment="Left" Classes="Pill" Classes.bad="{Binding Selected.ChangeClass, Converter={x:Static vm:Converters.IsBad}}"
+                                                    Classes.warn="{Binding Selected.ChangeClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                    Classes.info="{Binding Selected.ChangeClass, Converter={x:Static vm:Converters.IsInfo}}" IsVisible="{Binding Selected.HasChange}">
+                                                <TextBlock Text="{Binding Selected.ChangeText}" />
+                                            </Border>
+                            <TextBlock Classes="Section Next" Text="BEFORE, IN THE MAIN BRANCH" IsVisible="{Binding Selected.HasBefore}" />
+                            <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.BeforeText}" IsVisible="{Binding Selected.HasBefore}" />
                             <TextBlock Classes="Section Next" Text="WHY" />
                             <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.ReasonsText}" />
                             <TextBlock Classes="Section Next" Text="ALSO" IsVisible="{Binding Selected.HasNotes}" />

@@ -61,7 +61,7 @@ What the constructors of each app ask for, compared with what its start register
 
 It follows `Program.cs` or `Startup`, your own extension methods and modules, `AddDbContext` and its factories, typed `HttpClient`s, keyed and open generic services, and `ServiceDescriptor`. What asks for services: registered classes, hosted services, controllers, minimal API handlers, Razor Pages, `@inject`, SignalR hubs, gRPC services, middleware, filters, MediatR handlers, and `GetRequiredService`.
 
-Pick a service to see why and what usually solves it, and **Open** to go to the line, in the editor picked in the [stack trace](#stack-trace) tool. Filter by state, app or text, and export the list as CSV.
+Pick a service to see why and what usually solves it, and **Open** to go to the line, in the editor picked in the [stack trace](#stack-trace) tool. Filter by state, app or text, and export the list as CSV. **Fine as it is** takes one you looked at out of the list and the counts, until its state or its reason changes; **Marked as fine** shows those.
 
 An app that scans its assemblies for services (Scrutor, reflection) or uses another container (Autofac) shows **can't tell** where others show **not registered**: the list below the services says which call it was. Code under `#if` is read as in a Release build, `GetService` isn't checked because it may give null on purpose, and .NET Framework projects aren't read.
 
@@ -69,7 +69,17 @@ An app that scans its assemblies for services (Scrutor, reflection) or uses anot
 
 ## .NET assembly info
 
-Open or drop a DLL or EXE (from the IIS site folder, say) to see its assembly, file and product versions, target framework, Debug or Release, platform, strong name and references. The file is only read, never loaded.
+Open or drop a DLL or EXE (from the IIS site folder, say) to see its assembly, file and product versions, target framework, Debug or Release, platform, strong name and references. The files are only read, never loaded.
+
+Open or drop a **published folder** (an IIS site, a Windows service) to see all its assemblies in a table, with the subfolders. The ones to look at come first:
+
+- a **Debug** build among the others;
+- a file **older than what another one asks for**, which can fail to load when it is needed: what is left when only some files were copied;
+- an x86 file next to x64 ones, which one process can't load together.
+
+Pick one to see all its versions (the product version often has the commit it was built from) and its references. Microsoft's assemblies are hidden unless there is something to look at in them, and **Copy as CSV** copies the table for Excel. It compares what each file says it needs with what is next to it: it doesn't know about binding redirects, or about what is missing.
+
+![A published folder with a Debug build and an old file](images/assembly-folder.png)
 
 ## Log viewer
 

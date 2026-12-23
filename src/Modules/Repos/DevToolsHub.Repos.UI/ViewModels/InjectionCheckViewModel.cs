@@ -46,11 +46,14 @@ public sealed record InjectionPlaceViewModel(InjectionPlace Place, string Where)
 }
 
 /// <summary>One service, or one problem, in the list.</summary>
-public sealed class InjectionRowViewModel(InjectionApp app, InjectedService service, string root)
+public sealed class InjectionRowViewModel(InjectionApp app, InjectedService service, string root) : ReviewedRow
 {
     public InjectionApp App { get; } = app;
 
     public InjectedService Service { get; } = service;
+
+    /// <summary>The reason is part of it: another singleton that keeps the same service is another problem.</summary>
+    public override string? ReviewKey { get; } = service.State == InjectionState.Registered ? null : $"{app.ProjectPath}|{service.State}|{service.Service}|{string.Join('|', service.Reasons)}";
 
     public string Name => Service.Service;
 
@@ -90,18 +93,19 @@ public sealed class InjectionRowViewModel(InjectionApp app, InjectedService serv
 }
 
 /// <summary>The services the apps of the workspace ask for and nobody registered, and the scoped ones that singletons keep.</summary>
-public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
+public sealed partial class InjectionCheckViewModel : ReviewingToolViewModel
 {
     private const string AllApps = "All apps";
 
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
     private List<InjectionRowViewModel> _all = [];
     private IReadOnlyList<InjectionApp> _apps = [];
+    private IReadOnlyList<string> _legacy = [];
     private string? _root;
     private bool _filling;
 
     public InjectionCheckViewModel(IToolHost host, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
-        : base(host) => _findEditors = findEditors ?? CodeOpener.Find;
+        : base(host, "dependency-injection") => _findEditors = findEditors ?? CodeOpener.Find;
 
     public ObservableCollection<InjectionRowViewModel> Services { get; } = [];
 
@@ -120,6 +124,12 @@ public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNotices), nameof(NoticesTitle))]
     private IReadOnlyList<string> _notices = [];
+
+    protected override IEnumerable<ReviewedRow> Rows => _all;
+
+    protected override IReadOnlyList<ReviewedRow> Shown => Services;
+
+    protected override void PickRow(ReviewedRow? row) => Selected = row as InjectionRowViewModel;
 
     public bool HasSelection => Selected is not null;
 
@@ -141,6 +151,7 @@ public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
         _apps = scan.Apps;
         _all = [.. scan.Apps.SelectMany(a => a.Services.Select(s => new InjectionRowViewModel(a, s, folder)))];
 
+        ReadMarks();
         _filling = true;
         var app = SelectedApp;
         Apps.Clear();
@@ -155,14 +166,20 @@ public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
         ApplyFilter();
         OnPropertyChanged(nameof(HasServices));
 
-        var legacy = scan.LegacyProjects.Count == 0 ? string.Empty
-            : $" {Count(scan.LegacyProjects.Count, ".NET Framework web project isn't", ".NET Framework web projects aren't")} read.";
-        Summary = scan.Apps.Count == 0
-            ? $"No app that uses dependency injection under {folder}.{legacy}"
-            : $"{Count(scan.Apps.Count, "app", "apps")} · {Count(Of(InjectionState.Missing), "service", "services")} not registered · {Count(Of(InjectionState.Lifetime), "scoped service in a singleton", "scoped services in singletons")} · {Of(InjectionState.Unknown)} that the code doesn't settle.{legacy}";
+        _legacy = scan.LegacyProjects;
+        ShowSummary();
     }
 
-    private int Of(InjectionState state) => _all.Count(r => r.Service.State == state);
+    protected override void ShowSummary()
+    {
+        var legacy = _legacy.Count == 0 ? string.Empty
+            : $" {Count(_legacy.Count, ".NET Framework web project isn't", ".NET Framework web projects aren't")} read.";
+        Summary = _apps.Count == 0
+            ? $"No app that uses dependency injection under {_root}.{legacy}"
+            : $"{Count(_apps.Count, "app", "apps")} · {Count(Of(InjectionState.Missing), "service", "services")} not registered · {Count(Of(InjectionState.Lifetime), "scoped service in a singleton", "scoped services in singletons")} · {Of(InjectionState.Unknown)} that the code doesn't settle{FineSummary}.{legacy}";
+    }
+
+    private int Of(InjectionState state) => _all.Count(r => r.Service.State == state && !r.IsFine);
 
     private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
@@ -218,7 +235,7 @@ public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
 
     private string Csv() => InjectionCheck.ToCsv(Services.Select(r => (r.App, r.Service)), _root!);
 
-    private void ApplyFilter()
+    protected override void ApplyFilter()
     {
         if (_filling || _root is null)
         {
@@ -227,7 +244,7 @@ public sealed partial class InjectionCheckViewModel : WorkspaceToolViewModel
 
         var app = _apps.FirstOrDefault(a => NameOf(a) == SelectedApp);
         var text = FilterText.Trim();
-        var inApp = _all.Where(r => app is null || r.App == app).ToList();
+        var inApp = _all.Where(r => (app is null || r.App == app) && IsInView(r)).ToList();
         foreach (var chip in Chips)
         {
             chip.Count = inApp.Count(r => r.Service.State == chip.State);
