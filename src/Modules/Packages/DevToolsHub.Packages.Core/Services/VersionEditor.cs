@@ -13,6 +13,9 @@ public sealed class FileChangedOnDiskException(string path)
 /// <summary>One version to write.</summary>
 public sealed record VersionEdit(VersionLocation Location, string NewValue);
 
+/// <summary>A project file before and after the new versions.</summary>
+public sealed record VersionFileChange(string Path, string Before, string After);
+
 /// <summary>
 /// Writes new versions by replacing only the characters of each old version, so the rest of the file
 /// (formatting, comments, encoding, BOM, line endings) stays byte for byte as it was.
@@ -23,10 +26,33 @@ public static class VersionEditor
     /// <exception cref="FileChangedOnDiskException">A file no longer has the old value where the scan saw it; nothing in that file is written.</exception>
     public static IReadOnlyList<string> Apply(IEnumerable<VersionEdit> edits)
     {
-        ArgumentNullException.ThrowIfNull(edits);
-
         // Check every file before writing any, so a stale scan changes nothing.
-        var plans = new List<(string Path, bool Bom, string Text)>();
+        var plans = Plan(edits);
+        foreach (var (path, bom, _, text) in plans)
+        {
+            var body = new UTF8Encoding(false).GetBytes(text);
+            var temp = path + ".packagesui.tmp";
+            File.WriteAllBytes(temp, bom ? [.. Encoding.UTF8.Preamble, .. body] : body);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
+            }
+
+            File.Move(temp, path, overwrite: true);
+        }
+
+        return plans.Select(p => p.Path).ToList();
+    }
+
+    /// <summary>What <see cref="Apply"/> would write, without writing it.</summary>
+    /// <exception cref="FileChangedOnDiskException">A file no longer has the old value where the scan saw it.</exception>
+    public static IReadOnlyList<VersionFileChange> Preview(IEnumerable<VersionEdit> edits) =>
+        [.. Plan(edits).Select(p => new VersionFileChange(p.Path, p.Before, p.After))];
+
+    private static List<(string Path, bool Bom, string Before, string After)> Plan(IEnumerable<VersionEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        var plans = new List<(string Path, bool Bom, string Before, string After)>();
         foreach (var group in edits.GroupBy(e => e.Location.FilePath, StringComparer.Ordinal))
         {
             var path = group.Key;
@@ -57,22 +83,9 @@ public static class VersionEditor
                 builder.Remove(l.Offset, l.Value.Length).Insert(l.Offset, edit.NewValue);
             }
 
-            plans.Add((path, hasBom, builder.ToString()));
+            plans.Add((path, hasBom, text, builder.ToString()));
         }
 
-        foreach (var (path, bom, text) in plans)
-        {
-            var body = new UTF8Encoding(false).GetBytes(text);
-            var temp = path + ".packagesui.tmp";
-            File.WriteAllBytes(temp, bom ? [.. Encoding.UTF8.Preamble, .. body] : body);
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
-            }
-
-            File.Move(temp, path, overwrite: true);
-        }
-
-        return plans.Select(p => p.Path).ToList();
+        return plans;
     }
 }

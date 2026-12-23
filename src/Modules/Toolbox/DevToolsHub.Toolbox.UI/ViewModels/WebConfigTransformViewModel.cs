@@ -187,7 +187,7 @@ public sealed partial class WebConfigTransformViewModel(IToolHost host) : SmallT
         }
 
         var diff = TextDiff.Compare(Normalize(Source), Normalize(result.Text), new DiffOptions(false, true));
-        Changes = diff.Identical ? [] : [.. diff.Lines.Where(l => l.Kind != DiffKind.Same)];
+        Changes = diff.Identical ? [] : TextDiff.OnlyChanges(diff.Lines);
         Summary = diff.Identical
             ? "The transform changes nothing."
             : $"{diff.Added} line{(diff.Added == 1 ? string.Empty : "s")} added, {diff.Removed} removed";

@@ -5,7 +5,7 @@
              x:Class="DevToolsHub.Toolbox.UI.Views.JsonFormatterView"
              xmlns:core="using:DevToolsHub.Toolbox.Core"
              x:DataType="vm:JsonFormatterViewModel">
-    <Grid RowDefinitions="3*,12,2*">
+    <Grid RowDefinitions="*,12,190">
         <hub:PaneSplitter Grid.Row="1" Key="JsonFormatter" ResizeDirection="Rows" Background="Transparent" />
     <Grid ColumnDefinitions="*,16,*">
         <hub:PaneSplitter Grid.Column="1" Key="JsonFormatter2" ResizeDirection="Columns" Background="Transparent" />

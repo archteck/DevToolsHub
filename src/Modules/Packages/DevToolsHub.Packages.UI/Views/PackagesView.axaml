@@ -27,7 +27,7 @@
                                   CloseCommand="{Binding CloseFolderCommand}" />
                 <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasScan}"
                         ToolTip.Tip="Scan again and ask the feeds again (Ctrl+F5)">Refresh</Button>
-                <Button Classes="accent" Command="{Binding ScanCommand}" IsVisible="{Binding !IsBusy}"
+                <Button Command="{Binding ScanCommand}" IsVisible="{Binding !IsBusy}"
                         ToolTip.Tip="Find the projects and their packages (F5)">Scan</Button>
                 <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsBusy}"
                         ToolTip.Tip="Stop the scan">Cancel</Button>
@@ -123,25 +123,23 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel IsVisible="{Binding !HasScan}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="420" Margin="16">
-                            <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No packages yet" />
-                            <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                                       Text="Pick a folder with .NET projects and press Scan. The project files, Directory.Build.props and Directory.Packages.props are read, and each package is checked on the feeds in your NuGet.Config (nuget.org by default)." />
-                        </StackPanel>
+                        <hub:EmptyState Title="No packages yet" IsVisible="{Binding !HasScan}"
+                                        Text="Pick a folder with .NET projects and press Scan. The project files, Directory.Build.props and Directory.Packages.props are read, and each package is checked on the feeds in your NuGet.Config (nuget.org by default)." />
                     </Panel>
                 </DockPanel>
             </Border>
 
             <!-- Right: the selected package -->
-            <Border Grid.Column="2" Classes="Card" IsVisible="{Binding !HasPackage}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
-                    <TextBlock Classes="Title" HorizontalAlignment="Center" Text="Pick a package" />
-                    <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                               Text="See where its version is set and change it." />
-                </StackPanel>
+            <Panel Grid.Column="2" IsVisible="{Binding !ShowChanges}">
+            <Border Classes="Card" IsVisible="{Binding !HasPackage}">
+                <hub:EmptyState Title="Pick a package"
+                                Text="See where its version is set and change it.">
+                    <Button Classes="Small" Command="{Binding ShowLastUpdateCommand}"
+                            IsVisible="{Binding HasLastUpdate}">See what the last update changed</Button>
+                </hub:EmptyState>
             </Border>
 
-            <Border Grid.Column="2" Classes="Card" Padding="14,12" IsVisible="{Binding HasPackage}">
+            <Border Classes="Card" Padding="14,12" IsVisible="{Binding HasPackage}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,10">
                         <Grid ColumnDefinitions="*,Auto">
@@ -169,7 +167,11 @@
                                 IsVisible="{Binding CanAlign}" Content="{Binding AlignText}" />
                     </StackPanel>
 
-                    <TextBlock DockPanel.Dock="Top" Classes="Section" Margin="0,0,0,8" Text="WHERE THE VERSION IS SET" />
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                        <TextBlock Classes="Section" Margin="0" Text="WHERE THE VERSION IS SET" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding PreviewChangesCommand}" IsEnabled="{Binding CanUpdateSelected}"
+                                ToolTip.Tip="The lines Update would write, before it writes them">Preview</Button>
+                    </Grid>
                     <ScrollViewer>
                         <ItemsControl ItemsSource="{Binding Slots}">
                             <ItemsControl.ItemTemplate>
@@ -192,6 +194,37 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                </DockPanel>
+            </Border>
+            </Panel>
+
+            <!-- Right: the lines that change, before an update and after it -->
+            <Border Grid.Column="2" Classes="Card" Padding="14,12" IsVisible="{Binding ShowChanges}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                        <TextBlock Classes="Title" Text="{Binding ChangesTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Margin="6,0,0,0" Command="{Binding CloseChangesCommand}" ToolTip.Tip="Back to the package">Close</Button>
+                    </Grid>
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding ChangesNote}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ListBox DockPanel.Dock="Top" Classes="Plain" MaxHeight="172" Margin="0,0,0,8" ItemsSource="{Binding FileChanges}"
+                             SelectedItem="{Binding SelectedFileChange}" IsVisible="{Binding HasFileChanges}">
+                        <ListBox.Styles>
+                            <Style Selector="ListBox.Plain > ListBoxItem">
+                                <Setter Property="Padding" Value="8,4" />
+                                <Setter Property="MinHeight" Value="0" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PackageFileChangeViewModel">
+                                <StackPanel ToolTip.Tip="{Binding Name}">
+                                    <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Folder}" TextTrimming="PrefixCharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <hub:FileDiff Before="{Binding SelectedFileChange.Before}" After="{Binding SelectedFileChange.After}" FileName="{Binding SelectedFileChange.Path}"
+                                  IsVisible="{Binding HasFileChanges}" />
                 </DockPanel>
             </Border>
         </Grid>

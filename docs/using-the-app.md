@@ -22,7 +22,9 @@
 - **Drag the gap between two panes** to resize them; the sizes are remembered. Double-click the gap to go back to the original ones.
 - **Drag the line between two column titles** of a table to make a column wider or narrower; the widths are remembered. Double-click the line to fit the column to its text, and right-click the titles to fit every column or go back to the original widths. When the table is wider than its pane it scrolls sideways, and the name of each row stays in view.
 - A text cut with "..." shows whole when you **point at it**.
-- JSON, SQL, XML, YAML and C# show in colours. **Ctrl+F** searches in the text, and **Ctrl+Tab** leaves the editor.
+- **See what changes in a file**: the tools that edit project and settings files have a **Changes** view, with the lines before and after in the colours of the language and the changed words marked. It stays there after you save.
+- The **copy** button next to a value turns into a tick when the value is copied.
+- JSON, SQL, XML, YAML, C#, `.http`, `.editorconfig` and `.gitignore` show in colours. **Ctrl+F** searches in the text, and **Ctrl+Tab** leaves the editor.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the best match, the first under *Results* (a tool with that name comes before one that only mentions it).
 - The **star** next to a tool's name puts it in *Favourites*, at the top of the side bar and on the home page.
 - Each tool keeps what you typed while the app is open; switching tools loses nothing.

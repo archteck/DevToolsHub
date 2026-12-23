@@ -25,7 +25,7 @@
             </DockPanel>
         </Border>
         <Button Grid.Column="1" VerticalAlignment="Center" Margin="8,0" Command="{Binding SwapCommand}"
-                ToolTip.Tip="Use the result as the input">⇄</Button>
+                ToolTip.Tip="Use the result as the input" AutomationProperties.Name="Use the result as the input"><hub:Icon Kind="Swap" Size="14" /></Button>
         <Border Grid.Column="2" Classes="Card" Padding="16,12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">

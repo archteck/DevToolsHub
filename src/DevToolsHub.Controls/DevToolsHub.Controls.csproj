@@ -8,6 +8,9 @@
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DevToolsHub.Abstractions\DevToolsHub.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
   </ItemGroup>

@@ -3,7 +3,8 @@
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.UrlParserView"
-             x:DataType="vm:UrlParserViewModel">
+             x:DataType="vm:UrlParserViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}">
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
             <DockPanel>
@@ -30,19 +31,15 @@
                         <TextBlock Classes="Section" Text="PATH SEGMENTS" Margin="0,0,0,4" />
                         <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Segments}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <ListBox Classes="Plain" ItemsSource="{Binding PartRows}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:UrlPartRow">
-                                <Grid ColumnDefinitions="96,*,Auto">
-                                    <TextBlock Classes="Hint" Text="{Binding Name}" VerticalAlignment="Center" />
-                                    <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                    <Button Grid.Column="2" Classes="Small Subtle" Content="Copy"
-                                            Command="{Binding $parent[UserControl].((vm:UrlParserViewModel)DataContext).CopyCommand}"
-                                            CommandParameter="{Binding Value}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding PartRows}" Margin="-8,0" hub:ValueRow.LabelWidth="90">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UrlPartRow">
+                                    <hub:ValueRow Label="{Binding Name}" Value="{Binding Value}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,12">
@@ -68,8 +65,8 @@
                                     <TextBox Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" AutomationProperties.Name="Parameter value" />
                                     <Button Grid.Column="3" Classes="Small Subtle" Margin="4,0,0,0" IsVisible="{Binding IsUrl}"
                                             Command="{Binding OpenCommand}" ToolTip.Tip="This value is a URL: take it apart in turn">Open</Button>
-                                    <Button Grid.Column="4" Classes="Small Subtle" Margin="4,0,0,0" Command="{Binding CopyValueCommand}">Copy</Button>
-                                    <Button Grid.Column="5" Classes="Small Subtle" Margin="2,0,0,0" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove this parameter">✕</Button>
+                                    <hub:CopyButton Grid.Column="4" Margin="4,0,0,0" Text="{Binding Value}" What="the value" />
+                                    <Button Grid.Column="5" Classes="IconButton" Padding="6" Command="{Binding RemoveCommand}" ToolTip.Tip="Remove this parameter" AutomationProperties.Name="Remove this parameter"><hub:Icon Kind="Remove" /></Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

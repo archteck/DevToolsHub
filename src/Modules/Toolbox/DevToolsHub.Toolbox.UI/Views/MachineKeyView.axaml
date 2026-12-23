@@ -1,31 +1,63 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.MachineKeyView"
              x:DataType="vm:MachineKeyViewModel">
-    <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
-        <Border Classes="Card" Padding="16,12">
-            <StackPanel Spacing="10">
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="Section" Text="VALIDATION" />
-                        <ComboBox MinWidth="160" ItemsSource="{Binding Validations}" SelectedItem="{Binding Validation}" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="Section" Text="DECRYPTION" />
-                        <ComboBox MinWidth="120" ItemsSource="{Binding Decryptions}" SelectedItem="{Binding Decryption}" />
-                    </StackPanel>
+    <UserControl.Styles>
+        <Style Selector="Border.Note">
+            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="Width" Value="300" />
+        </Style>
+        <Style Selector="Border.Note hub|Icon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+    </UserControl.Styles>
+    <ScrollViewer>
+        <StackPanel Spacing="12">
+            <Border Classes="Card" Padding="16,12">
+                <StackPanel Spacing="12">
+                    <WrapPanel ItemSpacing="20" LineSpacing="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="Label" Text="Validation" />
+                            <ComboBox MinWidth="160" ItemsSource="{Binding Validations}" SelectedItem="{Binding Validation}" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="Label" Text="Decryption" />
+                            <ComboBox MinWidth="120" ItemsSource="{Binding Decryptions}" SelectedItem="{Binding Decryption}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                            <Button Command="{Binding GenerateCommand}" HotKey="F5" ToolTip.Tip="A new key (F5)">Generate again</Button>
+                            <Button Classes="accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Key}">Copy</Button>
+                        </StackPanel>
+                    </WrapPanel>
+                    <hub:CodeEditor Text="{Binding Key}" Language="Xml" IsReadOnly="True" WordWrap="True" Height="150" />
                 </StackPanel>
-                <TextBox Classes="Mono" Text="{Binding Key}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Key}">Copy</Button>
-                    <Button Command="{Binding GenerateCommand}">Generate again</Button>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-        <Border Classes="Banner">
-            <TextBlock TextWrapping="Wrap"
-                       Text="Put it inside &lt;system.web&gt; of web.config, the same on every server behind the load balancer. Then forms authentication cookies, view state and anti-forgery tokens stay valid when a request goes to another server or the app pool recycles. Made with the system's secure random generator, only here on your machine. Treat it as a secret: anyone with it can forge those cookies." />
-        </Border>
-    </StackPanel>
+            </Border>
+            <WrapPanel>
+                <Border Classes="Card Note" Padding="16,14">
+                    <StackPanel Spacing="6">
+                        <hub:Icon Kind="WebConfigTransform" Size="20" />
+                        <TextBlock Classes="Title" FontSize="14" Text="Where it goes" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Inside &lt;system.web&gt; of web.config, the same on every server behind the load balancer." />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card Note" Padding="16,14">
+                    <StackPanel Spacing="6">
+                        <hub:Icon Kind="Server" Size="20" />
+                        <TextBlock Classes="Title" FontSize="14" Text="What it solves" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Forms authentication cookies, view state and anti-forgery tokens stay valid when a request goes to another server or the app pool recycles." />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card Note" Padding="16,14">
+                    <StackPanel Spacing="6">
+                        <hub:Icon Kind="Lock" Size="20" />
+                        <TextBlock Classes="Title" FontSize="14" Text="Keep it secret" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Anyone with it can forge those cookies. It is made with the system's secure random generator, only here on your machine." />
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

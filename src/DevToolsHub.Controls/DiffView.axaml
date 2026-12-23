@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="using:DevToolsHub.Abstractions"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Controls.DiffView"
+             x:Name="Root">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://DevToolsHub.Controls/SyntaxColors.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Border.DiffLine">
+            <Setter Property="Padding" Value="6,1" />
+        </Style>
+        <Style Selector="Border.DiffLine.Added">
+            <Setter Property="Background" Value="{DynamicResource GoodBackgroundBrush}" />
+        </Style>
+        <Style Selector="Border.DiffLine.Removed">
+            <Setter Property="Background" Value="{DynamicResource BadgeBadBrush}" />
+        </Style>
+        <Style Selector="Border.DiffLine.Gap">
+            <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
+        </Style>
+        <Style Selector="TextBlock.LineNo">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="TextAlignment" Value="Right" />
+            <Setter Property="MinWidth" Value="34" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+        </Style>
+        <Style Selector="ListBox.Diff > ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+    </UserControl.Styles>
+    <!-- The same frame as the editors: a diff takes the place of one -->
+    <Border Background="{DynamicResource CodeBackgroundBrush}" BorderBrush="{DynamicResource InputBorderBrush}"
+            BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+        <ListBox Classes="Diff" Background="Transparent" Padding="0,4" ItemsSource="{Binding #Root.Rows}">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="hub:DiffRow">
+                    <Border Classes="DiffLine" Classes.Gap="{Binding IsGap}"
+                            Classes.Added="{Binding Line.Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static a:DiffKind.Added}}"
+                            Classes.Removed="{Binding Line.Kind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static a:DiffKind.Removed}}">
+                        <Grid ColumnDefinitions="Auto,Auto,20,*">
+                            <TextBlock Classes="LineNo" Text="{Binding Line.OldNumber}" IsVisible="{Binding #Root.ShowNumbers}" />
+                            <TextBlock Grid.Column="1" Classes="LineNo" Text="{Binding Line.NewNumber}" IsVisible="{Binding #Root.ShowNumbers}" />
+                            <TextBlock Grid.Column="2" Classes="Mono" HorizontalAlignment="Center"
+                                       Text="{Binding Line.Kind, Converter={x:Static hub:DiffView.Marker}}" />
+                            <hub:DiffTextBlock Grid.Column="3" Classes="Mono" Row="{Binding}" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Border>
+</UserControl>

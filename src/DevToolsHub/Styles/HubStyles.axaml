@@ -126,6 +126,205 @@
         <Setter Property="Padding" Value="9,8" />
         <Setter Property="CornerRadius" Value="7" />
     </Style>
+    <!-- A choice between views or modes, side by side: <RadioButton Classes="Seg"> in a <StackPanel Classes="Segments"> -->
+    <Style Selector="StackPanel.Segments">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="4" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="RadioButton.Seg">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Box" CornerRadius="6" Padding="10,4" Background="Transparent"
+                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                    <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RadioButton.Seg:pointerover /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
+    <Style Selector="RadioButton.Seg:focus-visible /template/ Border#PART_Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource InputFocusBrush}" />
+    </Style>
+    <Style Selector="RadioButton.Seg:checked /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="RadioButton.Seg:checked">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <!-- Text that is code, over several lines: the same surface as the code editors -->
+    <Style Selector="TextBox.Mono[AcceptsReturn=True], TextBox.Code[AcceptsReturn=True]">
+        <Setter Property="Background" Value="{DynamicResource CodeBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
+        <Setter Property="Padding" Value="10,8" />
+    </Style>
+    <Style Selector="TextBox.Mono[AcceptsReturn=True]:pointerover /template/ Border#PART_BorderElement, TextBox.Mono[AcceptsReturn=True]:focus /template/ Border#PART_BorderElement, TextBox.Code[AcceptsReturn=True]:pointerover /template/ Border#PART_BorderElement, TextBox.Code[AcceptsReturn=True]:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource CodeBackgroundBrush}" />
+    </Style>
+
+    <!-- A pane with nothing yet: the tool's icon, what will be here and the next step -->
+    <Style Selector="hub|EmptyState">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="MaxWidth" Value="520" />
+        <Setter Property="Margin" Value="24" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Spacing="8">
+                    <hub:ToolIcon Name="PART_Icon" Kind="{TemplateBinding Icon}" Group="{TemplateBinding Group}" Size="28" Tile="56"
+                                  HorizontalAlignment="Center" Margin="0,0,0,8" />
+                    <TextBlock Name="PART_Title" Classes="Title" FontSize="16" Text="{TemplateBinding Title}" TextWrapping="Wrap" TextAlignment="Center"
+                               IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Name="PART_Text" Classes="Hint" FontSize="13" LineHeight="20" Text="{TemplateBinding Text}" TextWrapping="Wrap" TextAlignment="Center"
+                               IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="Center" Margin="0,8,0,0"
+                                      IsVisible="{Binding $self.Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <!-- The same for a side pane that waits for a choice in the list next to it -->
+    <Style Selector="hub|EmptyState.Pane">
+        <Setter Property="MaxWidth" Value="300" />
+        <Setter Property="Margin" Value="12" />
+    </Style>
+    <Style Selector="hub|EmptyState.Pane /template/ hub|ToolIcon#PART_Icon">
+        <Setter Property="Size" Value="20" />
+        <Setter Property="Tile" Value="40" />
+    </Style>
+    <Style Selector="hub|EmptyState.Pane /template/ TextBlock#PART_Title">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="hub|EmptyState.Pane /template/ TextBlock#PART_Text">
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+
+    <!-- Copies the value next to it; a tick for a moment says it did -->
+    <Style Selector="hub|CopyButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Box" CornerRadius="6" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                        BorderBrush="Transparent" BorderThickness="1">
+                    <Panel>
+                        <hub:Icon Name="PART_CopyIcon" Kind="Copy" Size="16" />
+                        <hub:Icon Name="PART_CopiedIcon" Kind="Copied" Size="16" Foreground="{DynamicResource GoodBrush}" IsVisible="False" />
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="hub|CopyButton:pointerover">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style Selector="hub|CopyButton:focus-visible /template/ Border#PART_Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource InputFocusBrush}" />
+    </Style>
+    <Style Selector="hub|CopyButton:copied /template/ hub|Icon#PART_CopyIcon">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="hub|CopyButton:copied /template/ hub|Icon#PART_CopiedIcon">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+
+    <!-- A value with its name -->
+    <Style Selector="hub|ValueRow">
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Box" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                    <Grid Name="PART_Grid" ColumnDefinitions="160,*,Auto" MinHeight="30">
+                        <TextBlock Classes="Label" FontFamily="{DynamicResource ContentControlThemeFontFamily}" Text="{TemplateBinding Label}"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                            <SelectableTextBlock Text="{TemplateBinding Value}" TextWrapping="{TemplateBinding Wrapping}" />
+                            <TextBlock Classes="Hint" FontFamily="{DynamicResource ContentControlThemeFontFamily}" Text="{TemplateBinding Detail}" TextWrapping="Wrap"
+                                       IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <hub:CopyButton Name="PART_Copy" Grid.Column="2" Margin="8,0,0,0" What="{TemplateBinding Label}" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="hub|ValueRow:pointerover /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
+
+    <!-- The same segments when the choices are a list -->
+    <Style Selector="ListBox.Segments">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.Segments > ListBoxItem">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ListBox.Segments > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.Segments > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+    <Style Selector="ListBox.Segments > ListBoxItem:selected">
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+
+    <!-- The views of one pane, as the segments above -->
+    <Style Selector="TabControl.Seg > TabItem">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="PART_Box" CornerRadius="6" Padding="10,4" Background="Transparent"
+                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                    <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TabControl.Seg > TabItem:pointerover /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+    </Style>
+    <Style Selector="TabControl.Seg > TabItem:focus-visible /template/ Border#PART_Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource InputFocusBrush}" />
+    </Style>
+    <Style Selector="TabControl.Seg > TabItem:selected /template/ Border#PART_Box">
+        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="TabControl.Seg > TabItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
     <!-- The gap between two panes: a line shows where to drag -->
     <Style Selector="hub|PaneSplitter">
         <Setter Property="MinWidth" Value="0" />

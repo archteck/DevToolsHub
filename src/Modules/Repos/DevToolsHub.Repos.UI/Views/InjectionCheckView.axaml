@@ -25,7 +25,7 @@
         <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
-                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                         IsVisible="{Binding !IsScanning}"
                         ToolTip.Tip="Read the code again (F5). Nothing is built or changed">Scan</Button>
                 <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
@@ -33,10 +33,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasServices}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="What the app asks for and nobody registered" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: the constructors of each web app and Windows service are compared with what its start registers. Services nobody registered come first, then singletons that keep scoped services, and what the code doesn't settle is shown as can't tell. It only reads the source." />
-            </StackPanel>
+            <hub:EmptyState Title="What the app asks for and nobody registered"
+                            Text="Scan the folder that holds your repositories: the constructors of each web app and Windows service are compared with what its start registers. Services nobody registered come first, then singletons that keep scoped services, and what the code doesn't settle is shown as can't tell. It only reads the source.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasServices}">
             <hub:PaneSplitter Grid.Column="1" Key="InjectionCheck" ResizeDirection="Columns" Background="Transparent" />
@@ -116,8 +116,8 @@
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,14">
                 <Panel>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
-                               Text="Pick a service to see who asks for it, where it is registered and what usually solves it." />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
+                                    Text="Pick a service to see who asks for it, where it is registered and what usually solves it." />
                     <ScrollViewer IsVisible="{Binding HasSelection}">
                         <StackPanel Spacing="10">
                             <SelectableTextBlock Classes="Mono" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Name}" TextWrapping="Wrap" />

@@ -48,7 +48,7 @@
                             <ComboBox Grid.Row="2" ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" MinWidth="130" />
                             <TextBox Grid.Row="2" Grid.Column="1" Margin="8,0" Text="{Binding TableName}" PlaceholderText="Table or class name" MaxWidth="220" HorizontalAlignment="Left"
                                      ToolTip.Tip="The table of the SQL INSERT, the class of the C# list" />
-                            <Button Grid.Row="2" Grid.Column="2" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
+                            <Button Grid.Row="2" Grid.Column="2" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values"><StackPanel Orientation="Horizontal" Spacing="6"><hub:Icon Kind="Refresh" Size="14" /><TextBlock Text="New values" /></StackPanel></Button>
                             <Button Grid.Row="2" Grid.Column="3" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding DataText}">Copy</Button>
                         </Grid>
                         <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
@@ -112,7 +112,7 @@
                             <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding JsonCount}" IsVisible="{Binding IsJsonList}" Minimum="1" Maximum="10000" FormatString="0"
                                            Width="110" Margin="8,0,0,0" ToolTip.Tip="Objects in the list" />
                             <ComboBox Grid.Row="2" Grid.Column="2" Margin="8,0,0,0" ItemsSource="{Binding Locales}" SelectedItem="{Binding Locale}" ToolTip.Tip="Names and places" />
-                            <Button Grid.Row="2" Grid.Column="4" Classes="Small" Margin="8,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values">↻  New values</Button>
+                            <Button Grid.Row="2" Grid.Column="4" Classes="Small" Margin="8,0,6,0" Command="{Binding ShuffleCommand}" ToolTip.Tip="New random values"><StackPanel Orientation="Horizontal" Spacing="6"><hub:Icon Kind="Refresh" Size="14" /><TextBlock Text="New values" /></StackPanel></Button>
                             <Button Grid.Row="2" Grid.Column="5" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding JsonText}">Copy</Button>
                         </Grid>
                         <hub:CodeEditor Language="Json" Text="{Binding JsonText}" IsReadOnly="True" />
@@ -127,7 +127,7 @@
                         <NumericUpDown Value="{Binding LoremCount}" Minimum="1" Maximum="1000" FormatString="0" Width="110" />
                         <ComboBox Grid.Column="1" Margin="8,0" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit}" MinWidth="120" />
                         <CheckBox Grid.Column="2" IsChecked="{Binding StartWithLorem}">Start with "Lorem ipsum"</CheckBox>
-                        <Button Grid.Column="4" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}">↻  New text</Button>
+                        <Button Grid.Column="4" Classes="Small" Margin="0,0,6,0" Command="{Binding ShuffleCommand}"><StackPanel Orientation="Horizontal" Spacing="6"><hub:Icon Kind="Refresh" Size="14" /><TextBlock Text="New text" /></StackPanel></Button>
                         <Button Grid.Column="5" Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding LoremText}">Copy</Button>
                     </Grid>
                     <TextBox Text="{Binding LoremText}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />

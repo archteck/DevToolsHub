@@ -112,7 +112,7 @@ public class JwtDecoderTests
     {
         var vm = new JwtViewModel(TestHost.Memory()) { Token = Token($"{{\"exp\":{DateTimeOffset.UtcNow.AddHours(2).ToUnixTimeSeconds()}}}") };
         Assert.Equal("good", vm.StatusKind);
-        Assert.StartsWith("Valid, expires in 1 hours", vm.Status, StringComparison.Ordinal);
+        Assert.StartsWith("Valid, expires in 1 hour", vm.Status, StringComparison.Ordinal);
         vm.Token = Token("{\"exp\":1}");
         Assert.Equal("bad", vm.StatusKind);
     }

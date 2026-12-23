@@ -23,6 +23,11 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
     private readonly List<StoreItemViewModel> _allItems = [];
     private AppSettings _settings = new();
     private List<KeyValuePair<string, string>> _snapshot = [];
+    private List<KeyValuePair<string, string>> _opened = [];
+    private static readonly System.Text.Json.JsonSerializerOptions s_plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    [ObservableProperty] private string _beforeText = string.Empty;
+    [ObservableProperty] private string _afterText = string.Empty;
     private StoreItemViewModel? _loaded;
     private string? _loadedHash;
     private bool _suppressSelection;
@@ -447,6 +452,7 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
         }
 
         _snapshot = Entries.Select(e => e.ToPair()).ToList();
+        _opened = _snapshot;
         ApplyEntryFilter();
         OnEntryChanged();
     }
@@ -462,10 +468,31 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard
             _ => $"{Entries.Count} secrets",
         };
         OnPropertyChanged(nameof(HasEntries));
+        RefreshChanges();
+    }
+
+    /// <summary>The secrets as when they were opened and as they are now, one per line; the values only when they are shown.</summary>
+    private void RefreshChanges()
+    {
+        var now = Entries.Select(e => e.ToPair()).ToList();
+        BeforeText = ChangesText(_opened, now, "the old value", ShowValues);
+        AfterText = ChangesText(now, _opened, "a new value", ShowValues);
+    }
+
+    internal static string ChangesText(IReadOnlyList<KeyValuePair<string, string>> entries, IReadOnlyList<KeyValuePair<string, string>> others, string whenDifferent, bool showValues)
+    {
+        var lines = entries.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).Select(e =>
+        {
+            var differs = others.Any(o => o.Key == e.Key && o.Value != e.Value);
+            var value = showValues ? System.Text.Json.JsonSerializer.Serialize(e.Value, s_plain) : differs ? $"\"●●●●●● ({whenDifferent})\"" : "\"●●●●●●\"";
+            return $"{System.Text.Json.JsonSerializer.Serialize(e.Key, s_plain)}: {value}";
+        });
+        return string.Join('\n', lines);
     }
 
     partial void OnShowValuesChanged(bool value)
     {
+        RefreshChanges();
         foreach (var entry in Entries)
         {
             entry.IsRevealed = value;

@@ -4,7 +4,20 @@ using System.Text;
 
 namespace DevToolsHub.Toolbox.Core;
 
-public sealed record NumberViews(string Base10, string Hex, string Binary, string Octal, string? Signed32, string? Signed64, string? Error);
+public sealed record NumberViews(string Base10, string Hex, string Binary, string Octal, string? Signed32, string? Signed64, string? Error)
+{
+    /// <summary>The number itself; null when the text isn't one.</summary>
+    public BigInteger? Value { get; init; }
+
+    /// <summary>How many bits show it: 32 when it fits in an int or a uint, 64 in a long or a ulong, else 0.</summary>
+    public int BitCount => Value switch
+    {
+        null => 0,
+        { } v when v >= int.MinValue && v <= uint.MaxValue => 32,
+        { } v when v >= long.MinValue && v <= ulong.MaxValue => 64,
+        _ => 0,
+    };
+}
 
 /// <summary>Whole numbers between bases 2, 8, 10 and 16, of any size, with the two's complement views of int and long.</summary>
 public static class NumberBases
@@ -72,7 +85,26 @@ public static class NumberBases
             sign + ToBase(abs, 8),
             s32,
             s64,
-            null);
+            null) { Value = value };
+    }
+
+    /// <summary>
+    /// The number with one bit turned round, in the two's complement of <paramref name="bitCount"/> bits. A negative number
+    /// stays one while its sign bit is on.
+    /// </summary>
+    public static BigInteger ToggleBit(BigInteger value, int bit, int bitCount)
+    {
+        var all = (BigInteger.One << bitCount) - 1;
+        var bits = (value & all) ^ (BigInteger.One << bit);
+        var signed = value.Sign < 0 && !(bits >> (bitCount - 1)).IsZero;
+        return signed ? bits - all - 1 : bits;
+    }
+
+    /// <summary>The number as it is typed in a base: "0xFF", "0b1010", "0o377", "255".</summary>
+    public static string Write(BigInteger value, int toBase, bool withPrefix)
+    {
+        var prefix = !withPrefix ? string.Empty : toBase switch { 16 => "0x", 2 => "0b", 8 => "0o", _ => string.Empty };
+        return (value.Sign < 0 ? "-" : string.Empty) + prefix + ToBase(BigInteger.Abs(value), toBase);
     }
 
     private static bool TryParse(string s, int b, out BigInteger value)

@@ -25,18 +25,9 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,Auto,*">
-        <!-- Which dotnet, and the default SDK -->
-        <Border Classes="Card" Padding="16,12" Margin="0,0,0,12">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Classes="Title" Text="{Binding DefaultSdkText}" />
-                    <TextBlock Classes="Hint" Text="{Binding DotnetPath, StringFormat='dotnet: {0}'}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="Hint" Text="{Binding SummaryText}" TextWrapping="Wrap" />
-                </StackPanel>
-                <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding RefreshCommand}"
-                        ToolTip.Tip="Read the installed SDKs and runtimes again (F5)">Refresh</Button>
-            </Grid>
-        </Border>
+        <hub:ToolHeader Summary="{Binding DefaultSdkText}">
+            <Button Command="{Binding RefreshCommand}" ToolTip.Tip="Read the installed SDKs and runtimes again (F5)">Refresh</Button>
+        </hub:ToolHeader>
 
         <Border Grid.Row="1" Classes="Banner Warning" Margin="0,0,0,12"
                 IsVisible="{Binding LoadError, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -45,7 +36,7 @@
 
         <TabControl Grid.Row="2" Classes="Pages" Padding="0">
             <TabItem Header="Installed">
-                <Grid RowDefinitions="2*,12,*,Auto" Margin="0,10,0,0">
+                <Grid RowDefinitions="2*,12,*,Auto" Margin="0,12,0,0">
                     <hub:PaneSplitter Grid.Row="1" Key="DotnetEnv" ResizeDirection="Rows" Background="Transparent" />
                     <Border Classes="Card" Padding="12">
                         <DockPanel>
@@ -105,13 +96,19 @@
                         </DockPanel>
                     </Border>
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+                    <StackPanel Spacing="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Classes="Hint" Text="{Binding SummaryText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Hint" Text="{Binding DotnetPath, StringFormat='dotnet: {0}'}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button Command="{Binding SelectSupersededCommand}"
                                 ToolTip.Tip="Select older patches that a newer patch of the same band or channel replaces, and that no scanned global.json uses">Select superseded</Button>
                         <Button Command="{Binding ClearSelectionCommand}" IsEnabled="{Binding HasSelection}">Clear selection</Button>
                         <Button Classes="accent" Command="{Binding RemoveSelectedCommand}" IsEnabled="{Binding HasSelection}"
                                 Content="{Binding SelectedCount, StringFormat='Remove selected ({0})...'}" />
                     </StackPanel>
+                    </Grid>
                 </Grid>
             </TabItem>
 

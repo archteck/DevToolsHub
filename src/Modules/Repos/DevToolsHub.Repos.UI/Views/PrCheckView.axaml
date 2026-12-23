@@ -51,11 +51,10 @@
         </Border>
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                    <TextBlock Classes="Title" Text="Find it here before the pipeline does" HorizontalAlignment="Center" />
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                               Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed. A build runs what the projects say, so only check repositories you trust." />
-                </StackPanel>
+                <hub:EmptyState Title="Find it here before the pipeline does"
+                                Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed. A build runs what the projects say, so only check repositories you trust.">
+                    <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+                </hub:EmptyState>
             </Border>
             <Grid ColumnDefinitions="340,12,*" IsVisible="{Binding HasRepositories}">
                 <hub:PaneSplitter Grid.Column="1" Key="PrCheck" ResizeDirection="Columns" Background="Transparent" />
@@ -100,10 +99,10 @@
                     </DockPanel>
                 </Border>
                 <Border Grid.Column="2" Classes="Card" Padding="14,8">
-                    <TabControl Classes="Pages">
+                    <TabControl Classes="Seg">
                         <TabItem Header="To fix">
                             <Panel>
-                                <TextBlock Classes="Hint" Margin="0,8" TextWrapping="Wrap" Text="{Binding Selected.EmptyText}" IsVisible="{Binding !Selected.HasFindings}" />
+                                <hub:EmptyState Classes="Pane" Text="{Binding Selected.EmptyText}" IsVisible="{Binding !Selected.HasFindings}" />
                                 <DockPanel IsVisible="{Binding Selected.HasFindings}">
                                     <Border DockPanel.Dock="Top" Margin="0,8,0,4" IsVisible="{Binding CanCopyFormat}">
                                         <Grid ColumnDefinitions="*,Auto">

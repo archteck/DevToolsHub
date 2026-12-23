@@ -5,21 +5,22 @@
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.CertificateView"
              x:DataType="vm:CertificateViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}"
              DragDrop.AllowDrop="True">
     <Grid ColumnDefinitions="380,16,*">
+        <hub:ToolHeader>
+            <Button Command="{Binding OpenFileCommand}" ToolTip.Tip=".pem, .crt, .cer, .der, .pfx or .p12. You can also drop it here, or paste PEM text.">Open a certificate file...</Button>
+        </hub:ToolHeader>
         <hub:PaneSplitter Grid.Column="1" Key="Certificate" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
-                    <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding OpenFileCommand}">Open a certificate file...</Button>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" Text=".pem, .crt, .cer, .der, .pfx or .p12. You can also drop it here, or paste PEM text below." />
                     <TextBlock FontWeight="SemiBold" Text="{Binding FileName}" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <StackPanel Spacing="4" IsVisible="{Binding NeedsPassword}">
                         <TextBlock Classes="Section" Text="PASSWORD" />
                         <TextBox PasswordChar="•" Text="{Binding Password}" PlaceholderText="Password of the .pfx" />
                     </StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="Section" Text="PEM TEXT" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                     </Grid>
@@ -33,11 +34,10 @@
         </Border>
 
         <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="380">
-                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No certificate yet" />
-                <TextBlock Classes="Hint" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
-                           Text="Open or paste one to see who it's for, who issued it, when it expires, its names and thumbprints. A chain shows each certificate." />
-            </StackPanel>
+            <hub:EmptyState Title="No certificate yet"
+                            Text="Open or paste one to see who it's for, who issued it, when it expires, its names and thumbprints. A chain shows each certificate. Files: .pem, .crt, .cer, .der, .pfx and .p12, dropped here too.">
+                <Button Classes="accent" Command="{Binding OpenFileCommand}">Open a certificate file...</Button>
+            </hub:EmptyState>
         </Border>
 
         <ScrollViewer Grid.Column="2" IsVisible="{Binding !IsEmpty}">
@@ -60,13 +60,10 @@
                                                 CommandParameter="{Binding Info.Pem}">Copy PEM</Button>
                                     </StackPanel>
                                 </Grid>
-                                <ItemsControl ItemsSource="{Binding Info.Fields}">
+                                <ItemsControl ItemsSource="{Binding Info.Fields}" Margin="-8,0">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="core:CertificateField">
-                                            <Grid ColumnDefinitions="160,*" Margin="0,3">
-                                                <TextBlock Classes="Hint" FontSize="12" Text="{Binding Label}" />
-                                                <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
-                                            </Grid>
+                                            <hub:ValueRow Label="{Binding Label}" Value="{Binding Value}" />
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

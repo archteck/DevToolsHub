@@ -3,11 +3,10 @@
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.ColorView"
-             x:DataType="vm:ColorViewModel">
+             x:DataType="vm:ColorViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}"
+             hub:ValueRow.LabelWidth="120">
     <UserControl.Styles>
-        <Style Selector="Grid.Row">
-            <Setter Property="Margin" Value="0,5" />
-        </Style>
         <Style Selector="Button.Shade">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="30" />
@@ -17,7 +16,7 @@
         </Style>
     </UserControl.Styles>
     <ScrollViewer>
-        <StackPanel Spacing="12" MaxWidth="980" HorizontalAlignment="Left" Margin="0,0,12,0">
+        <StackPanel Spacing="12" >
             <Border Classes="Card" Padding="16,12">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="Section" Text="COLOUR" />
@@ -67,36 +66,12 @@
                 <StackPanel Grid.Column="2" Spacing="12">
                     <Border Classes="Card" Padding="16,8">
                         <StackPanel>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="HEX" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Hex}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Hex}">Copy</Button>
-                            </Grid>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="RGB" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Rgb}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Rgb}">Copy</Button>
-                            </Grid>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="HSL" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Hsl}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Hsl}">Copy</Button>
-                            </Grid>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="HSV / HSB" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Hsv}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Hsv}">Copy</Button>
-                            </Grid>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="XAML" VerticalAlignment="Center" ToolTip.Tip="WPF, WinUI, MAUI and Avalonia write the alpha first" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Xaml}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Xaml}">Copy</Button>
-                            </Grid>
-                            <Grid Classes="Row" ColumnDefinitions="120,*,Auto">
-                                <TextBlock Classes="Hint" Text="C#" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.CSharp}" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.CSharp}">Copy</Button>
-                            </Grid>
+                            <hub:ValueRow Label="HEX" Value="{Binding Views.Hex}" />
+                            <hub:ValueRow Label="RGB" Value="{Binding Views.Rgb}" />
+                            <hub:ValueRow Label="HSL" Value="{Binding Views.Hsl}" />
+                            <hub:ValueRow Label="HSV / HSB" Value="{Binding Views.Hsv}" />
+                            <hub:ValueRow Label="XAML" Value="{Binding Views.Xaml}" ToolTip.Tip="WPF, WinUI, MAUI and Avalonia write the alpha first" />
+                            <hub:ValueRow Label="C#" Value="{Binding Views.CSharp}" />
                         </StackPanel>
                     </Border>
 

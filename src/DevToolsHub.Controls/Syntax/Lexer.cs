@@ -3,6 +3,34 @@ namespace DevToolsHub.Controls.Syntax;
 /// <summary>The steps the tokenizers share. Each takes an offset and returns the one after what it read.</summary>
 internal static class Lexer
 {
+    /// <summary>Each line that isn't empty, without the spaces around it.</summary>
+    public static void EachLine(string text, Action<int, int> line)
+    {
+        var offset = 0;
+        while (offset < text.Length)
+        {
+            var newline = text.IndexOf('\n', offset);
+            var next = newline < 0 ? text.Length : newline + 1;
+            int start = offset, end = newline < 0 ? text.Length : newline;
+            while (start < end && char.IsWhiteSpace(text[start]))
+            {
+                start++;
+            }
+
+            while (end > start && char.IsWhiteSpace(text[end - 1]))
+            {
+                end--;
+            }
+
+            if (end > start)
+            {
+                line(start, end);
+            }
+
+            offset = next;
+        }
+    }
+
     public static int LineEnd(string text, int start)
     {
         var end = text.IndexOf('\n', start);

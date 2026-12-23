@@ -41,21 +41,22 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="260,12,*">
+        <hub:ToolHeader IsBusy="{Binding IsOperationCancelable}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Command="{Binding SelectSolutionCommand}"
+                        ToolTip.Tip="Open a .sln or .slnx (Ctrl+O). You can also drop it here.">Open solution...</Button>
+                <Button Command="{Binding CloseSolutionCommand}"
+                        IsVisible="{Binding CurrentSolution, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        ToolTip.Tip="Close the solution; its reports stay in Recent solutions">Close solution</Button>
+            </StackPanel>
+        </hub:ToolHeader>
         <hub:PaneSplitter Grid.Column="1" Key="Collector" ResizeDirection="Columns" Background="Transparent" />
         <!-- Left: open and recent solutions -->
         <Border Classes="Card" Padding="12">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="8">
-                    <TextBlock Classes="Section" Text="SOLUTION" Margin="4,2,0,0" />
-                    <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding SelectSolutionCommand}"
-                            ToolTip.Tip="Open a .sln or .slnx (Ctrl+O). You can also drop it here.">Open solution...</Button>
-                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding CloseSolutionCommand}"
-                            IsVisible="{Binding CurrentSolution, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            ToolTip.Tip="Close the solution; its reports stay in Recent">Close solution</Button>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" Margin="4,0" Text="Or drop a .sln or .slnx file on this tool." />
-                    <TextBlock Classes="Section" Text="RECENT" Margin="4,10,0,0" />
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="Section" Text="RECENT SOLUTIONS" Margin="4,2,0,4" />
+                <TextBlock DockPanel.Dock="Top" Classes="Hint" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding !RecentSolutions.Count}"
+                           Text="The solutions you open stay here, with their reports." />
                 <ListBox Classes="Plain" Margin="0,6,0,0" ItemsSource="{Binding RecentSolutions}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
@@ -73,11 +74,10 @@
 
         <!-- Nothing loaded -->
         <Border Grid.Column="2" Classes="Card" IsVisible="{Binding HasNoTestProjects}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="440">
-                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No test projects loaded" />
-                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Open a solution, or drop a .sln or .slnx here. Test projects are found by their reference to Microsoft.NET.Test.Sdk, xUnit, NUnit or MSTest." />
-            </StackPanel>
+            <hub:EmptyState Title="No test projects loaded"
+                            Text="Open a solution, or drop a .sln or .slnx here. Test projects are found by their reference to Microsoft.NET.Test.Sdk, xUnit, NUnit or MSTest.">
+                <Button Classes="accent" Command="{Binding SelectSolutionCommand}">Open solution...</Button>
+            </hub:EmptyState>
         </Border>
 
         <!-- The solution -->

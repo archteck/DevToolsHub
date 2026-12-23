@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
-             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.AzurePipelinesView"
              x:DataType="vm:AzurePipelinesViewModel">
@@ -23,10 +22,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasFiles}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
-                <TextBlock Classes="Title" Text="Azure Pipelines" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories. For one without a pipeline, pick a few options and get an azure-pipelines.yml that builds, tests and deploys it; for one that has it, see in plain words when it runs and what is old in it." />
-            </StackPanel>
+            <hub:EmptyState Title="Azure Pipelines"
+                            Text="Scan the folder that holds your repositories. For one without a pipeline, pick a few options and get an azure-pipelines.yml that builds, tests and deploys it; for one that has it, see in plain words when it runs and what is old in it.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,310,12,*" IsVisible="{Binding HasFiles}">
             <hub:PaneSplitter Grid.Column="3" Key="AzurePipelines" ResizeDirection="Columns" Background="Transparent" />
@@ -105,8 +104,8 @@
                                                 <TextBlock Classes="Label" Text="Environment" />
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBox Text="{Binding Name}" PlaceholderText="Production" ToolTip.Tip="The environment in Azure DevOps: approvals are set there" />
-                                                    <Button Grid.Column="1" Classes="Small Subtle" Margin="6,0,0,0" Content="✕" CommandParameter="{Binding}"
-                                                            Command="{Binding $parent[ItemsControl].((vm:AzurePipelinesViewModel)DataContext).RemoveEnvironmentCommand}" ToolTip.Tip="Take this environment out" />
+                                                    <Button Grid.Column="1" Classes="IconButton" Padding="6" Margin="6,0,0,0" CommandParameter="{Binding}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:AzurePipelinesViewModel)DataContext).RemoveEnvironmentCommand}" ToolTip.Tip="Take this environment out" AutomationProperties.Name="Take this environment out"><hub:Icon Kind="Remove" Size="15" /></Button>
                                                 </Grid>
                                                 <TextBlock Classes="Label" Text="Library variable group" />
                                                 <TextBox Text="{Binding VariableGroup}" PlaceholderText="None" ToolTip.Tip="Its variables, for this environment only" />
@@ -139,7 +138,10 @@
                         <TextBlock Classes="Mono" Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
                         <Border Grid.Column="1" Classes="Pill warn" IsVisible="{Binding IsDirty}" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock Text="Not saved" /></Border>
                         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
-                            <CheckBox IsChecked="{Binding ShowChanges}" ToolTip.Tip="What changes against the file on disk">Changes</CheckBox>
+                            <StackPanel Classes="Segments" Margin="0,0,6,0">
+                                <RadioButton Classes="Seg" GroupName="PipelineView" IsChecked="{Binding !ShowChanges, Mode=OneWay}">Edit</RadioButton>
+                                <RadioButton Classes="Seg" GroupName="PipelineView" IsChecked="{Binding ShowChanges}" ToolTip.Tip="What changes against the file on disk">Changes</RadioButton>
+                            </StackPanel>
                             <Button Classes="Small" Command="{Binding LoadCommand}" ToolTip.Tip="Read the file again, dropping what isn't saved">Reload</Button>
                             <Button Classes="Small" Command="{Binding CopyCommand}">Copy</Button>
                             <Button Classes="Small accent" Command="{Binding SaveCommand}" ToolTip.Tip="Write the file (Ctrl+S)">Save</Button>
@@ -150,7 +152,7 @@
                     </Border>
                     <Panel>
                         <hub:CodeEditor Text="{Binding Text}" Language="Yaml" IsVisible="{Binding !ShowChanges}" />
-                        <c:DiffView Lines="{Binding ChangedLines}" IsVisible="{Binding ShowChanges}" />
+                        <hub:DiffView Lines="{Binding ChangedLines}" Language="Yaml" IsVisible="{Binding ShowChanges}" />
                     </Panel>
                 </DockPanel>
             </Border>

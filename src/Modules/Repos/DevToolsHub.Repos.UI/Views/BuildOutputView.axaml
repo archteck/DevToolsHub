@@ -20,11 +20,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasFolders}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Space taken by old builds" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Scan the folder that holds your repositories: the bin and obj folders of every project, the biggest first. Only folders next to a project file show, and never one with files git keeps." />
-            </StackPanel>
+            <hub:EmptyState Title="Space taken by old builds"
+                            Text="Scan the folder that holds your repositories: the bin and obj folders of every project, the biggest first. Only folders next to a project file show, and never one with files git keeps.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Border Classes="Card" Padding="12" IsVisible="{Binding HasFolders}">
             <DockPanel>

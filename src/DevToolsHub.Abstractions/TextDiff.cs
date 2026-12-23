@@ -1,4 +1,4 @@
-namespace DevToolsHub.Toolbox.Core;
+namespace DevToolsHub.Abstractions;
 
 public enum DiffKind
 {

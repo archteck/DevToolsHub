@@ -45,7 +45,7 @@
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <hub:FolderPicker Folder="{Binding ProjectRoot}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
                                   CloseCommand="{Binding CloseFolderCommand}" />
-                <Button Classes="accent" Command="{Binding ScanCommand}" ToolTip.Tip="Find the projects that use EF Core (F5)">Scan</Button>
+                <Button Command="{Binding ScanCommand}" ToolTip.Tip="Find the projects that use EF Core (F5)">Scan</Button>
             </StackPanel>
         </hub:ToolHeader>
         <hub:PaneSplitter Grid.Column="1" Key="EfMigrations" ResizeDirection="Columns" Background="Transparent" />
@@ -72,11 +72,10 @@
 
         <!-- Nothing open yet -->
         <Border Grid.Column="2" Classes="Card" IsVisible="{Binding !HasContext}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="420">
-                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="Pick a DbContext" />
-                <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                           Text="Scan the folder that holds your repositories, then pick a DbContext on the left to see its migrations." />
-            </StackPanel>
+            <hub:EmptyState Title="Pick a DbContext"
+                            Text="Scan the folder that holds your repositories, then pick a DbContext on the left to see its migrations.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsVisible="{Binding !Contexts.Count}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
 
         <!-- Right: the open DbContext -->
@@ -259,7 +258,7 @@
 
             <!-- Output, code, script -->
             <Border Grid.Row="3" Classes="Card" Padding="14,6,14,14">
-                <TabControl Classes="Pages" SelectedIndex="{Binding SelectedTab}" Padding="0,8,0,0">
+                <TabControl Classes="Seg" SelectedIndex="{Binding SelectedTab}" Padding="0,8,0,0">
                     <TabItem Header="Output">
                         <DockPanel>
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
@@ -294,8 +293,8 @@
                                         ToolTip.Tip="Open the file in your editor">Open file</Button>
                             </Grid>
                             <Panel>
-                                <TextBlock Classes="Hint" Margin="4" IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                                           Text="Pick a migration above to read its Up and Down code." />
+                                <hub:EmptyState Classes="Pane" IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                                                Text="Pick a migration above to read its Up and Down code." />
                                 <hub:CodeEditor IsReadOnly="True"
                                          Language="CSharp" Text="{Binding MigrationCode}"
                                          IsVisible="{Binding MigrationCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

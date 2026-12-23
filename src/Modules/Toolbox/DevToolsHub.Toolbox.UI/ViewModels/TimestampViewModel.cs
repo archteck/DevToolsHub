@@ -31,6 +31,22 @@ public sealed partial class TimestampViewModel : SmallToolViewModel
 
     public bool HasError => Error is not null;
 
+    /// <summary>The moment as a clock and a calendar say it, in the time of this computer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMoment))]
+    private string _time = string.Empty;
+
+    [ObservableProperty]
+    private string _day = string.Empty;
+
+    [ObservableProperty]
+    private string _relative = string.Empty;
+
+    [ObservableProperty]
+    private string _zone = string.Empty;
+
+    public bool HasMoment => Time.Length > 0;
+
     partial void OnInputChanged(string value)
     {
         var (moment, unit) = Timestamps.Parse(value);
@@ -38,6 +54,7 @@ public sealed partial class TimestampViewModel : SmallToolViewModel
         {
             Views = [];
             ReadAs = string.Empty;
+            Time = string.Empty;
             Error = string.IsNullOrWhiteSpace(value)
                 ? null
                 : "Type Unix time (seconds or milliseconds), .NET ticks or a date such as 2026-12-17 18:30 or 2026-12-17T18:30:00Z.";
@@ -46,7 +63,13 @@ public sealed partial class TimestampViewModel : SmallToolViewModel
 
         Error = null;
         ReadAs = $"Read as {unit}";
-        Views = Timestamps.Describe(moment.Value, _clock.GetUtcNow());
+        var now = _clock.GetUtcNow();
+        Views = Timestamps.Describe(moment.Value, now);
+        var local = moment.Value.ToLocalTime();
+        Day = local.ToString("dddd, d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        Relative = Timestamps.Relative(moment.Value - now);
+        Zone = $"Your time, UTC{local.ToString("zzz", System.Globalization.CultureInfo.InvariantCulture)}";
+        Time = local.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]

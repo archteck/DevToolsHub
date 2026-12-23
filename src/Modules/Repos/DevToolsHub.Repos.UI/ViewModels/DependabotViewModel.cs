@@ -51,6 +51,10 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
     private IReadOnlyList<DependabotSource> _sources = [];
     private DependabotFile _file = new([], null);
     private string _saved = string.Empty;
+
+    /// <summary>The file as it was when it was opened, before what is changed here, saved or not.</summary>
+    [ObservableProperty]
+    private string _openedText = string.Empty;
     private bool _fromForm;
     private bool _switching;
     private int _monthOffset;
@@ -246,6 +250,7 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
         }
 
         SelectedUpdate = null;
+        OpenedText = _saved;
         if (Text == _saved)
         {
             OnTextChanged(_saved);

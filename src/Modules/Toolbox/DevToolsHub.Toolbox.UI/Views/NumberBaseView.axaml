@@ -1,65 +1,97 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.NumberBaseView"
-             x:DataType="vm:NumberBaseViewModel">
+             x:DataType="vm:NumberBaseViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}">
     <UserControl.Styles>
-        <Style Selector="Grid.Row">
-            <Setter Property="Margin" Value="0,6" />
+        <Style Selector="Button.Bit">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{DynamicResource MonoFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CodeBackgroundBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.Bit.On">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
     </UserControl.Styles>
-    <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
-        <Border Classes="Card" Padding="16,12">
-            <StackPanel Spacing="8">
-                <TextBlock Classes="Section" Text="NUMBER" />
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBox Classes="Mono" FontSize="16" Text="{Binding Input}" PlaceholderText="255, 0xFF, 0b1111_1111, 0o377, -42" />
-                    <ComboBox Grid.Column="1" Margin="8,0" MinWidth="200" ItemsSource="{Binding Bases}" SelectedItem="{Binding SelectedBase}"
-                              PlaceholderText="Guess from 0x / 0b / 0o">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:BaseOption">
-                                <TextBlock Text="{Binding Name}" />
+    <ScrollViewer>
+        <StackPanel Spacing="12">
+            <Border Classes="Card" Padding="16,12">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="Section" Text="NUMBER" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Classes="Mono" FontSize="16" Text="{Binding Input}" PlaceholderText="255, 0xFF, 0b1111_1111, 0o377, -42" />
+                        <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="200" ItemsSource="{Binding Bases}" SelectedItem="{Binding SelectedBase}"
+                                  PlaceholderText="Guess from 0x / 0b / 0o" ToolTip.Tip="The base the number is written in" AutomationProperties.Name="Base of the number">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BaseOption">
+                                    <TextBlock Text="{Binding Name}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                    <Border Classes="Banner Warning" Margin="0" IsVisible="{Binding HasError}">
+                        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Border Classes="Card" Padding="16,12" IsVisible="{Binding HasBits}">
+                <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Classes="Section" Text="{Binding BitsTitle}" />
+                        <TextBlock Grid.Column="1" Classes="Hint" Margin="12,0,0,0" Text="Click a bit to turn it on or off." />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Bytes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel ItemSpacing="22" LineSpacing="14" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ByteCells">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="Hint" FontSize="11" Text="{Binding Range}" />
+                                        <TextBlock Grid.Column="1" Classes="Mono Hint" FontSize="11" Text="{Binding Hex, StringFormat='0x{0}'}" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Bits}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:BitCell">
+                                                <Button Classes="Bit" Classes.On="{Binding IsOn}" Content="{Binding Text}" ToolTip.Tip="{Binding Tip}"
+                                                        Command="{Binding $parent[UserControl].((vm:NumberBaseViewModel)DataContext).ToggleBitCommand}" CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Button Grid.Column="2" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
-                </Grid>
-                <Border Classes="Banner Warning" IsVisible="{Binding HasError}">
-                    <TextBlock Text="{Binding Error}" />
-                </Border>
-            </StackPanel>
-        </Border>
-        <Border Classes="Card" Padding="16,8">
-            <StackPanel>
-                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
-                    <TextBlock Classes="Hint" Text="Decimal" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Base10}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Base10}">Copy</Button>
-                </Grid>
-                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
-                    <TextBlock Classes="Hint" Text="Hexadecimal" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Hex}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Hex}">Copy</Button>
-                </Grid>
-                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
-                    <TextBlock Classes="Hint" Text="Binary" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Binary}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Binary}">Copy</Button>
-                </Grid>
-                <Grid Classes="Row" ColumnDefinitions="170,*,Auto">
-                    <TextBlock Classes="Hint" Text="Octal" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Octal}" TextWrapping="Wrap" />
-                    <Button Grid.Column="2" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Views.Octal}">Copy</Button>
-                </Grid>
-                <Grid Classes="Row" ColumnDefinitions="170,*">
-                    <TextBlock Classes="Hint" Text="As int (32-bit)" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Signed32}" />
-                </Grid>
-                <Grid Classes="Row" ColumnDefinitions="170,*">
-                    <TextBlock Classes="Hint" Text="As long (64-bit)" VerticalAlignment="Center" />
-                    <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Views.Signed64}" />
-                </Grid>
-            </StackPanel>
-        </Border>
-    </StackPanel>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <Border Classes="Card" Padding="8,8">
+                <StackPanel>
+                    <hub:ValueRow Label="Decimal" Value="{Binding Views.Base10}" />
+                    <hub:ValueRow Label="Hexadecimal" Value="{Binding Views.Hex}" />
+                    <hub:ValueRow Label="Binary" Value="{Binding Views.Binary}" />
+                    <hub:ValueRow Label="Octal" Value="{Binding Views.Octal}" />
+                    <hub:ValueRow Label="As int (32-bit)" Value="{Binding Views.Signed32}" CanCopy="False" />
+                    <hub:ValueRow Label="As long (64-bit)" Value="{Binding Views.Signed64}" CanCopy="False" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

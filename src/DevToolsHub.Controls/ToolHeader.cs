@@ -92,6 +92,23 @@ public sealed class ToolHeaderHost : ContentControl
 
     public static readonly StyledProperty<bool> IsBusyProperty = ToolHeader.IsBusyProperty.AddOwner<ToolHeaderHost>();
 
+    public static readonly StyledProperty<string?> IconProperty = AvaloniaProperty.Register<ToolHeaderHost, string?>(nameof(Icon));
+
+    public static readonly StyledProperty<string?> GroupProperty = AvaloniaProperty.Register<ToolHeaderHost, string?>(nameof(Group));
+
+    /// <summary>The open tool's icon, for its empty panes.</summary>
+    public string? Icon
+    {
+        get => GetValue(IconProperty);
+        set => SetValue(IconProperty, value);
+    }
+
+    public string? Group
+    {
+        get => GetValue(GroupProperty);
+        set => SetValue(GroupProperty, value);
+    }
+
     public string? Summary
     {
         get => GetValue(SummaryProperty);

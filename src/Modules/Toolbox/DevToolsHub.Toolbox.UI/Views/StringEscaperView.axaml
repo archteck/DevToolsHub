@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.StringEscaperView"
              x:DataType="vm:StringEscaperViewModel">
     <DockPanel>
         <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <ListBox Classes="Plain" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
+                <ListBox Classes="Segments" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
@@ -16,11 +17,11 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Classes="Segments">
                     <CheckBox IsChecked="{Binding AddQuotes}" IsEnabled="{Binding CanQuote}" Margin="0,0,8,0"
                               ToolTip.Tip="Write the whole literal, quotes included, ready to paste in code">With quotes</CheckBox>
-                    <RadioButton GroupName="Direction" IsChecked="{Binding !Unescape}">Escape</RadioButton>
-                    <RadioButton GroupName="Direction" IsChecked="{Binding Unescape}">Unescape</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="Direction" IsChecked="{Binding !Unescape}">Escape</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="Direction" IsChecked="{Binding Unescape}">Unescape</RadioButton>
                 </StackPanel>
             </Grid>
         </Border>
@@ -40,7 +41,12 @@
                 </DockPanel>
             </Border>
             <Button Grid.Row="1" HorizontalAlignment="Center" Margin="0,8" Command="{Binding SwapCommand}"
-                    ToolTip.Tip="Use the result as the input and turn the direction round">⇅  Swap</Button>
+                    ToolTip.Tip="Use the result as the input and turn the direction round">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <hub:Icon Kind="Swap" RenderTransform="rotate(90deg)" />
+                    <TextBlock Text="Swap" />
+                </StackPanel>
+            </Button>
             <Border Grid.Row="2" Classes="Card" Padding="16,12">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">

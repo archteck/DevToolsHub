@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
              xmlns:hub="using:DevToolsHub.Controls"
-             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              xmlns:v="using:DevToolsHub.Repos.UI.Views"
              x:Class="DevToolsHub.Repos.UI.Views.GitHistoryView"
              x:DataType="vm:GitHistoryViewModel">
@@ -62,7 +61,8 @@
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="14,12">
                 <Panel>
-                    <TextBlock Classes="Hint" Text="Select a commit to see what it changed." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasCommit}" />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasCommit}"
+                                    Text="Select a commit to see what it changed." />
                     <Grid RowDefinitions="Auto,*,12,3*" IsVisible="{Binding HasCommit}">
                         <StackPanel Spacing="6" Margin="0,0,0,8">
                             <Grid ColumnDefinitions="*,Auto">
@@ -106,7 +106,7 @@
                                 <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding IgnoreWhitespace}" ToolTip.Tip="Leave out lines where only spaces changed">Ignore spaces</CheckBox>
                             </Grid>
                             <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
-                            <c:DiffView Lines="{Binding Lines}" />
+                            <hub:DiffView Lines="{Binding Lines}" FileName="{Binding SelectedFile.File.Path}" />
                         </DockPanel>
                     </Grid>
                 </Panel>

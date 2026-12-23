@@ -21,10 +21,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasProjects}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Launch settings" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to edit the Properties/launchSettings.json of each project: profiles, URLs, the environment it runs in and its environment variables, and the IIS Express settings. dotnet run, Visual Studio and Rider all read this file." />
-            </StackPanel>
+            <hub:EmptyState Title="Launch settings"
+                            Text="Scan the folder that holds your repositories to edit the Properties/launchSettings.json of each project: profiles, URLs, the environment it runs in and its environment variables, and the IIS Express settings. dotnet run, Visual Studio and Rider all read this file.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="250,12,190,12,*" IsVisible="{Binding HasProjects}">
             <hub:PaneSplitter Grid.Column="3" Key="LaunchSettings" ResizeDirection="Columns" Background="Transparent" />
@@ -83,19 +83,26 @@
 
             <Border Grid.Column="4" Classes="Card" Padding="16,12">
                 <Panel>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasProfile}"
-                               Text="Pick a project and one of its profiles to edit it." />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasProfile}"
+                                    Text="Pick a project and one of its profiles to edit it." />
                     <DockPanel IsVisible="{Binding HasProfile}">
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
                             <TextBlock Classes="Title" Text="{Binding SelectedProfile.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                <StackPanel Classes="Segments" Margin="0,0,6,0">
+                                    <RadioButton Classes="Seg" IsChecked="True">Edit</RadioButton>
+                                    <RadioButton Classes="Seg" Name="ChangesTab" ToolTip.Tip="What changed in launchSettings.json since it was opened">Changes</RadioButton>
+                                </StackPanel>
                                 <Button Classes="Small" Command="{Binding ReloadCommand}" ToolTip.Tip="Read the file again, dropping unsaved changes">Reload</Button>
                                 <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Project.LaunchSettingsPath}"
                                         ToolTip.Tip="Open launchSettings.json in its usual editor">Open file</Button>
                                 <Button Classes="Small accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsDirty}" ToolTip.Tip="Write launchSettings.json (Ctrl+S)">Save</Button>
                             </StackPanel>
                         </Grid>
-                        <ScrollViewer>
+                        <Panel>
+                        <hub:FileDiff Before="{Binding OpenedText}" After="{Binding Text}" FileName="launchSettings.json" IsVisible="{Binding #ChangesTab.IsChecked}"
+                                      Caption="Since the file was opened, every profile" EmptyText="No changes since the file was opened. What you edit shows as lines of the file, before and after you save." />
+                        <ScrollViewer IsVisible="{Binding !#ChangesTab.IsChecked}">
                             <StackPanel Spacing="10" Margin="0,0,14,0">
                                 <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto">
                                     <TextBlock Classes="Hint" Text="Name" VerticalAlignment="Center" />
@@ -170,9 +177,9 @@
                                             <Grid ColumnDefinitions="*,8,*,Auto" Margin="0,0,0,6">
                                                 <TextBox Classes="Mono" Text="{Binding Name}" PlaceholderText="NAME" />
                                                 <TextBox Grid.Column="2" Classes="Mono" Text="{Binding Value}" PlaceholderText="value" />
-                                                <Button Grid.Column="3" Classes="Small Subtle" Margin="6,0,0,0" CommandParameter="{Binding}"
+                                                <Button Grid.Column="3" Classes="IconButton" Padding="6" Margin="6,0,0,0" CommandParameter="{Binding}"
                                                         Command="{Binding $parent[ItemsControl].((vm:LaunchSettingsViewModel)DataContext).RemoveVariableCommand}"
-                                                        ToolTip.Tip="Remove">✕</Button>
+                                                        ToolTip.Tip="Remove" AutomationProperties.Name="Remove"><hub:Icon Kind="Remove" Size="15" /></Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -195,6 +202,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
+                        </Panel>
                     </DockPanel>
                 </Panel>
             </Border>

@@ -105,7 +105,7 @@
                                                 Command="{Binding $parent[ItemsControl].((vm:ConnectionStringViewModel)DataContext).CopyCommand}"
                                                 CommandParameter="{Binding Text}">Copy</Button>
                                     </Grid>
-                                    <SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextWrapping="Wrap" />
+                                    <Border Classes="CodeBox"><SelectableTextBlock Classes="Mono" FontSize="12" Text="{Binding Text}" TextWrapping="Wrap" /></Border>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

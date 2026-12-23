@@ -21,10 +21,8 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Dependabot" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Dependabot is the part of GitHub that looks for new versions of your packages, SDK and actions, and opens pull requests with them. Scan the folder that holds your repositories to choose what it checks in each one, and see on a calendar when it runs." />
-            </StackPanel>
+            <hub:EmptyState Title="Dependabot"
+                            Text="Dependabot is the part of GitHub that looks for new versions of your packages, SDK and actions, and opens pull requests with them. Scan the folder that holds your repositories to choose what it checks in each one, and see on a calendar when it runs." />
         </Border>
         <Grid ColumnDefinitions="200,12,*,12,350" IsVisible="{Binding HasRepositories}">
             <hub:PaneSplitter Grid.Column="1" Key="Dependabot" ResizeDirection="Columns" Background="Transparent" />
@@ -178,7 +176,7 @@
             </Border>
 
             <Border Grid.Column="4" Classes="Card" Padding="14,8">
-                <TabControl Classes="Pages" Padding="0,10,0,0">
+                <TabControl Classes="Seg" Padding="0,10,0,0">
                     <TabItem Header="When it runs">
                         <ScrollViewer>
                             <StackPanel Spacing="10" Margin="0,0,10,0">
@@ -260,6 +258,10 @@
                             </WrapPanel>
                             <hub:CodeEditor Text="{Binding Text, Mode=TwoWay}" Language="Yaml" PlaceholderText="No dependabot.yml yet" />
                         </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Changes" ToolTip.Tip="What changed in the file since it was opened">
+                        <hub:FileDiff Before="{Binding OpenedText}" After="{Binding Text}" FileName="dependabot.yml" Caption="Since the file was opened"
+                                      EmptyText="No changes since the file was opened. What you choose on the left shows as lines of the file, before and after you save." />
                     </TabItem>
                 </TabControl>
             </Border>

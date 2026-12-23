@@ -95,6 +95,17 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanUpdateSelected))]
     private string? _selectedTarget;
     [ObservableProperty] private bool _canAlign;
+
+    /// <summary>The right side shows the lines that change instead of the places of the package.</summary>
+    [ObservableProperty] private bool _showChanges;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFileChanges))]
+    private IReadOnlyList<PackageFileChangeViewModel> _fileChanges = [];
+    [ObservableProperty] private PackageFileChangeViewModel? _selectedFileChange;
+    [ObservableProperty] private string _changesTitle = string.Empty;
+    [ObservableProperty] private string _changesNote = string.Empty;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasLastUpdate))]
+    private IReadOnlyList<VersionFileChange> _lastUpdate = [];
+    private bool _showLastUpdate;
     [ObservableProperty] private string _alignText = string.Empty;
 
     public bool HasPackage => SelectedPackage is not null;
@@ -224,6 +235,8 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         _allRows.Clear();
         _scannedRoot = null;
         SelectedPackage = null;
+        ShowChanges = false;
+        LastUpdate = [];
         Projects.Clear();
         SelectedProject = null;
         Packages.Clear();
@@ -565,8 +578,83 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
 
     // ---------------------------------------------------------------- details
 
+    public bool HasFileChanges => FileChanges.Count > 0;
+
+    public bool HasLastUpdate => LastUpdate.Count > 0;
+
+    partial void OnShowChangesChanged(bool value) => RefreshChanges();
+
+    partial void OnSelectedTargetChanged(string? value) => RefreshChanges();
+
+    [RelayCommand]
+    private void PreviewChanges()
+    {
+        _showLastUpdate = false;
+        ShowChanges = true;
+        RefreshChanges();
+    }
+
+    [RelayCommand]
+    private void CloseChanges() => ShowChanges = false;
+
+    [RelayCommand]
+    private void ShowLastUpdate()
+    {
+        _showLastUpdate = true;
+        ShowChanges = true;
+        RefreshChanges();
+    }
+
+    /// <summary>What Update would write for the picked package and version; right after an update, what it wrote.</summary>
+    private void RefreshChanges()
+    {
+        if (!ShowChanges)
+        {
+            return;
+        }
+
+        IReadOnlyList<VersionFileChange> changes = [];
+        var note = string.Empty;
+        if (!_showLastUpdate && SelectedPackage is { } row)
+        {
+            ChangesTitle = $"{row.Id} → {SelectedTarget}";
+            try
+            {
+                changes = VersionEditor.Preview(PlanEdits(SelectedEdits(row)).Select(p => p.Edit));
+                note = changes.Count > 0 ? "Not written yet: this is what Update writes."
+                    : "Nothing to write: the ticked places already have this version.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or FileChangedOnDiskException)
+            {
+                note = ex.Message;
+            }
+        }
+        else if (HasLastUpdate)
+        {
+            changes = LastUpdate;
+            ChangesTitle = "The last update";
+            note = $"Written in {(changes.Count == 1 ? "1 file" : $"{changes.Count} files")}. Run a restore or a build to pick it up.";
+        }
+
+        var previous = SelectedFileChange?.Path;
+        ChangesNote = note;
+        FileChanges = [.. changes.Select(c => new PackageFileChangeViewModel(c, Relative(c.Path)))];
+        SelectedFileChange = FileChanges.FirstOrDefault(c => c.Path == previous) ?? (FileChanges.Count > 0 ? FileChanges[0] : null);
+    }
+
+    private List<(string Id, VersionSlot Slot, NuGetVersion Target)> SelectedEdits(PackageRowViewModel row) =>
+        NuGetVersion.TryParse(SelectedTarget, out var target)
+            ? [.. Slots.Where(s => s is { IsSelected: true, IsEditable: true } && s.Slot.Version != target).Select(s => (row.Id, s.Slot, target))]
+            : [];
+
     partial void OnSelectedPackageChanged(PackageRowViewModel? value)
     {
+        // Picking a package goes back to it; the scan after an update picks it again by itself.
+        if (!IsBusy && value is not null)
+        {
+            _showLastUpdate = false;
+        }
+
         if (value is null)
         {
             Slots.Clear();
@@ -577,6 +665,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         }
 
         ShowDetails(value);
+        RefreshChanges();
     }
 
     private void ShowDetails(PackageRowViewModel row)
@@ -638,6 +727,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         if (e.PropertyName == nameof(SlotViewModel.IsSelected))
         {
             OnPropertyChanged(nameof(CanUpdateSelected));
+            RefreshChanges();
         }
     }
 
@@ -659,8 +749,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var chosen = Slots.Where(s => s is { IsSelected: true, IsEditable: true }).Select(s => s.Slot).ToList();
-        var edits = chosen.Where(s => s.Version != target).Select(s => (Id: row.Id, Slot: s, Target: target)).ToList();
+        var edits = SelectedEdits(row);
         if (edits.Count == 0)
         {
             StatusMessage = $"{row.Id} is already {target} there.";
@@ -749,7 +838,9 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
 
         try
         {
+            var changes = VersionEditor.Preview(plan.Select(p => p.Edit));
             VersionEditor.Apply(plan.Select(p => p.Edit));
+            LastUpdate = changes;
         }
         catch (FileChangedOnDiskException ex)
         {
@@ -764,6 +855,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable
         }
 
         await ScanCoreAsync(lookUp: false);
+        ShowLastUpdate();
         StatusMessage = $"Changed {plan.Count} version(s) in {files.Count} file(s). Run a restore/build to pick them up.";
     }
 

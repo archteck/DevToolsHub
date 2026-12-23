@@ -40,6 +40,18 @@
     </UserControl.Styles>
 
     <Grid ColumnDefinitions="380,12,*">
+        <hub:ToolHeader Grid.Column="0" Summary="{Binding KiotaVersionText}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="{Binding CancelButtonText}" Command="{Binding CancelCurrentOperationCommand}"
+                        IsVisible="{Binding IsBusy}" IsEnabled="{Binding CanCancelOperation}" />
+                <Button Command="{Binding RefreshClientCommand}" IsEnabled="{Binding IsRefreshButtonEnabled}"
+                        ToolTip.Tip="Regenerate with the settings in kiota-lock.json (Ctrl+R)">Refresh</Button>
+                <Button Command="{Binding UpdateClientCommand}" IsEnabled="{Binding IsUpdateButtonEnabled}"
+                        ToolTip.Tip="Update Kiota and regenerate with the latest version (Ctrl+U)">Update</Button>
+                <Button Classes="accent" Command="{Binding GenerateClientCommand}" IsEnabled="{Binding IsGeneratorButtonEnabled}"
+                        ToolTip.Tip="Generate a new client (Ctrl+G)">Generate client</Button>
+            </StackPanel>
+        </hub:ToolHeader>
         <hub:PaneSplitter Grid.Column="1" Key="Kiota" ResizeDirection="Columns" Background="Transparent" />
         <!-- Left: what to generate -->
         <Border Classes="Card" Padding="0">
@@ -65,9 +77,9 @@
                     <StackPanel>
                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
                             <TextBlock Classes="Section" Text="OPENAPI DESCRIPTION" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-                                <RadioButton GroupName="Source" IsChecked="{Binding !IsFileMode}">URL</RadioButton>
-                                <RadioButton GroupName="Source" IsChecked="{Binding IsFileMode}">File</RadioButton>
+                            <StackPanel Grid.Column="1" Classes="Segments">
+                                <RadioButton Classes="Seg" GroupName="Source" IsChecked="{Binding !IsFileMode}">URL</RadioButton>
+                                <RadioButton Classes="Seg" GroupName="Source" IsChecked="{Binding IsFileMode}">File</RadioButton>
                             </StackPanel>
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
@@ -136,28 +148,6 @@
 
         <!-- Right: actions, log and the equivalent command -->
         <DockPanel Grid.Column="2">
-            <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
-                <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Classes="Title" Text="Kiota" />
-                            <TextBlock Classes="Hint" Text="{Binding KiotaVersionText}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Button Content="{Binding CancelButtonText}" Command="{Binding CancelCurrentOperationCommand}"
-                                    IsVisible="{Binding IsBusy}" IsEnabled="{Binding CanCancelOperation}" />
-                            <Button Command="{Binding RefreshClientCommand}" IsEnabled="{Binding IsRefreshButtonEnabled}"
-                                    ToolTip.Tip="Regenerate with the settings in kiota-lock.json (Ctrl+R)">Refresh</Button>
-                            <Button Command="{Binding UpdateClientCommand}" IsEnabled="{Binding IsUpdateButtonEnabled}"
-                                    ToolTip.Tip="Update Kiota and regenerate with the latest version (Ctrl+U)">Update</Button>
-                            <Button Classes="accent" Command="{Binding GenerateClientCommand}" IsEnabled="{Binding IsGeneratorButtonEnabled}"
-                                    ToolTip.Tip="Generate a new client (Ctrl+G)">Generate client</Button>
-                        </StackPanel>
-                    </Grid>
-                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
-                </StackPanel>
-            </Border>
-
             <Border DockPanel.Dock="Bottom" Classes="Card" Padding="16,12" Margin="0,12,0,0">
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
@@ -183,12 +173,8 @@
                         </StackPanel>
                     </Grid>
                     <Grid>
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="420"
-                                    IsVisible="{Binding !HasLog}">
-                            <TextBlock Classes="Title" HorizontalAlignment="Center" Text="Nothing generated yet" />
-                            <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                                       Text="Fill in the OpenAPI description and the output folder, then Generate. Drop an OpenAPI file or a folder on this tool to fill them in." />
-                        </StackPanel>
+                        <hub:EmptyState Title="Nothing generated yet" IsVisible="{Binding !HasLog}"
+                                        Text="Fill in the OpenAPI description and the output folder, then Generate. Drop an OpenAPI file or a folder on this tool to fill them in." />
                         <ScrollViewer x:Name="LogScrollViewer" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding LogLines}" Margin="0,0,14,0">
                                 <ItemsControl.ItemTemplate>

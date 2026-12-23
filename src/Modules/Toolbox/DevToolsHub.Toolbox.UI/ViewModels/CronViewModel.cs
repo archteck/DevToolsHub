@@ -8,6 +8,13 @@ namespace DevToolsHub.Toolbox.UI.ViewModels;
 
 public sealed record CronExample(string Expression, string Meaning);
 
+public sealed record CronRun(string Day, string Time, string When);
+
+/// <summary>One hour of the week map; <paramref name="Strength"/> goes from 0 (it doesn't run) to 1 (it runs all the time).</summary>
+public sealed record CronHour(string Tip, double Strength);
+
+public sealed record CronDay(string Name, IReadOnlyList<CronHour> Hours);
+
 public sealed partial class CronViewModel : SmallToolViewModel
 {
     private readonly TimeProvider _clock;
@@ -37,7 +44,14 @@ public sealed partial class CronViewModel : SmallToolViewModel
     private string _description = string.Empty;
 
     [ObservableProperty]
-    private IReadOnlyList<string> _nextRuns = [];
+    [NotifyPropertyChangedFor(nameof(HasRuns))]
+    private IReadOnlyList<CronRun> _nextRuns = [];
+
+    /// <summary>The next seven days, hour by hour.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<CronDay> _week = [];
+
+    public bool HasRuns => NextRuns.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
@@ -53,12 +67,24 @@ public sealed partial class CronViewModel : SmallToolViewModel
         {
             Description = string.Empty;
             NextRuns = [];
+            Week = [];
             return;
         }
 
         Description = cron.Describe();
         var now = _clock.GetLocalNow().DateTime;
-        NextRuns = [.. cron.Next(now, 10).Select(t => t.ToString(cron.HasSeconds ? "ddd yyyy-MM-dd  HH:mm:ss" : "ddd yyyy-MM-dd  HH:mm", CultureInfo.InvariantCulture))];
+        var inv = CultureInfo.InvariantCulture;
+        NextRuns = [.. cron.Next(now, 10).Select(t => new CronRun(
+            t.ToString("ddd yyyy-MM-dd", inv), t.ToString(cron.HasSeconds ? "HH:mm:ss" : "HH:mm", inv), Timestamps.Relative(t - now)))];
+        Week = [.. Enumerable.Range(0, 7).Select(d => DayOf(cron, now.Date.AddDays(d)))];
+    }
+
+    private static CronDay DayOf(CronExpression cron, DateTime day)
+    {
+        var name = day.ToString("ddd d", CultureInfo.InvariantCulture);
+        return new CronDay(name, [.. cron.RunsByHour(day).Select((runs, hour) => new CronHour(
+            $"{name}, {hour:00}:00 to {hour:00}:59: {(runs == 0 ? "doesn't run" : runs == 1 ? "runs once" : $"runs {runs} times")}",
+            runs == 0 ? 0 : Math.Min(1, 0.4 + (Math.Log(runs) / 7))))]);
     }
 
     [RelayCommand]

@@ -77,12 +77,14 @@ public static class Timestamps
         var text = d.TotalSeconds switch
         {
             < 1 => "now",
-            < 60 => $"{(int)d.TotalSeconds} seconds",
-            < 3600 => $"{(int)d.TotalMinutes} minutes",
-            < 86400 => $"{(int)d.TotalHours} hours",
-            < 86400 * 365 => $"{(int)d.TotalDays} days",
-            _ => $"{d.TotalDays / 365.25:0.#} years",
+            < 60 => Count(d.TotalSeconds, "second"),
+            < 3600 => Count(d.TotalMinutes, "minute"),
+            < 86400 => Count(d.TotalHours, "hour"),
+            < 86400 * 365 => Count(d.TotalDays, "day"),
+            _ => Math.Round(d.TotalDays / 365.25, 1) is var years && years == 1 ? "1 year" : years.ToString("0.#", CultureInfo.InvariantCulture) + " years",
         };
         return text == "now" ? text : past ? text + " ago" : "in " + text;
+
+        static string Count(double value, string unit) => (int)value == 1 ? $"1 {unit}" : $"{(int)value} {unit}s";
     }
 }

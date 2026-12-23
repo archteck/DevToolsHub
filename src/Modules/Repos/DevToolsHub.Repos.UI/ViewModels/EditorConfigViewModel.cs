@@ -471,6 +471,10 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
     private EditorConfigDocument _doc = EditorConfigDocument.Parse(string.Empty);
     private string _saved = string.Empty;
+
+    /// <summary>The file as it was when it was opened, before what is changed here, saved or not.</summary>
+    [ObservableProperty]
+    private string _openedText = string.Empty;
     private bool _applying;
     private bool _switching;
     private readonly Dictionary<string, EditorConfigRowViewModel> _rowCache = new(StringComparer.OrdinalIgnoreCase);
@@ -768,6 +772,7 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
         _rowCache.Clear();
         SelectedSection = null;
+        OpenedText = _saved;
         Text = _saved;
         IsDirty = false;
         PickSection();
