@@ -240,6 +240,14 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasIis))]
     private IisSettingsViewModel? _iis;
 
+    /// <summary>The file as it was when it was opened, before what is changed here, saved or not.</summary>
+    [ObservableProperty]
+    private string _openedText = string.Empty;
+
+    /// <summary>The file as Save would write it; as it is on disk while nothing changed.</summary>
+    [ObservableProperty]
+    private string _text = string.Empty;
+
     [ObservableProperty]
     private bool _isDirty;
 
@@ -334,13 +342,17 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
             Iis = null;
             Error = null;
             _file = null;
+            OpenedText = string.Empty;
+            Text = string.Empty;
             HasFile = row?.Project.Exists == true;
             if (row is null || !HasFile)
             {
                 return;
             }
 
-            _file = LaunchSettings.Parse(File.ReadAllText(row.Project.LaunchSettingsPath));
+            OpenedText = File.ReadAllText(row.Project.LaunchSettingsPath);
+            Text = OpenedText;
+            _file = LaunchSettings.Parse(OpenedText);
             Fill(_file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -372,7 +384,32 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
         if (!_loading)
         {
             IsDirty = true;
+            RefreshText();
         }
+    }
+
+    private void RefreshText()
+    {
+        try
+        {
+            Text = _file is null ? string.Empty : Build(_file);
+        }
+        catch (InvalidOperationException)
+        {
+            // Two profiles with one name, while one is being typed: Save says it.
+        }
+    }
+
+    private string Build(LaunchSettingsFile file)
+    {
+        file.Profiles.Clear();
+        file.Profiles.AddRange(Profiles.Select(p => p.ToProfile()));
+        if (Iis is not null)
+        {
+            file.Iis = Iis.ToSettings();
+        }
+
+        return LaunchSettings.Write(file);
     }
 
     /// <summary>A new launchSettings.json like the one dotnet new makes (http and https for a web project).</summary>
@@ -389,7 +426,7 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
         Fill(_file);
         HasFile = true;
         _loading = false;
-        IsDirty = true;
+        MarkDirty();
     }
 
     [RelayCommand]
@@ -557,14 +594,7 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
 
         try
         {
-            _file.Profiles.Clear();
-            _file.Profiles.AddRange(Profiles.Select(p => p.ToProfile()));
-            if (Iis is not null)
-            {
-                _file.Iis = Iis.ToSettings();
-            }
-
-            var text = LaunchSettings.Write(_file);
+            var text = Build(_file);
             Directory.CreateDirectory(Path.GetDirectoryName(row.Project.LaunchSettingsPath)!);
             File.WriteAllText(row.Project.LaunchSettingsPath, text);
             row.ProfileCount = _file.Profiles.Count;

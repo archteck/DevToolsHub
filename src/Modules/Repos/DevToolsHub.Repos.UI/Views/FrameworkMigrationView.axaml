@@ -20,10 +20,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasSolutions}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
-                <TextBlock Classes="Title" Text=".NET Framework migration" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories to see the solutions still on .NET Framework: what is in the way of modern .NET in each project, with the lines it is on, and which project to start with. It only reads: no file is changed. For projects already on modern .NET, use .NET upgrade." />
-            </StackPanel>
+            <hub:EmptyState Title=".NET Framework migration"
+                            Text="Scan the folder that holds your repositories to see the solutions still on .NET Framework: what is in the way of modern .NET in each project, with the lines it is on, and which project to start with. It only reads: no file is changed. For projects already on modern .NET, use .NET upgrade.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasSolutions}">
             <hub:PaneSplitter Grid.Column="3" Key="FrameworkMigration" ResizeDirection="Columns" Background="Transparent" />

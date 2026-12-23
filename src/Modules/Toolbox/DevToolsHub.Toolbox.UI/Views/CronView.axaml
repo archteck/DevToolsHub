@@ -6,8 +6,8 @@
              x:DataType="vm:CronViewModel">
     <Grid ColumnDefinitions="*,16,320">
         <hub:PaneSplitter Grid.Column="1" Key="Cron" ResizeDirection="Columns" Background="Transparent" />
-        <StackPanel Spacing="12">
-            <Border Classes="Card" Padding="16,12">
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" Classes="Card" Padding="16,12">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="Section" Text="CRON EXPRESSION" />
                     <Grid ColumnDefinitions="*,Auto">
@@ -19,20 +19,63 @@
                     <TextBlock Classes="Title" Margin="0,6,0,0" Text="{Binding Description}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
-            <Border Classes="Card" Padding="16,12">
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="Section" Text="NEXT RUNS (LOCAL TIME)" Margin="0,0,0,4" />
-                    <ItemsControl ItemsSource="{Binding NextRuns}">
+            <!-- When it runs in the next seven days -->
+            <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12" IsVisible="{Binding HasRuns}">
+                <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="Section" Text="THE NEXT 7 DAYS, HOUR BY HOUR" />
+                        <TextBlock Grid.Column="1" Classes="Hint" Text="The stronger the colour, the more it runs" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Week}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Classes="Mono" FontSize="14" Margin="0,3" Text="{Binding}" />
+                            <DataTemplate x:DataType="vm:CronDay">
+                                <Grid ColumnDefinitions="56,*">
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Name}" VerticalAlignment="Center" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Hours}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Columns="24" /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CronHour">
+                                                <Panel Height="18" Margin="1.5" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="200">
+                                                    <Border CornerRadius="4" Background="{DynamicResource BadgeMutedBrush}" />
+                                                    <Border CornerRadius="4" Background="{DynamicResource InputFocusBrush}" Opacity="{Binding Strength}" />
+                                                </Panel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <Grid ColumnDefinitions="56,*,*,*,*">
+                        <TextBlock Grid.Column="1" Classes="Hint" FontSize="11" Text="00:00" />
+                        <TextBlock Grid.Column="2" Classes="Hint" FontSize="11" Text="06:00" />
+                        <TextBlock Grid.Column="3" Classes="Hint" FontSize="11" Text="12:00" />
+                        <TextBlock Grid.Column="4" Classes="Hint" FontSize="11" Text="18:00" />
+                    </Grid>
                 </StackPanel>
             </Border>
-        </StackPanel>
-        <Border Grid.Column="2" Classes="Card" Padding="12" VerticalAlignment="Top">
+            <Border Classes="Card" Padding="16,12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Classes="Section" Text="NEXT RUNS (LOCAL TIME)" />
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding NextRuns}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CronRun">
+                                    <Grid ColumnDefinitions="150,100,*" Margin="0,4">
+                                        <TextBlock Classes="Mono Hint" FontSize="13" Text="{Binding Day}" />
+                                        <TextBlock Grid.Column="1" Classes="Mono" FontSize="13" FontWeight="SemiBold" Text="{Binding Time}" />
+                                        <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding When}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+        <Border Grid.Column="2" Classes="Card" Padding="12">
             <StackPanel Spacing="4">
                 <TextBlock Classes="Section" Text="EXAMPLES" Margin="4,0,0,6" />
                 <ItemsControl ItemsSource="{Binding Examples}">

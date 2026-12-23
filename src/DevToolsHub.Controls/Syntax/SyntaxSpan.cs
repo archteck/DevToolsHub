@@ -39,6 +39,12 @@ public enum SyntaxLanguage
     CSharp,
     Yaml,
 
+    /// <summary>A setting per line: .editorconfig, .env, .ini.</summary>
+    Ini,
+
+    /// <summary>.gitignore and the like.</summary>
+    Ignore,
+
     /// <summary>JSON, XML or YAML, by how the text starts.</summary>
     Auto,
 }
@@ -66,6 +72,12 @@ public static class SyntaxHighlighter
                 break;
             case SyntaxLanguage.Yaml:
                 YamlSyntax.Tokenize(text, spans);
+                break;
+            case SyntaxLanguage.Ini:
+                IniSyntax.Tokenize(text, spans);
+                break;
+            case SyntaxLanguage.Ignore:
+                IgnoreSyntax.Tokenize(text, spans);
                 break;
             case SyntaxLanguage.Http:
                 HttpSyntax.Tokenize(text, spans);

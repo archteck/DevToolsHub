@@ -14,7 +14,7 @@
             <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
-                    <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                    <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                             IsVisible="{Binding !IsScanning}"
                             ToolTip.Tip="Find the git repositories and read their status (F5)">Scan</Button>
                     <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
@@ -26,10 +26,10 @@
                 </StackPanel>
             </hub:ToolHeader>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                    <TextBlock Classes="Title" Text="Every repository at a glance" HorizontalAlignment="Center" />
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: each one shows its branches, what isn't committed, and how far it is ahead or behind. Fetch all brings the remote news; Pull all fast-forwards only the repositories that are behind and have nothing of their own in the way." />
-                </StackPanel>
+                <hub:EmptyState Title="Every repository at a glance"
+                                Text="Scan the folder that holds your repositories: each one shows its branches, what isn't committed, and how far it is ahead or behind. Fetch all brings the remote news; Pull all fast-forwards only the repositories that are behind and have nothing of their own in the way.">
+                    <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+                </hub:EmptyState>
             </Border>
             <Grid RowDefinitions="*,12,*" IsVisible="{Binding HasRepositories}">
                 <hub:PaneSplitter Grid.Row="1" Key="GitRepos" ResizeDirection="Rows" Background="Transparent" />

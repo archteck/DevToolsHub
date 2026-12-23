@@ -14,7 +14,7 @@ The settings files of a .NET app and of its editor, each with an editor that kno
 
 ## User secrets
 
-Lists the projects with a `UserSecretsId` and the secret stores no project uses any more. Shows the secrets hidden by default, edits, adds and removes them, copies them as JSON or environment variables, and adds a `UserSecretsId` to a project. Was the SecretsUI app.
+Lists the projects with a `UserSecretsId` and the secret stores no project uses any more. Shows the secrets hidden by default, edits, adds and removes them, copies them as JSON or environment variables, and adds a `UserSecretsId` to a project. **Changes** lists what you added, changed and removed since you opened them, with the values hidden too. Was the SecretsUI app.
 
 ![User secrets](images/secrets.png)
 

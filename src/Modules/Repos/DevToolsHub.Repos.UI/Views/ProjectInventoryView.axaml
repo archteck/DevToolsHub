@@ -12,7 +12,7 @@
         <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
-                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                         IsVisible="{Binding !IsScanning}"
                         ToolTip.Tip="Read the projects (F5)">Scan</Button>
                 <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
@@ -20,10 +20,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasProjects}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="Every project in the workspace" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: each .csproj, .fsproj and .vbproj shows its target frameworks and how long Microsoft supports them, its SDK, global.json, references and packages. Click a framework above the list to see only its projects, and copy the list as CSV for Excel." />
-            </StackPanel>
+            <hub:EmptyState Title="Every project in the workspace"
+                            Text="Scan the folder that holds your repositories: each .csproj, .fsproj and .vbproj shows its target frameworks and how long Microsoft supports them, its SDK, global.json, references and packages. Click a framework above the list to see only its projects, and copy the list as CSV for Excel.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasProjects}">
             <hub:PaneSplitter Grid.Column="1" Key="ProjectInventory" ResizeDirection="Columns" Background="Transparent" />
@@ -97,8 +97,8 @@
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,14">
                 <Panel>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
-                               Text="Pick a project to see its references and packages." />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
+                                    Text="Pick a project to see its references and packages." />
                     <ScrollViewer IsVisible="{Binding HasSelection}">
                         <StackPanel Spacing="10">
                             <TextBlock Classes="Title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />

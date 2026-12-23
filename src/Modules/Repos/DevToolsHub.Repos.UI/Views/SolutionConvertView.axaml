@@ -22,10 +22,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasSolutions}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                <TextBlock Classes="Title" Text="From .sln to .slnx" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories: every classic .sln is listed, and each one becomes a short XML .slnx with the .NET SDK's own 'dotnet sln migrate' (SDK 9.0.200 or later; Visual Studio 17.13 or later opens it). The .sln stays until you remove it." />
-            </StackPanel>
+            <hub:EmptyState Title="From .sln to .slnx"
+                            Text="Scan the folder that holds your repositories: every classic .sln is listed, and each one becomes a short XML .slnx with the .NET SDK's own 'dotnet sln migrate' (SDK 9.0.200 or later; Visual Studio 17.13 or later opens it). The .sln stays until you remove it.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="*,12,420" IsVisible="{Binding HasSolutions}">
             <hub:PaneSplitter Grid.Column="1" Key="SolutionConvert" ResizeDirection="Columns" Background="Transparent" />
@@ -58,8 +58,8 @@
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,14">
                 <Panel>
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
-                               Text="Pick a solution to see what it holds and convert it." />
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
+                                    Text="Pick a solution to see what it holds and convert it." />
                     <DockPanel IsVisible="{Binding HasSelection}">
                         <StackPanel DockPanel.Dock="Top" Spacing="10">
                             <TextBlock Classes="Title" Text="{Binding Selected.Name}" TextWrapping="Wrap" />

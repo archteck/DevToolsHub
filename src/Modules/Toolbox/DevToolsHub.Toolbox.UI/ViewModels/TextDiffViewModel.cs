@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls.Syntax;
 using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
@@ -21,6 +22,9 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
 
     [ObservableProperty]
     private bool _onlyChanges;
+
+    [ObservableProperty]
+    private SyntaxLanguage _language;
 
     [ObservableProperty]
     private IReadOnlyList<DiffLine> _lines = [];
@@ -158,12 +162,9 @@ public sealed partial class TextDiffViewModel(IToolHost host) : SmallToolViewMod
 
         var result = TextDiff.Compare(OldText, NewText, new DiffOptions(IgnoreCase, IgnoreWhitespace));
         Summary = result.Identical ? "The texts are the same." : $"{result.Removed} lines removed, {result.Added} added";
+        Language = SyntaxLanguages.OfFile(NewFile ?? OldFile) is not SyntaxLanguage.None and var known ? known
+            : SyntaxLanguages.Of(null, NewText.Length > 0 ? NewText : OldText);
         Lines = OnlyChanges ? TextDiff.OnlyChanges(result.Lines) : result.Lines;
     }
 }
 
-public static class DiffTexts
-{
-    public static Avalonia.Data.Converters.FuncValueConverter<DiffKind, string> Marker { get; } =
-        new(kind => kind switch { DiffKind.Added => "+", DiffKind.Removed => "−", _ => string.Empty });
-}

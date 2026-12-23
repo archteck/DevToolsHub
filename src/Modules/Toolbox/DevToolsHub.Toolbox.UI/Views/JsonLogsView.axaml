@@ -57,11 +57,8 @@
 
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasLog}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                    <TextBlock Classes="Title" Text="Logs as a table" HorizontalAlignment="Center" />
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                               Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Files still being written can be opened, and followed as they grow." />
-                </StackPanel>
+                <hub:EmptyState Title="Logs as a table"
+                                Text="Serilog text files (.txt, .log), and JSON logs: Serilog (compact/CLEF or JSON formatter), the JSON console logger of ASP.NET Core, NLog and log4net JSON layouts, Seq exports. Files still being written can be opened, and followed as they grow." />
             </Border>
 
             <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding HasLog}">
@@ -99,9 +96,9 @@
                                     ToolTip.Tip="Copy the events the filter shows, as they are in the log">Copy shown</Button>
                             <Button Grid.Column="2" Classes="Small accent" Command="{Binding CopyDetailsCommand}" IsEnabled="{Binding HasSelection}">Copy</Button>
                         </Grid>
-                        <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="Pick an event to see its message, exception and properties." TextWrapping="Wrap"
-                                   IsVisible="{Binding !HasSelection}" />
-                        <TextBox Classes="Mono" FontSize="12" Text="{Binding Details}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                        <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
+                                        Text="Pick an event to see its message, exception and properties." />
+                        <TextBox Classes="Mono" FontSize="12" Text="{Binding Details}" IsVisible="{Binding HasSelection}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
                     </DockPanel>
                 </Border>
             </Grid>

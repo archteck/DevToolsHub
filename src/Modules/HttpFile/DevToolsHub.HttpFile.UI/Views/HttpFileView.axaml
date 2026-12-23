@@ -64,7 +64,7 @@
             <StackPanel Orientation="Horizontal" Spacing="6">
                 <hub:FolderPicker Folder="{Binding RootFolder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}"
                                   CloseCommand="{Binding CloseFolderCommand}" />
-                <Button Classes="accent" Command="{Binding ScanCommand}" ToolTip.Tip="Find the .http and .rest files in the folder">Scan</Button>
+                <Button Command="{Binding ScanCommand}" ToolTip.Tip="Find the .http and .rest files in the folder">Scan</Button>
                 <DropDownButton Content="File">
                     <DropDownButton.Flyout>
                         <MenuFlyout>
@@ -163,12 +163,8 @@
                 <Panel>
                     <ae:TextEditor x:Name="Editor" Classes="Code" ShowLineNumbers="True" IsVisible="{Binding HasFile}"
                                    Background="Transparent" Padding="6,8" LineNumbersForeground="{DynamicResource SubtleForegroundBrush}" />
-                    <StackPanel IsVisible="{Binding !HasFile}" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                Spacing="6" MaxWidth="400" Margin="24">
-                        <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No file open" />
-                        <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
-                                   Text="Pick a folder and press Scan to list its .http files, or create one from the File menu. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, as in Visual Studio and Rider." />
-                    </StackPanel>
+                    <hub:EmptyState Title="No file open" IsVisible="{Binding !HasFile}"
+                                    Text="Pick a folder and press Scan to list its .http files, or create one from the File menu. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, as in Visual Studio and Rider." />
                 </Panel>
             </DockPanel>
         </Border>
@@ -178,10 +174,8 @@
         <!-- Right: the response -->
         <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="300">
             <Panel>
-                <StackPanel IsVisible="{Binding !HasResponse}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
-                    <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No response yet" />
-                    <TextBlock Classes="Hint" FontSize="13" HorizontalAlignment="Center" Text="Send a request to see it here." />
-                </StackPanel>
+                <hub:EmptyState Title="No response yet" IsVisible="{Binding !HasResponse}"
+                                Text="Send a request to see it here." />
 
                 <DockPanel IsVisible="{Binding HasResponse}">
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
@@ -206,7 +200,7 @@
                         <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" />
                     </Border>
 
-                    <TabControl Classes="Pages" Padding="0,8,0,0">
+                    <TabControl Classes="Seg" Padding="0,8,0,0">
                         <TabItem Header="Body">
                             <ae:TextEditor x:Name="ResponseEditor" Classes="Code" IsReadOnly="True" WordWrap="{Binding WrapResponse}"
                                            Background="{DynamicResource CodeBackgroundBrush}" Padding="8,6" />

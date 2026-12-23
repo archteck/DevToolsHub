@@ -111,6 +111,21 @@ public sealed class CronExpression
         return list;
     }
 
+    /// <summary>How many times it runs in each hour of a day (24 numbers).</summary>
+    public IReadOnlyList<int> RunsByHour(DateTime day)
+    {
+        var runs = new int[24];
+        if (_months.Values.Contains(day.Month) && DayMatches(day))
+        {
+            foreach (var hour in _hours.Values)
+            {
+                runs[hour] = _minutes.Values.Count * _seconds.Values.Count;
+            }
+        }
+
+        return runs;
+    }
+
     // Like Vixie cron: when both day of month and day of week are restricted, either one matches.
     private bool DayMatches(DateTime t)
     {

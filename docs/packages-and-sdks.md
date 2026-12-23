@@ -12,7 +12,7 @@ What your projects and your machine have installed: NuGet packages and where the
 
 ## NuGet packages
 
-Reads the package versions from the project files, `Directory.Build.props` and `Directory.Packages.props` (no restore), checks them on the feeds of your `NuGet.Config` (private feeds and Azure Artifacts too), shows outdated, vulnerable and deprecated packages, and writes new versions back into the files. A login of yours is never sent to a server that only the repository's `nuget.config` names: add the feed to your own with `dotnet nuget add source` if you trust it. Was the PackagesUI app.
+Reads the package versions from the project files, `Directory.Build.props` and `Directory.Packages.props` (no restore), checks them on the feeds of your `NuGet.Config` (private feeds and Azure Artifacts too), shows outdated, vulnerable and deprecated packages, and writes new versions back into the files. A login of yours is never sent to a server that only the repository's `nuget.config` names: add the feed to your own with `dotnet nuget add source` if you trust it. **Preview** shows the lines that change in each file before they are written, and they stay on screen after an update. Was the PackagesUI app.
 
 ![NuGet packages](images/packages.png)
 

@@ -4,7 +4,8 @@
              xmlns:core="using:DevToolsHub.Toolbox.Core"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.JwtView"
-             x:DataType="vm:JwtViewModel">
+             x:DataType="vm:JwtViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}">
     <Grid ColumnDefinitions="*,16,*">
         <hub:PaneSplitter Grid.Column="1" Key="Jwt" ResizeDirection="Columns" Background="Transparent" />
         <Border Classes="Card" Padding="16,12">
@@ -23,11 +24,8 @@
         </Border>
 
         <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="360">
-                <TextBlock Classes="Title" HorizontalAlignment="Center" Text="No token yet" />
-                <TextBlock Classes="Hint" FontSize="13" TextAlignment="Center" TextWrapping="Wrap"
-                           Text="Paste a token to see its header, its claims with readable dates, and whether it has expired." />
-            </StackPanel>
+            <hub:EmptyState Title="No token yet"
+                            Text="Paste a token to see its header, its claims with readable dates, and whether it has expired." />
         </Border>
 
         <ScrollViewer Grid.Column="2" IsVisible="{Binding HasToken}">
@@ -49,16 +47,10 @@
                 <Border Classes="Card" Padding="16,12">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="Section" Text="CLAIMS" />
-                        <ItemsControl ItemsSource="{Binding Decoded.Claims}">
+                        <ItemsControl ItemsSource="{Binding Decoded.Claims}" Margin="-8,0" hub:ValueRow.LabelWidth="130">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="core:JwtClaim">
-                                    <Grid ColumnDefinitions="150,*" Margin="0,4">
-                                        <StackPanel>
-                                            <TextBlock Classes="Mono" FontWeight="SemiBold" Text="{Binding Name}" />
-                                            <TextBlock Classes="Hint" Text="{Binding Description}" />
-                                        </StackPanel>
-                                        <SelectableTextBlock Grid.Column="1" Classes="Mono" Text="{Binding Value}" TextWrapping="Wrap" />
-                                    </Grid>
+                                    <hub:ValueRow Label="{Binding Name}" Value="{Binding Value}" Detail="{Binding Description}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -70,12 +62,12 @@
                             <TextBlock Classes="Section" Text="HEADER" VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.HeaderJson}">Copy</Button>
                         </Grid>
-                        <Border Classes="CodeBox"><SelectableTextBlock Classes="Mono" Text="{Binding Decoded.HeaderJson}" /></Border>
+                        <hub:CodeEditor Text="{Binding Decoded.HeaderJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
                         <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
                             <TextBlock Classes="Section" Text="PAYLOAD" VerticalAlignment="Center" />
                             <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.PayloadJson}">Copy</Button>
                         </Grid>
-                        <Border Classes="CodeBox"><SelectableTextBlock Classes="Mono" Text="{Binding Decoded.PayloadJson}" TextWrapping="Wrap" /></Border>
+                        <hub:CodeEditor Text="{Binding Decoded.PayloadJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
                     </StackPanel>
                 </Border>
             </StackPanel>

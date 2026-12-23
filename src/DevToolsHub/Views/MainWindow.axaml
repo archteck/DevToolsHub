@@ -345,7 +345,8 @@
                                        ToolTip.Tip="{Binding #ToolHeader.Summary}"
                                        IsVisible="{Binding #ToolHeader.Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
-                        <hub:ToolHeaderHost Name="ToolHeader" Grid.Column="2" VerticalAlignment="Center" />
+                        <hub:ToolHeaderHost Name="ToolHeader" Grid.Column="2" VerticalAlignment="Center"
+                                            Icon="{Binding CurrentIcon}" Group="{Binding CurrentGroupKey}" />
                         <Button Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0" Command="{Binding LoadExampleCommand}"
                                 IsVisible="{Binding HasExample}" ToolTip.Tip="Fills the tool with a sample, so you can see what it does">
                             <StackPanel Orientation="Horizontal" Spacing="7">

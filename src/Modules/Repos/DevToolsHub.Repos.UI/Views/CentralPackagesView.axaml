@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
-             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.CentralPackagesView"
              x:DataType="vm:CentralPackagesViewModel">
@@ -15,7 +14,7 @@
                 <Button Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding IsIdle}"
                         Content="{Binding UndoText}" ToolTip.Tip="Puts the files written last back as they were" />
                 <hub:FolderPicker Folder="{Binding Folder}" BrowseCommand="{Binding BrowseCommand}" ScanCommand="{Binding ScanCommand}" />
-                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
+                <Button Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}"
                         IsVisible="{Binding !IsScanning}"
                         ToolTip.Tip="Read the projects (F5)">Scan</Button>
                 <Button Command="{Binding CancelScanCommand}" IsVisible="{Binding IsScanning}"
@@ -23,10 +22,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
-                <TextBlock Classes="Title" Text="Central package management" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one, and every package version of its projects moves to one Directory.Packages.props; the properties every project repeats (TargetFramework, Nullable...) move to Directory.Build.props, with the value you pick (net8.0 to net11.0, say), and global.json pins the SDK. Read each file before anything is written." />
-            </StackPanel>
+            <hub:EmptyState Title="Central package management"
+                            Text="Scan the folder that holds your repositories, pick one, and every package version of its projects moves to one Directory.Packages.props; the properties every project repeats (TargetFramework, Nullable...) move to Directory.Build.props, with the value you pick (net8.0 to net11.0, say), and global.json pins the SDK. Read each file before anything is written.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="260,12,*" IsVisible="{Binding HasRepositories}">
             <hub:PaneSplitter Grid.Column="1" Key="CentralPackages" ResizeDirection="Columns" Background="Transparent" />
@@ -55,7 +54,8 @@
             </Border>
             <Panel Grid.Column="2">
                 <Border Classes="Card" Padding="16,14" IsVisible="{Binding !HasSelection}">
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Pick a repository to see the plan." />
+                    <hub:EmptyState Classes="Pane"
+                                    Text="Pick a repository to see the plan." />
                 </Border>
                 <Grid RowDefinitions="Auto,12,*" IsVisible="{Binding HasSelection}">
                     <Border Classes="Card" Padding="16,12">
@@ -172,11 +172,14 @@
                                 </ListBox>
                                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="4,10,0,6">
                                     <TextBlock Classes="Section" Text="{Binding PreviewTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    <CheckBox Grid.Column="1" Margin="8,0,12,0" IsChecked="{Binding ShowWholeFile}" ToolTip.Tip="The new file from start to end, instead of what changes in it">Whole file</CheckBox>
+                                    <StackPanel Grid.Column="1" Classes="Segments" Margin="8,0,12,0">
+                                        <RadioButton Classes="Seg" GroupName="CentralPreview" IsChecked="{Binding !ShowWholeFile, Mode=OneWay}">Changes</RadioButton>
+                                        <RadioButton Classes="Seg" GroupName="CentralPreview" IsChecked="{Binding ShowWholeFile}" ToolTip.Tip="The new file from start to end, instead of what changes in it">Whole file</RadioButton>
+                                    </StackPanel>
                                     <Button Grid.Column="2" Classes="Small" Command="{Binding CopyPreviewCommand}" ToolTip.Tip="Copies the whole new file">Copy</Button>
                                 </Grid>
                                 <hub:CodeEditor Grid.Row="3" IsReadOnly="True" Language="Auto" Text="{Binding PreviewText}" IsVisible="{Binding ShowWholeFile}" />
-                                <c:DiffView Grid.Row="3" Lines="{Binding PreviewLines}" IsVisible="{Binding !ShowWholeFile}" />
+                                <hub:DiffView Grid.Row="3" Lines="{Binding PreviewLines}" FileName="{Binding SelectedChange.Change.Path}" IsVisible="{Binding !ShowWholeFile}" />
                             </Grid>
                         </Border>
                     </Grid>

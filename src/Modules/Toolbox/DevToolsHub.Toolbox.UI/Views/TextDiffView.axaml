@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
-             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.TextDiffView"
              x:DataType="vm:TextDiffViewModel">
@@ -20,8 +19,8 @@
                             <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                         </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" Text="{Binding OldText}" AcceptsReturn="True" AcceptsTab="True"
-                             PlaceholderText="Paste, open or drop the original (drop two files to fill both sides)" />
+                    <hub:CodeEditor Text="{Binding OldText}" Language="{Binding Language}"
+                                    PlaceholderText="Paste, open or drop the original (drop two files to fill both sides)" />
                 </DockPanel>
             </Border>
             <Border Name="NewCard" Grid.Column="2" Classes="Card" Padding="16,12" DragDrop.AllowDrop="True">
@@ -33,11 +32,11 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                             <Button Classes="Small" Command="{Binding OpenNewCommand}">Open...</Button>
                             <Button Classes="Small" Command="{Binding PasteNewCommand}">Paste</Button>
-                            <Button Classes="Small" Command="{Binding SwapCommand}" ToolTip.Tip="Swap the two sides">⇄</Button>
+                            <Button Classes="Small" Padding="7,5" Command="{Binding SwapCommand}" ToolTip.Tip="Swap the two sides" AutomationProperties.Name="Swap the two sides"><hub:Icon Kind="Swap" Size="14" /></Button>
                         </StackPanel>
                     </Grid>
-                    <TextBox Classes="Mono" Text="{Binding NewText}" AcceptsReturn="True" AcceptsTab="True"
-                             PlaceholderText="Paste, open or drop the changed version" />
+                    <hub:CodeEditor Text="{Binding NewText}" Language="{Binding Language}"
+                                    PlaceholderText="Paste, open or drop the changed version" />
                 </DockPanel>
             </Border>
         </Grid>
@@ -51,7 +50,7 @@
                         <CheckBox IsChecked="{Binding IgnoreCase}">Ignore case</CheckBox>
                     </StackPanel>
                 </Grid>
-                <c:DiffView Lines="{Binding Lines}" />
+                <hub:DiffView Lines="{Binding Lines}" Language="{Binding Language}" />
             </DockPanel>
         </Border>
     </Grid>

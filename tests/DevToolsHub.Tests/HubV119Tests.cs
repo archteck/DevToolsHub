@@ -301,7 +301,7 @@ public sealed class HubV119Tests : IDisposable
         var vm = new NuGetConfigViewModel(TestHost.Memory()) { Folder = _root };
         await vm.ScanCommand.ExecuteAsync(null);
         Assert.False(vm.IsDirty);
-        Assert.Empty(vm.ChangedLines);
+        Assert.Equal(vm.Before, vm.After);
         vm.MakeSaferCommand.Execute(null);
         vm.Sources[1].Patterns = "Bookstore.*";
         Assert.All(vm.Origins, o => Assert.Equal("good", o.StateClass));

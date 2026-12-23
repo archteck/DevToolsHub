@@ -45,7 +45,9 @@ Open or drop a `.cer`, `.crt`, `.pem`, `.pfx` or `.p12` (or paste PEM) to see su
 
 ## Number bases
 
-Decimal, hex, binary and octal of numbers of any size (`0xFF`, `0b1010`, `FFh`), and the same bits read as `int` and `long`.
+Decimal, hex, binary and octal of numbers of any size (`0xFF`, `0b1010`, `FFh`), and the same bits read as `int` and `long`. The bits show byte by byte: click one to turn it on or off, handy for flags and masks.
+
+![A number in every base, with its bits](images/number-bases.png)
 
 ## Colour converter
 

@@ -39,11 +39,8 @@
             </Border>
             <Border Grid.Column="2" Classes="Card" Padding="16,12">
                 <Panel>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="520" IsVisible="{Binding !HasMatrix}">
-                        <TextBlock Classes="Title" Text="Which setting is missing where" HorizontalAlignment="Center" />
-                        <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center"
-                                   Text="Pick a project: its appsettings.json and every appsettings.Environment.json show side by side, with what the code reads. Then copy the variables of the Azure DevOps Library and paste them for an environment." />
-                    </StackPanel>
+                    <hub:EmptyState Title="Which setting is missing where" IsVisible="{Binding !HasMatrix}"
+                                    Text="Pick a project: its appsettings.json and every appsettings.Environment.json show side by side, with what the code reads. Then copy the variables of the Azure DevOps Library and paste them for an environment." />
                     <DockPanel IsVisible="{Binding HasMatrix}">
                         <WrapPanel DockPanel.Dock="Top" Classes="Toolbar">
                             <TextBlock Classes="Hint" Text="Library for" VerticalAlignment="Center" Margin="0,0,8,8" />

@@ -169,8 +169,8 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
     [ObservableProperty]
     private string _after = string.Empty;
 
-    [ObservableProperty]
-    private IReadOnlyList<DiffLine> _changedLines = [];
+    /// <summary>The file as it is on the disk.</summary>
+    public string Before => _onDisk ?? string.Empty;
 
     public bool HasRepositories => Repositories.Count > 0;
 
@@ -313,7 +313,6 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
             Findings = [];
             Origins = [];
             After = string.Empty;
-            ChangedLines = [];
         }
         else
         {
@@ -321,10 +320,10 @@ public sealed partial class NuGetConfigViewModel(IToolHost host) : FileWritingTo
             Findings = NuGetConfigFile.Check(sources, OnlyTheseSources, Selected.Packages, _file.UnknownMappings);
             Origins = [.. Selected.Packages.Select(p => new PackageOriginViewModel(NuGetConfigFile.OriginOf(p, sources))).OrderBy(p => p.StateClass == "good")];
             After = _file.With(sources, OnlyTheseSources);
-            ChangedLines = TextDiff.OnlyChanges(TextDiff.Compare(_onDisk ?? string.Empty, After).Lines, context: 2);
         }
 
         OnPropertyChanged(nameof(PackagesTitle));
+        OnPropertyChanged(nameof(Before));
     }
 
     /// <summary>A nuget.config with nuget.org alone, to add to.</summary>

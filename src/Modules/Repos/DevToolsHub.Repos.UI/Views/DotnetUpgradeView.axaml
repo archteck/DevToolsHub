@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
-             xmlns:c="using:DevToolsHub.Toolbox.UI.Controls"
              xmlns:vm2="using:DevToolsHub.Repos.UI.Views"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Repos.UI.Views.DotnetUpgradeView"
@@ -23,10 +22,10 @@
             </StackPanel>
         </hub:ToolHeader>
         <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
-            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="580">
-                <TextBlock Classes="Title" Text=".NET upgrade" HorizontalAlignment="Center" />
-                <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Scan the folder that holds your repositories, pick one and the .NET to move it to. You see every file that has to change before it is written, and the breaking changes that touch the code and packages you use, with the lines they are on." />
-            </StackPanel>
+            <hub:EmptyState Title=".NET upgrade"
+                            Text="Scan the folder that holds your repositories, pick one and the .NET to move it to. You see every file that has to change before it is written, and the breaking changes that touch the code and packages you use, with the lines they are on.">
+                <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
+            </hub:EmptyState>
         </Border>
         <Grid ColumnDefinitions="180,12,*,12,*" IsVisible="{Binding HasRepositories}">
             <hub:PaneSplitter Grid.Column="3" Key="DotnetUpgrade" ResizeDirection="Columns" Background="Transparent" />
@@ -151,7 +150,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <c:DiffView Grid.Row="2" Margin="0,10,0,0" Lines="{Binding SelectedChange.ChangedLines}" IsVisible="{Binding HasChanges}" />
+                    <hub:DiffView Grid.Row="2" Margin="0,10,0,0" Lines="{Binding SelectedChange.ChangedLines}" FileName="{Binding SelectedChange.Change.Path}" IsVisible="{Binding HasChanges}" />
                 </Grid>
             </Border>
         </Grid>

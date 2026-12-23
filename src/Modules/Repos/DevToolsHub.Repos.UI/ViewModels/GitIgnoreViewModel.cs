@@ -69,6 +69,10 @@ public sealed partial class GitIgnoreViewModel(IToolHost host, IGitRunner git, I
     [ObservableProperty]
     private string _text = string.Empty;
 
+    /// <summary>The file as it was when it was opened, before what is changed here, saved or not.</summary>
+    [ObservableProperty]
+    private string _openedText = string.Empty;
+
     [ObservableProperty]
     private bool _isDirty;
 
@@ -166,6 +170,7 @@ public sealed partial class GitIgnoreViewModel(IToolHost host, IGitRunner git, I
         try
         {
             _saved = repo is null ? string.Empty : GitIgnore.Read(repo.Path);
+            OpenedText = _saved;
             Text = _saved;
             IsDirty = false;
         }

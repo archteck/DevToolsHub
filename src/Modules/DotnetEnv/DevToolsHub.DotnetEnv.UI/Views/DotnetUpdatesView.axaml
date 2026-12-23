@@ -44,26 +44,19 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Top" Classes="Card" Padding="16,12" Margin="0,0,0,12">
-            <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                    <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock Classes="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="Hint" TextWrapping="Wrap" Text="The tools installed with dotnet tool install -g and the template packages of dotnet new, checked on your NuGet feeds." />
-                    </StackPanel>
-                    <CheckBox Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding IncludePrerelease}" IsEnabled="{Binding IsIdle}"
-                              ToolTip.Tip="Offer preview versions too. A package already on a preview always gets them.">Include previews</CheckBox>
-                    <Button Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding CheckCommand}" IsEnabled="{Binding IsIdle}"
-                            ToolTip.Tip="Read what is installed and ask the feeds again (F5)">Check again</Button>
-                    <Button Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" Classes="accent" Command="{Binding UpdateSelectedCommand}"
-                            IsEnabled="{Binding CanUpdateSelected}" IsVisible="{Binding !IsUpdating}" Content="{Binding UpdateText}"
-                            ToolTip.Tip="Updates the ticked ones, one after the other" />
-                    <Button Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" Command="{Binding StopCommand}" IsVisible="{Binding IsUpdating}"
-                            ToolTip.Tip="Finishes the one in progress and leaves the rest">Stop</Button>
-                </Grid>
-                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="2" MinHeight="2" />
+        <hub:ToolHeader DockPanel.Dock="Top" Summary="{Binding Title}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <CheckBox VerticalAlignment="Center" Margin="0,0,6,0" IsChecked="{Binding IncludePrerelease}" IsEnabled="{Binding IsIdle}"
+                          ToolTip.Tip="Offer preview versions too. A package already on a preview always gets them.">Include previews</CheckBox>
+                <Button Command="{Binding CheckCommand}" IsEnabled="{Binding IsIdle}"
+                        ToolTip.Tip="Read the tools installed with dotnet tool install -g and the templates of dotnet new, and ask your NuGet feeds again (F5)">Check again</Button>
+                <Button Classes="accent" Command="{Binding UpdateSelectedCommand}"
+                        IsEnabled="{Binding CanUpdateSelected}" IsVisible="{Binding !IsUpdating}" Content="{Binding UpdateText}"
+                        ToolTip.Tip="Updates the ticked ones, one after the other" />
+                <Button Command="{Binding StopCommand}" IsVisible="{Binding IsUpdating}"
+                        ToolTip.Tip="Finishes the one in progress and leaves the rest">Stop</Button>
             </StackPanel>
-        </Border>
+        </hub:ToolHeader>
         <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
             <TextBlock TextWrapping="Wrap" MaxLines="6" Text="{Binding Problem}" />
         </Border>

@@ -32,10 +32,8 @@
         </Border>
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasResult}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" MaxWidth="560">
-                    <TextBlock Classes="Title" Text="Will the new version break who uses the API?" HorizontalAlignment="Center" />
-                    <TextBlock Classes="Hint" TextWrapping="Wrap" TextAlignment="Center" Text="Pick the OpenAPI description your clients were made for and the new one, or drop both files here. What breaks a client, generated with Kiota or any other, comes first; then what may break it, and what is only new." />
-                </StackPanel>
+                <hub:EmptyState Title="Will the new version break who uses the API?"
+                                Text="Pick the OpenAPI description your clients were made for and the new one, or drop both files here. What breaks a client, generated with Kiota or any other, comes first; then what may break it, and what is only new." />
             </Border>
             <Grid ColumnDefinitions="*,12,340" IsVisible="{Binding HasResult}">
                 <hub:PaneSplitter Grid.Column="1" Key="OpenApiCompare" ResizeDirection="Columns" Background="Transparent" />
@@ -110,8 +108,8 @@
                 </Border>
                 <Border Grid.Column="2" Classes="Card" Padding="16,14">
                     <Panel>
-                        <TextBlock Classes="Hint" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
-                                   Text="Pick a change to see what it does to a client and the operations it reaches." />
+                        <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}"
+                                        Text="Pick a change to see what it does to a client and the operations it reaches." />
                         <ScrollViewer IsVisible="{Binding HasSelection}">
                             <StackPanel Spacing="10">
                                 <SelectableTextBlock Classes="Mono" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Title}" TextWrapping="Wrap" />

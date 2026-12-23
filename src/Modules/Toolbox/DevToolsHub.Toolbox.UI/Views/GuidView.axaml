@@ -4,16 +4,19 @@
              xmlns:core="using:DevToolsHub.Toolbox.Core"
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.GuidView"
-             x:DataType="vm:GuidViewModel">
+             x:DataType="vm:GuidViewModel"
+             hub:CopyButton.CopyCommand="{Binding CopyCommand}">
     <Grid ColumnDefinitions="320,16,*">
         <hub:PaneSplitter Grid.Column="1" Key="Guid" ResizeDirection="Columns" Background="Transparent" />
         <StackPanel Spacing="12">
             <Border Classes="Card">
                 <StackPanel Spacing="10">
                     <TextBlock Classes="Section" Text="KIND" />
-                    <RadioButton GroupName="Kind" IsChecked="{Binding !TimeOrdered}">Random (version 4)</RadioButton>
-                    <RadioButton GroupName="Kind" IsChecked="{Binding TimeOrdered}"
-                                 ToolTip.Tip="Starts with the time, so new values sort after old ones: good for database keys">Time-ordered (version 7)</RadioButton>
+                    <StackPanel Classes="Segments">
+                        <RadioButton Classes="Seg" GroupName="Kind" IsChecked="{Binding !TimeOrdered}">Random (v4)</RadioButton>
+                        <RadioButton Classes="Seg" GroupName="Kind" IsChecked="{Binding TimeOrdered}"
+                                     ToolTip.Tip="Starts with the time, so new values sort after old ones: good for database keys">Time-ordered (v7)</RadioButton>
+                    </StackPanel>
                     <TextBlock Classes="Section" Text="FORMAT" Margin="0,8,0,0" />
                     <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}">
                         <ComboBox.ItemTemplate>
@@ -63,11 +66,9 @@
                     <ItemsControl ItemsSource="{Binding Guids}" Margin="8,6">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
-                                <Grid ColumnDefinitions="*,Auto" Margin="8,3">
+                                <Grid ColumnDefinitions="*,Auto" Margin="8,2">
                                     <SelectableTextBlock Classes="Code" FontSize="14" Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                    <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0"
-                                            Command="{Binding $parent[ItemsControl].((vm:GuidViewModel)DataContext).CopyCommand}"
-                                            CommandParameter="{Binding}">Copy</Button>
+                                    <hub:CopyButton Grid.Column="1" Margin="8,0,0,0" Text="{Binding}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

@@ -5,7 +5,7 @@
              xmlns:hub="using:DevToolsHub.Controls"
              x:Class="DevToolsHub.Toolbox.UI.Views.XmlView"
              x:DataType="vm:XmlViewModel">
-    <Grid RowDefinitions="3*,12,2*">
+    <Grid RowDefinitions="*,12,190">
         <hub:PaneSplitter Grid.Row="1" Key="Xml" ResizeDirection="Rows" Background="Transparent" />
         <Grid ColumnDefinitions="*,16,*">
             <hub:PaneSplitter Grid.Column="1" Key="Xml2" ResizeDirection="Columns" Background="Transparent" />
