@@ -11,6 +11,8 @@ namespace DevToolsHub.Toolbox.UI.ViewModels;
 public sealed class LogViewerSettings
 {
     public string OutputTemplate { get; set; } = string.Empty;
+
+    public bool NewestFirst { get; set; }
 }
 
 [JsonSerializable(typeof(LogViewerSettings))]
@@ -59,6 +61,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private string? _pasted;
     private TextLogFormat? _textFormat;
     private TextLogFormat? _template;
+    private string _savedTemplate = string.Empty;
     private LogEntry? _partialEntry;
     private LogEntry? _beforePartial;
     private string _partialText = string.Empty;
@@ -73,7 +76,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     {
         Levels = [.. Enum.GetValues<LogLevel>().Select(l => new LevelToggle(this, l))];
         var saved = host.Settings.Load(SettingsId, LogViewerJsonContext.Default.LogViewerSettings);
-        _outputTemplate = saved?.OutputTemplate ?? string.Empty;
+        _outputTemplate = _savedTemplate = saved?.OutputTemplate ?? string.Empty;
+        _isDescending = saved?.NewestFirst ?? false;
         if (_outputTemplate.Length > 0)
         {
             _template = TextLogFormat.FromTemplate(_outputTemplate).Format;
@@ -120,7 +124,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private string _source = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(IsTemplateShown), nameof(CanOpenTemplate))]
     private bool _hasLog;
 
     /// <summary>True when the log came from a file, which can then be followed as it grows.</summary>
@@ -141,7 +145,18 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
 
     /// <summary>The template only matters to a text log, or when nothing could be read.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTemplateShown), nameof(CanOpenTemplate))]
     private bool _showTemplate;
+
+    /// <summary>The user asked for the template; it takes the room of two events otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTemplateShown))]
+    private bool _isTemplateOpen;
+
+    /// <summary>A log that couldn't be read asks for it by itself.</summary>
+    public bool IsTemplateShown => ShowTemplate && (IsTemplateOpen || !HasLog);
+
+    public bool CanOpenTemplate => ShowTemplate && HasLog;
 
     public bool HasTemplateNote => TemplateNote.Length > 0;
 
@@ -149,11 +164,6 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
 
     public bool HasSelection => Selected is not null;
 
-    partial void OnSearchChanged(string value) => Refilter();
-
-    partial void OnOnlyExceptionsChanged(bool value) => Refilter();
-
-    partial void OnSelectedChanged(LogEntry? value) => Details = value is null ? string.Empty : JsonLogs.Details(value);
 
     partial void OnCanFollowChanged(bool value) => OnPropertyChanged(nameof(IsEmpty));
 
@@ -169,11 +179,11 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     [RelayCommand]
     private async Task OpenAsync()
     {
-        var path = await Host.Dialogs.OpenFileAsync("Open a log file",
+        var paths = await Host.Dialogs.OpenFilesAsync("Open a log file, or several to read them as one",
             [new FileFilter("Logs", ["*.json", "*.clef", "*.log", "*.txt", "*.ndjson", "*.jsonl"]), new FileFilter("All files", ["*"])]).ConfigureAwait(true);
-        if (path is not null)
+        if (paths.Count > 0)
         {
-            await OpenFilesAsync([path]).ConfigureAwait(true);
+            await OpenFilesAsync(paths).ConfigureAwait(true);
         }
     }
 
@@ -181,6 +191,13 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     {
         if (paths.Count == 0)
         {
+            return;
+        }
+
+        LeaveFolder();
+        if (paths.Count > 1)
+        {
+            await OpenTogetherAsync(() => [.. paths.Distinct(StringComparer.Ordinal).Select(LogFolder.Of)], $"{paths.Count:N0} files").ConfigureAwait(true);
             return;
         }
 
@@ -200,6 +217,10 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
             StopFollowing();
             _tail = tail;
             _pasted = null;
+            _files = [];
+            _group = null;
+            ReadingText = string.Empty;
+            View = LogView.Events;
             _note = length > MaxFile ? $" · last {LargeFileTail / 1024 / 1024} MB of {length / 1024 / 1024:N0} MB" : string.Empty;
             await LoadReadAsync(read, Path.GetFileName(paths[0]), replace: true).ConfigureAwait(true);
             CanFollow = !_disposed;
@@ -227,10 +248,16 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         }
 
         _template = format;
-        Host.Settings.Save(SettingsId, new LogViewerSettings { OutputTemplate = text }, LogViewerJsonContext.Default.LogViewerSettings);
+        _savedTemplate = text;
+        SaveSettings();
         if (_tail is { } tail)
         {
             await OpenFilesAsync([tail.Path]).ConfigureAwait(true);
+        }
+        else if (_files.Count > 0)
+        {
+            var (files, source) = (_files, Source);
+            await OpenTogetherAsync(() => files, source).ConfigureAwait(true);
         }
         else if (_pasted is not null)
         {
@@ -248,6 +275,10 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         CanFollow = false;
         Follow = false;
         _note = string.Empty;
+        _files = [];
+        LeaveFolder();
+        View = LogView.Events;
+        ClearFilters();
         Load(new JsonLogResult([], 0, string.Empty), string.Empty);
         Summary = EmptySummary;
     }
@@ -268,6 +299,9 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         CanFollow = false;
         Follow = false;
         _note = string.Empty;
+        _files = [];
+        LeaveFolder();
+        View = LogView.Events;
         LoadPasted(text);
     }
 
@@ -281,6 +315,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private void Load(JsonLogResult result, string source)
     {
         _load++;
+        ReadingText = string.Empty;
+        _group = null;
         _dropped = 0;
         _all.Clear();
         _all.AddRange(result.Entries);
@@ -486,8 +522,14 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         StopFollowing();
         _tail = null;
         _pasted = null;
+        _files = [];
+        _reading?.Cancel();
         _all.Clear();
+        _matches = [];
         Entries = [];
+        Groups = [];
+        Overview = null;
+        Timeline = null;
         Selected = null;
     }
 
@@ -518,15 +560,18 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
             Levels[i].Count = counts[i];
         }
 
+        _first = first;
+        _last = last;
         var visible = Levels.Where(l => l.Count > 0).ToList();
         if (!visible.SequenceEqual(VisibleLevels))
         {
             VisibleLevels = visible;
         }
 
-        if (tail is null)
+        // "-15m" counts from the newest event, which may be a new one.
+        if (ReadRange() || tail is null)
         {
-            Refilter();
+            Refilter(keepAround: tail is not null);
         }
         else
         {
@@ -550,22 +595,33 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         {
             var span = first is null || last is null ? string.Empty
                 : _all[0].IsTimeOnly ? $" · {first.Value.ToLocalTime():HH:mm:ss} → {last.Value.ToLocalTime():HH:mm:ss}"
-                : $" · {first.Value.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.Value.ToLocalTime():HH:mm:ss}";
+                : first.Value.ToLocalTime().Date == last.Value.ToLocalTime().Date ? $" · {first.Value.ToLocalTime():yyyy-MM-dd HH:mm:ss} → {last.Value.ToLocalTime():HH:mm:ss}"
+                : $" · {first.Value.ToLocalTime():yyyy-MM-dd HH:mm} → {last.Value.ToLocalTime():yyyy-MM-dd HH:mm}";
             Summary = $"{_all.Count:N0} events · {_format}{span}{_note}" + (_dropped > 0 ? $" · the oldest {_dropped:N0} left the list" : string.Empty) + (_skipped > 0 ? $" · {_skipped:N0} lines skipped" : string.Empty);
         }
     }
 
-    internal void Refilter()
+    internal void Refilter(bool keepAround = false)
     {
+        if (_quiet)
+        {
+            return;
+        }
+
+        IsAround &= keepAround;
         var filter = CurrentFilter();
-        Show([.. _all.Where(e => JsonLogs.Matches(e, filter))]);
+        Show(JsonLogs.Filter(_all, filter));
+        if (!keepAround)
+        {
+            ShowPicked?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>The list as it was, without <paramref name="tail"/>, and then the events from <paramref name="from"/> on that fit the filter.</summary>
     private void AppendFiltered(IReadOnlyList<LogEntry> tail, int from)
     {
-        var keep = Entries.Count;
-        while (keep > 0 && tail.Any(e => ReferenceEquals(e, Entries[keep - 1])))
+        var keep = _matches.Count;
+        while (keep > 0 && tail.Any(e => ReferenceEquals(e, _matches[keep - 1])))
         {
             keep--;
         }
@@ -578,18 +634,42 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         }
 
         var filter = CurrentFilter();
-        Show([.. Entries.Take(keep), .. _all.Skip(start).Where(e => JsonLogs.Matches(e, filter))]);
+        Show([.. _matches.Take(keep), .. _all.Skip(start).Where(e => JsonLogs.Matches(e, filter))]);
     }
 
-    private LogFilter CurrentFilter() => new(Levels.Where(l => l.IsChecked).Select(l => l.Level).ToHashSet(), Search, OnlyExceptions);
+    private LogFilter CurrentFilter() => new(Levels.Where(l => l.IsChecked).Select(l => l.Level).ToHashSet(), UseRegex ? string.Empty : Search, OnlyExceptions)
+    {
+        When = _range,
+        Pattern = _pattern,
+        Group = _group?.Key,
+    };
 
-    private void Show(List<LogEntry> entries)
+    private void Show(List<LogEntry> matches)
+    {
+        _matches = matches;
+        if (!IsAround)
+        {
+            Arrange();
+        }
+
+        Timeline = LogTimeline.Of(matches);
+        ShowView();
+        OnPropertyChanged(nameof(ShownText));
+        OnPropertyChanged(nameof(HasFilter));
+        OnPropertyChanged(nameof(GroupText));
+        OnPropertyChanged(nameof(HasGroup));
+        OnPropertyChanged(nameof(IsNothingShown));
+    }
+
+    /// <summary>Puts the events that fit the filter in the list, in the order chosen.</summary>
+    private void Arrange() => SetEntries(LogOrder.Sort(_matches, SortBy, IsDescending));
+
+    private void SetEntries(IReadOnlyList<LogEntry> entries)
     {
         var previous = Selected;
         Entries = entries;
-        Selected = previous is not null && entries.Exists(e => ReferenceEquals(e, previous)) ? previous : null;
-        OnPropertyChanged(nameof(ShownText));
+        Selected = previous is not null && entries.Any(e => ReferenceEquals(e, previous)) ? previous : null;
     }
 
-    public string ShownText => HasLog ? $"{Entries.Count:N0} of {_all.Count:N0} shown" : string.Empty;
+    public string ShownText => HasLog ? $"{_matches.Count:N0} of {_all.Count:N0} shown" : string.Empty;
 }

@@ -20,6 +20,10 @@ public interface IDialogService
     /// <summary>Local path of the picked file, or null.</summary>
     Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null);
 
+    /// <summary>Local paths of the picked files, one or more; empty when none was.</summary>
+    async Task<IReadOnlyList<string>> OpenFilesAsync(string title, IReadOnlyList<FileFilter>? filters = null) =>
+        await OpenFileAsync(title, filters).ConfigureAwait(true) is { } path ? [path] : [];
+
     /// <summary>Local path to save to, or null.</summary>
     Task<string?> SaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileFilter>? filters = null);
 

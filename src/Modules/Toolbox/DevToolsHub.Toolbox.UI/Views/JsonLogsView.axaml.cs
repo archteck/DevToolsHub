@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
+using DevToolsHub.Toolbox.Core;
 using DevToolsHub.Toolbox.UI.ViewModels;
 
 namespace DevToolsHub.Toolbox.UI.Views;
@@ -9,7 +10,11 @@ public partial class JsonLogsView : UserControl
 {
     private JsonLogsViewModel? _vm;
 
-    public JsonLogsView() => InitializeComponent();
+    public JsonLogsView()
+    {
+        InitializeComponent();
+        Chart.Picked += (_, range) => _vm?.ShowBetween(range.Start, range.End);
+    }
 
     // The view model lives as long as the app and the view is made again at each visit: subscribe only while shown.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -38,23 +43,37 @@ public partial class JsonLogsView : UserControl
         if (_vm is not null)
         {
             _vm.EntriesAppended -= OnEntriesAppended;
+            _vm.ShowPicked -= OnShowPicked;
         }
 
         _vm = vm;
         if (_vm is not null)
         {
             _vm.EntriesAppended += OnEntriesAppended;
+            _vm.ShowPicked += OnShowPicked;
         }
     }
 
     private void OnEntriesAppended(object? sender, EventArgs e)
     {
-        if (_vm is not { Follow: true, Entries.Count: > 0 } vm)
+        if (_vm is not { Follow: true, IsAround: false, SortBy: LogSort.Time, Entries.Count: > 0 } vm)
         {
             return;
         }
 
         // After the list has its new items: show the newest event.
-        Dispatcher.UIThread.Post(() => EntryList.ScrollIntoView(vm.Entries.Count - 1), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(() => EntryList.ScrollIntoView(vm.IsDescending ? 0 : vm.Entries.Count - 1), DispatcherPriority.Background);
     }
+
+    private void OnShowPicked(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_vm?.Selected is { } picked)
+        {
+            EntryList.ScrollIntoView(picked);
+        }
+        else if (_vm is { Entries.Count: > 0 })
+        {
+            EntryList.ScrollIntoView(0);
+        }
+    }, DispatcherPriority.Background);
 }

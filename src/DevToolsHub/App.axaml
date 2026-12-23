@@ -80,6 +80,10 @@
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#FFF1F5F9" />
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FFEEF0F4" />
                     <SolidColorBrush x:Key="StarBrush" Color="#FFD97706" />
+                    <!-- Charts: told apart from each other also by those who see few colours -->
+                    <SolidColorBrush x:Key="ChartErrorBrush" Color="#FFDC2626" />
+                    <SolidColorBrush x:Key="ChartWarningBrush" Color="#FFCA8A04" />
+                    <SolidColorBrush x:Key="ChartOtherBrush" Color="#FFCBD5E1" />
                     <SolidColorBrush x:Key="RowHoverBrush" Color="#FFF4F5F8" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#FFF1F2F6" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#FFE3E6EC" />
@@ -158,6 +162,10 @@
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#26FFFFFF" />
                     <SolidColorBrush x:Key="StatusBarBackgroundBrush" Color="#FF0F1115" />
                     <SolidColorBrush x:Key="StarBrush" Color="#FFF59E0B" />
+                    <!-- Charts: told apart from each other also by those who see few colours -->
+                    <SolidColorBrush x:Key="ChartErrorBrush" Color="#FFE5484D" />
+                    <SolidColorBrush x:Key="ChartWarningBrush" Color="#FFC99700" />
+                    <SolidColorBrush x:Key="ChartOtherBrush" Color="#FF475569" />
                     <SolidColorBrush x:Key="RowHoverBrush" Color="#0DFFFFFF" />
                     <SolidColorBrush x:Key="AccentButtonBackgroundDisabled" Color="#FF1E2129" />
                     <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#FF2A2E38" />

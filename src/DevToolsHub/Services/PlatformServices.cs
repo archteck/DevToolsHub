@@ -16,21 +16,26 @@ public sealed class DialogService(Func<TopLevel?> topLevel, Func<string?>? works
         return folder is not null && Directory.Exists(folder) ? await top.StorageProvider.TryGetFolderFromPathAsync(folder) : null;
     }
 
-    public async Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null)
+    public async Task<string?> OpenFileAsync(string title, IReadOnlyList<FileFilter>? filters = null) =>
+        await PickAsync(title, filters, multiple: false) is [var path, ..] ? path : null;
+
+    public Task<IReadOnlyList<string>> OpenFilesAsync(string title, IReadOnlyList<FileFilter>? filters = null) => PickAsync(title, filters, multiple: true);
+
+    private async Task<IReadOnlyList<string>> PickAsync(string title, IReadOnlyList<FileFilter>? filters, bool multiple)
     {
         if (topLevel() is not { } top)
         {
-            return null;
+            return [];
         }
 
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
-            AllowMultiple = false,
+            AllowMultiple = multiple,
             FileTypeFilter = ToFileTypes(filters),
             SuggestedStartLocation = await StartAsync(top, null),
         });
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        return [.. files.Select(f => f.TryGetLocalPath()).OfType<string>()];
     }
 
     public async Task<string?> SaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileFilter>? filters = null)

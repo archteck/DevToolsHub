@@ -541,13 +541,13 @@ public sealed class JsonLogsTool : IToolModule
 
     public string Title => "Log viewer";
 
-    public string Description => "Serilog text files and JSON logs as a table you can filter by level, text and property";
+    public string Description => "Serilog text files and JSON logs, one or a folder of them, by time, level, text and property";
 
     public ToolGroup Group => ToolGroup.BuildAndDiagnose;
 
     public string Icon => "Logs";
 
-    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter"];
+    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter", "folder", "rolling", "errors", "timeline"];
 
     public object CreateViewModel(IToolHost host) => new JsonLogsViewModel(host);
 }

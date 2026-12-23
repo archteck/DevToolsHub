@@ -655,7 +655,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     /// <summary>Files dropped on the window: two files are compared, one opens in the tool that fits it.</summary>
     public void OpenFiles(IReadOnlyList<string> paths)
     {
-        var files = paths.Where(File.Exists).Take(2).ToList();
+        // Any number of logs open together; the other tools take one file, or two to compare.
+        var files = paths.Where(File.Exists).ToList();
+        var logs = files.Count > 1 && files.TrueForAll(f => ContentDetector.ForFile(f) is [{ ToolId: "json-logs" }, ..]);
+        files = logs ? files : [.. files.Take(2)];
         if (files.Count == 0)
         {
             ShowError("Drop files, not folders.");
@@ -663,7 +666,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         }
 
         List<(ToolItemViewModel Tool, string What)> matches;
-        if (files.Count == 2)
+        if (logs)
+        {
+            matches = Known([new("json-logs", files.Count == 2 ? "two logs" : "logs"), .. files.Count == 2 ? new[] { new ContentMatch("text-diff", "two files") } : []]);
+        }
+        else if (files.Count == 2)
         {
             var bothJson = files.TrueForAll(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
             var bothConfig = files.TrueForAll(f => f.EndsWith(".config", StringComparison.OrdinalIgnoreCase));
@@ -778,7 +785,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
                     return;
                 }
 
-                ShowInfo(files.Count == 2 ? $"Opened both files in {tool.Title}." : $"Opened {Path.GetFileName(files[0])} in {tool.Title}.");
+                ShowInfo(files.Count > 2 ? $"Opened {files.Count} files in {tool.Title}." : files.Count == 2 ? $"Opened both files in {tool.Title}." : $"Opened {Path.GetFileName(files[0])} in {tool.Title}.");
             }
             else if (_pendingText is { } pasted)
             {
