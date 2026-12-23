@@ -697,6 +697,15 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
         }
 
         OnPropertyChanged(nameof(HasFolders));
+        Summarise();
+        if (!IsDirty)
+        {
+            Selected = Folders.FirstOrDefault(f => f.Path == previous) ?? Folders.FirstOrDefault(f => f.KeyCount >= 0) ?? Folders.FirstOrDefault();
+        }
+    }
+
+    private void Summarise()
+    {
         var files = Folders.Count(f => f.KeyCount >= 0);
         Summary = files switch
         {
@@ -704,10 +713,6 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
             1 => "1 .editorconfig.",
             _ => $"{files} .editorconfig files.",
         } + " Editors use the nearest one and the ones above it, up to one with root = true.";
-        if (!IsDirty)
-        {
-            Selected = Folders.FirstOrDefault(f => f.Path == previous) ?? Folders.FirstOrDefault(f => f.KeyCount >= 0) ?? Folders.FirstOrDefault();
-        }
     }
 
     private static int KeyCount(string folder)
@@ -1436,6 +1441,7 @@ public sealed partial class EditorConfigViewModel(IToolHost host, IDotnetCli dot
 
             IsDirty = false;
             folder.KeyCount = KeyCount(folder.Path);
+            Summarise();
             Host.Notifier.ShowInfo($"Saved {System.IO.Path.Combine(folder.Name, EditorConfigDocument.FileName)}.");
             return true;
         }

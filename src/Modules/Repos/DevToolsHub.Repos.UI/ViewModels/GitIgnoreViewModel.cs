@@ -154,14 +154,19 @@ public sealed partial class GitIgnoreViewModel(IToolHost host, IGitRunner git, I
         }
 
         OnPropertyChanged(nameof(HasRepositories));
-        var missing = Repositories.Count(r => r.PatternCount == 0);
-        Summary = Repositories.Count == 0 ? $"No git repositories under {folder}."
-            : (Repositories.Count == 1 ? "1 repository" : $"{Repositories.Count} repositories")
-              + (missing > 0 ? $" · {missing} without a .gitignore." : ".");
+        Summarise(folder);
         if (!IsDirty)
         {
             Selected = Repositories.FirstOrDefault(r => r.Path == previous) ?? Repositories.FirstOrDefault(r => r.PatternCount == 0) ?? Repositories.FirstOrDefault();
         }
+    }
+
+    private void Summarise(string folder)
+    {
+        var missing = Repositories.Count(r => r.PatternCount == 0);
+        Summary = Repositories.Count == 0 ? $"No git repositories under {folder}."
+            : (Repositories.Count == 1 ? "1 repository" : $"{Repositories.Count} repositories")
+              + (missing > 0 ? $" · {missing} without a .gitignore." : ".");
     }
 
     private async Task LoadAsync(GitIgnoreRepoViewModel? repo)
@@ -245,6 +250,7 @@ public sealed partial class GitIgnoreViewModel(IToolHost host, IGitRunner git, I
             _loading = false;
             IsDirty = false;
             repo.PatternCount = GitIgnore.Patterns(_saved).Count;
+            Summarise(Folder ?? string.Empty);
             Host.Notifier.ShowInfo($"Saved {System.IO.Path.Combine(repo.Name, GitIgnore.FileName)}.");
             return true;
         }

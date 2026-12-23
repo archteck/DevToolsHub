@@ -29,8 +29,9 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:SettingsProjectViewModel">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
-                                    <TextBlock Classes="Hint" Text="{Binding CountText}" />
+                                    <TextBlock Text="{Binding Title, Converter={x:Static hub:Breaks.AfterSeparators}}" FontWeight="SemiBold" TextWrapping="Wrap" ToolTip.Tip="{Binding Path}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Folder}" TextTrimming="LeadingCharacterEllipsis" IsVisible="{Binding Folder, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountText}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

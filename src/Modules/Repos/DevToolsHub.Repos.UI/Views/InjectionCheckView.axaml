@@ -128,16 +128,16 @@
                                 <TextBlock Text="{Binding Selected.StateText}" />
                             </Border>
                             <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.Explanation}" />
-                            <TextBlock Classes="Section" Text="WHY" />
+                            <TextBlock Classes="Section Next" Text="WHY" />
                             <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Selected.ReasonsText}" />
                             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Selected.HasFixes}">
                                 <TextBlock Classes="Section" Text="WHAT USUALLY SOLVES IT" VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Selected.FixesText}">Copy</Button>
                             </Grid>
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.FixesText}" IsVisible="{Binding Selected.HasFixes}" />
-                            <TextBlock Classes="Section" Text="ASKED FOR BY" IsVisible="{Binding Selected.HasUses}" />
+                            <TextBlock Classes="Section Next" Text="ASKED FOR BY" IsVisible="{Binding Selected.HasUses}" />
                             <ItemsControl ItemsSource="{Binding Selected.UsedBy}" ItemTemplate="{StaticResource Place}" IsVisible="{Binding Selected.HasUses}" />
-                            <TextBlock Classes="Section" Text="REGISTERED AT" IsVisible="{Binding Selected.HasRegistrations}" />
+                            <TextBlock Classes="Section Next" Text="REGISTERED AT" IsVisible="{Binding Selected.HasRegistrations}" />
                             <ItemsControl ItemsSource="{Binding Selected.RegisteredAt}" ItemTemplate="{StaticResource Place}" IsVisible="{Binding Selected.HasRegistrations}" />
                             <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding Selected.App.Name}" />
                         </StackPanel>

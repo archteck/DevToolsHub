@@ -106,8 +106,8 @@
                                     <RadioButton Classes="Seg" GroupName="KeyStyle" IsChecked="{Binding IsDot}"
                                                  ToolTip.Tip="Section.Key, for Azure DevOps variable groups and the File Transform / JSON variable substitution of Azure Pipelines"><TextBlock Classes="Mono" Text="A.B.C" /></RadioButton>
                                 </StackPanel>
-                                <TextBlock Grid.Row="2" Classes="Hint" Text="Output" VerticalAlignment="Center" Margin="0,0,14,0" />
-                                <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Grid.Row="2" Classes="Hint" Text="Output" VerticalAlignment="Top" Margin="0,8,14,0" />
+                                <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <RadioButton Classes="Seg" GroupName="OutputView" IsChecked="{Binding ShowText}"
                                                      ToolTip.Tip="All the settings as text, to paste in one go">Text</RadioButton>
@@ -123,7 +123,7 @@
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
-                                    <CheckBox Grid.Column="2" Margin="10,0,0,0" IsChecked="{Binding SlotSetting}"
+                                    <CheckBox Grid.Row="1" Grid.Column="1" Margin="10,6,0,0" IsChecked="{Binding SlotSetting}"
                                               ToolTip.Tip="Sets slotSetting: true, so the values stay with the deployment slot">
                                         <CheckBox.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">

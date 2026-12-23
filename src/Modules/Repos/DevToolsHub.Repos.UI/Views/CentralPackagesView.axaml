@@ -158,7 +158,7 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FileChangeRowViewModel">
                                             <Grid ColumnDefinitions="*,Auto,Auto" Margin="2,0">
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Change.Path}" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding Change.Path}" />
                                                 <TextBlock Grid.Column="1" Classes="Mono Hint" FontSize="11.5" Text="{Binding CountsText}" Margin="8,0" VerticalAlignment="Center"
                                                            ToolTip.Tip="Lines added and removed" />
                                                 <Border Grid.Column="2" Classes="Pill"
@@ -171,7 +171,7 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Margin="4,10,0,6">
-                                    <TextBlock Classes="Section" Text="{Binding PreviewTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <TextBlock Classes="Section" Text="PREVIEW" ToolTip.Tip="{Binding SelectedChange.Change.Path}" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Classes="Segments" Margin="8,0,12,0">
                                         <RadioButton Classes="Seg" GroupName="CentralPreview" IsChecked="{Binding !ShowWholeFile, Mode=OneWay}">Changes</RadioButton>
                                         <RadioButton Classes="Seg" GroupName="CentralPreview" IsChecked="{Binding ShowWholeFile}" ToolTip.Tip="The new file from start to end, instead of what changes in it">Whole file</RadioButton>

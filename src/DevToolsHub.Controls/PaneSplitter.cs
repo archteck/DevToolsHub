@@ -8,6 +8,8 @@ namespace DevToolsHub.Controls;
 /// <summary>
 /// The gap between two panes, to drag. Sizes are kept by <see cref="Key"/> (views are made again at each visit),
 /// a pane can't be dragged out of sight, and a double click gives the panes their first sizes back.
+/// Between two panes of a fixed width only the first one changes, and the last pane of the grid, which takes what is
+/// left, gives or gets the room: a list can grow without crushing the list next to it.
 /// </summary>
 public class PaneSplitter : GridSplitter
 {
@@ -58,6 +60,63 @@ public class PaneSplitter : GridSplitter
             SetSizes(before, after);
         }
     }
+
+    protected override void OnDragDelta(VectorEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (!MoveFirst(IsColumns ? e.Vector.X : e.Vector.Y))
+        {
+            base.OnDragDelta(e);
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var step = e.Key switch
+        {
+            Avalonia.Input.Key.Left when IsColumns => -KeyboardIncrement,
+            Avalonia.Input.Key.Right when IsColumns => KeyboardIncrement,
+            Avalonia.Input.Key.Up when !IsColumns => -KeyboardIncrement,
+            Avalonia.Input.Key.Down when !IsColumns => KeyboardIncrement,
+            _ => 0,
+        };
+        if (step != 0 && MoveFirst(step))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    /// <summary>False when the panes aren't both fixed: the splitter of Avalonia does the rest well.</summary>
+    private bool MoveFirst(double change)
+    {
+        if (Neighbours() is not { Before.IsAbsolute: true, After.IsAbsolute: true } || this.GetVisualParent() is not Grid grid)
+        {
+            return false;
+        }
+
+        if (IsColumns)
+        {
+            var pane = grid.ColumnDefinitions[Grid.GetColumn(this) - 1];
+            var left = grid.ColumnDefinitions.Where(c => c.Width.IsStar).Sum(c => c.ActualWidth - SmallestPane);
+            pane.Width = new GridLength(Resized(pane.ActualWidth, change, SmallestPane, left));
+        }
+        else
+        {
+            var pane = grid.RowDefinitions[Grid.GetRow(this) - 1];
+            var left = grid.RowDefinitions.Where(r => r.Height.IsStar).Sum(r => r.ActualHeight - (SmallestPane / 2));
+            pane.Height = new GridLength(Resized(pane.ActualHeight, change, SmallestPane / 2, left));
+        }
+
+        return true;
+    }
+
+    /// <summary>The new size of a pane: never under the smallest, never more than the room that is left for it.</summary>
+    internal static double Resized(double size, double change, double smallest, double left) =>
+        Math.Max(smallest, size + Math.Min(change, Math.Max(0, left)));
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
@@ -131,7 +190,7 @@ public class PaneSplitter : GridSplitter
         {
             before = GridLength.Parse(parts[0]);
             after = GridLength.Parse(parts[1]);
-            return !before.IsAuto && !after.IsAuto && (before.IsStar || after.IsStar);
+            return !before.IsAuto && !after.IsAuto;
         }
         catch (FormatException)
         {

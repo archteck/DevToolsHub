@@ -31,6 +31,9 @@ public sealed partial class StoreItemViewModel : ViewModelBase
 
     public string Subtitle { get; }
 
+    /// <summary>What shows under the name: the folder, since the project file has the name shown above.</summary>
+    public string Folder => Project is not null && Path.GetDirectoryName(Subtitle) is { Length: > 0 } folder ? folder : Subtitle;
+
     public bool IsOrphan => Project is null;
 
     public bool CanHoldSecrets => SecretsPath is not null;

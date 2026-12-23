@@ -67,7 +67,7 @@
                     </Border>
                     <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
                         <StackPanel Spacing="4">
-                            <TextBlock TextWrapping="Wrap" Text="The file can&apos;t be read: fix it in the dependabot.yml tab, on the right." />
+                            <TextBlock TextWrapping="Wrap" Text="The file can&apos;t be read: fix it in the File tab, on the right." />
                             <TextBlock TextWrapping="Wrap" Text="{Binding Error}" />
                         </StackPanel>
                     </Border>
@@ -249,7 +249,7 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
-                    <TabItem Header="dependabot.yml">
+                    <TabItem Header="File" ToolTip.Tip="dependabot.yml, to read or to edit by hand">
                         <DockPanel>
                             <WrapPanel DockPanel.Dock="Top" Classes="Toolbar" Margin="0,0,0,8">
                                 <Button Classes="Small" Command="{Binding CopyTextCommand}" CommandParameter="{Binding Text}">Copy</Button>
@@ -259,7 +259,10 @@
                             <hub:CodeEditor Text="{Binding Text, Mode=TwoWay}" Language="Yaml" PlaceholderText="No dependabot.yml yet" />
                         </DockPanel>
                     </TabItem>
-                    <TabItem Header="Changes" ToolTip.Tip="What changed in the file since it was opened">
+                    <TabItem ToolTip.Tip="What changed in the file since it was opened">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="Changes" /><hub:ChangeCount Before="{Binding OpenedText}" After="{Binding Text}" /></StackPanel>
+                        </TabItem.Header>
                         <hub:FileDiff Before="{Binding OpenedText}" After="{Binding Text}" FileName="dependabot.yml" Caption="Since the file was opened"
                                       EmptyText="No changes since the file was opened. What you choose on the left shows as lines of the file, before and after you save." />
                     </TabItem>

@@ -17,7 +17,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                         <ToggleButton Classes="Small" IsChecked="{Binding Follow}" IsVisible="{Binding CanFollow}"
                                       ToolTip.Tip="Follow the file as it grows (like tail -f): new events show up every second and the list scrolls to them">Follow</ToggleButton>
-                        <Button Classes="Small accent" Command="{Binding OpenCommand}">Open...</Button>
+                        <Button Classes="Small" Classes.accent="{Binding !HasLog}" Command="{Binding OpenCommand}">Open...</Button>
                         <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                         <Button Classes="Small" Command="{Binding ClearCommand}">Clear</Button>
                     </StackPanel>

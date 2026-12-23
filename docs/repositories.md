@@ -64,7 +64,7 @@ Every `.csproj`, `.fsproj` and `.vbproj` under the workspace: target frameworks 
 
 The `.gitignore` of every repository of the workspace, in an editor. **dotnet new gitignore** (when a .NET SDK is installed) brings the SDK's full Visual Studio / .NET file, made with `--force`, and keeps at the end the lines your old file had and the template hasn't; blocks for publish output and IIS, secrets and local settings, Rider, VS Code, Node and each OS add only the lines missing. After saving, it lists the files git still tracks although they are now ignored, and stops tracking them (`git rm --cached`, staged, files stay on disk).
 
-![The .gitignore from dotnet new gitignore, with a file git still tracks](images/gitignore.png)
+![What dotnet new gitignore changes in the file before it is saved, and a file git still tracks](images/gitignore.png)
 
 ## Dependabot
 
@@ -74,6 +74,6 @@ It finds what each repository has (NuGet, the SDK of `global.json`, GitHub Actio
 
 **When it runs** has a calendar with the days it runs, the next runs with what each one checks, in your time zone, and a button to the page on GitHub with the last runs. When the file has no time, GitHub picks one, and it shows as *any time*.
 
-The **dependabot.yml** tab has the text, to read or edit: the options follow it. An option changes only its own lines, so comments, private registries and groups written by hand stay. It warns about what would stop the file from working: a folder with no solution or project in it, a time without quotes, the same folder twice, a repository that isn't on GitHub. Nothing is sent anywhere: commit and push the file for GitHub to use it.
+The **File** tab has the text of `dependabot.yml`, to read or edit: the options follow it. An option changes only its own lines, so comments, private registries and groups written by hand stay. It warns about what would stop the file from working: a folder with no solution or project in it, a time without quotes, the same folder twice, a repository that isn't on GitHub. Nothing is sent anywhere: commit and push the file for GitHub to use it.
 
 ![The options of dependabot.yml and a calendar of when it runs](images/dependabot.png)

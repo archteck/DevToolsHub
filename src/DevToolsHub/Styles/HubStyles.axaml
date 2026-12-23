@@ -14,6 +14,10 @@
         <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
+    <!-- A section further down a column: nearer to what it names than to what comes before it -->
+    <Style Selector="TextBlock.Section.Next">
+        <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
     <Style Selector="TextBlock.Title">
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />

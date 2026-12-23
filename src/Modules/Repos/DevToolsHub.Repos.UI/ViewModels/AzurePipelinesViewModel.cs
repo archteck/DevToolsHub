@@ -127,6 +127,9 @@ public sealed partial class AzurePipelinesViewModel(IToolHost host) : FileWritin
     private bool _switching;
     private string? _onDisk;
 
+    /// <summary>The file as it is on disk, empty for a new one: what the text is compared with.</summary>
+    public string OnDiskText => _onDisk ?? string.Empty;
+
     public ObservableCollection<PipelineRowViewModel> Files { get; } = [];
 
     public ObservableCollection<PipelineEnvironmentViewModel> Environments { get; } = [];
@@ -271,10 +274,15 @@ public sealed partial class AzurePipelinesViewModel(IToolHost host) : FileWritin
 
         _switching = false;
         OnPropertyChanged(nameof(HasFiles));
-        Summary = Files.Count == 0 ? $"No .NET projects or pipelines under {folder}."
-            : $"{SolutionRowViewModel.Plural(found.Count, "repository", "repositories")} · {found.Count(r => r.PipelineFiles.Count > 0)} with a pipeline.";
+        Summarise(folder);
         Selected = null;
         Selected = Files.FirstOrDefault(f => f.FilePath == previous) ?? Files.FirstOrDefault();
+    }
+
+    private void Summarise(string folder)
+    {
+        Summary = Files.Count == 0 ? $"No .NET projects or pipelines under {folder}."
+            : $"{SolutionRowViewModel.Plural(Files.DistinctBy(f => f.Repository).Count(), "repository", "repositories")} · {Files.Where(f => f.Exists).DistinctBy(f => f.Repository).Count()} with a pipeline.";
     }
 
     partial void OnSelectedChanged(PipelineRowViewModel? oldValue, PipelineRowViewModel? newValue)
@@ -334,6 +342,7 @@ public sealed partial class AzurePipelinesViewModel(IToolHost host) : FileWritin
         ResetOptions();
         IsFromOptions = Selected is { Exists: false };
         ShowChanges = false;
+        OnPropertyChanged(nameof(OnDiskText));
         Text = _onDisk ?? (IsFromOptions ? AzurePipelines.Write(Options()) : string.Empty);
         _loading = false;
         IsDirty = false;
@@ -494,7 +503,9 @@ public sealed partial class AzurePipelinesViewModel(IToolHost host) : FileWritin
         }
 
         _onDisk = text;
+        OnPropertyChanged(nameof(OnDiskText));
         row.Exists = true;
+        Summarise(Folder ?? string.Empty);
         IsDirty = false;
         RefreshChanges();
         return true;
@@ -505,6 +516,7 @@ public sealed partial class AzurePipelinesViewModel(IToolHost host) : FileWritin
         if (Selected is { } row)
         {
             row.Exists = File.Exists(row.FilePath);
+            Summarise(Folder ?? string.Empty);
         }
 
         Load();

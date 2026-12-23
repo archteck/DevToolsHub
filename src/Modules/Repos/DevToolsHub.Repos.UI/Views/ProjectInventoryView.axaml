@@ -110,9 +110,9 @@
                                 <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Project.Path}">Open project</Button>
                                 <Button Classes="Small" Command="{Binding OpenPathCommand}" CommandParameter="{Binding Selected.Folder}">Open folder</Button>
                             </WrapPanel>
-                            <TextBlock Classes="Section" Text="PROJECT REFERENCES" />
+                            <TextBlock Classes="Section Next" Text="PROJECT REFERENCES" />
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.ReferencesText}" />
-                            <TextBlock Classes="Section" Text="PACKAGES" />
+                            <TextBlock Classes="Section Next" Text="PACKAGES" />
                             <SelectableTextBlock Classes="Mono" FontSize="12" TextWrapping="Wrap" Text="{Binding Selected.PackagesText}" />
                         </StackPanel>
                     </ScrollViewer>

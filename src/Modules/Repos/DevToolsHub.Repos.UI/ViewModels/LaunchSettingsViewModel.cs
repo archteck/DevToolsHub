@@ -18,6 +18,9 @@ public sealed partial class LaunchProjectRowViewModel(LaunchProject project, str
 
     public string RelativePath => FolderWalker.Relative(root, Project.ProjectPath);
 
+    /// <summary>Where the project is; its file has the same name, already shown above.</summary>
+    public string Folder => Path.GetDirectoryName(RelativePath) is { Length: > 0 } folder ? folder : RelativePath;
+
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(StateText), nameof(StateClass))]
     private int _profileCount = -1;
 
@@ -282,13 +285,18 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
         }
 
         OnPropertyChanged(nameof(HasProjects));
-        var with = Projects.Count(p => p.ProfileCount >= 0);
-        Summary = Projects.Count == 0 ? $"No projects under {folder}."
-            : $"{SolutionRowViewModel.Plural(Projects.Count, "project")} · {with} with a launchSettings.json.";
+        Summarise(folder);
         if (!IsDirty)
         {
             Selected = Projects.FirstOrDefault(p => p.Project.ProjectPath == previous) ?? Projects.FirstOrDefault();
         }
+    }
+
+    private void Summarise(string folder)
+    {
+        var with = Projects.Count(p => p.ProfileCount >= 0);
+        Summary = Projects.Count == 0 ? $"No projects under {folder}."
+            : $"{SolutionRowViewModel.Plural(Projects.Count, "project")} · {with} with a launchSettings.json.";
     }
 
     private static int CountProfiles(LaunchProject project)
@@ -598,6 +606,7 @@ public sealed partial class LaunchSettingsViewModel(IToolHost host) : WorkspaceT
             Directory.CreateDirectory(Path.GetDirectoryName(row.Project.LaunchSettingsPath)!);
             File.WriteAllText(row.Project.LaunchSettingsPath, text);
             row.ProfileCount = _file.Profiles.Count;
+            Summarise(Folder ?? string.Empty);
             IsDirty = false;
             Host.Notifier.ShowInfo($"Saved {FolderWalker.Relative(Folder ?? string.Empty, row.Project.LaunchSettingsPath)}.");
             return true;
