@@ -65,21 +65,21 @@
                             </DropDownButton.Flyout>
                         </DropDownButton>
                     </Grid>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,130,150,150" Margin="12,0,12,6">
+                    <hub:TableHeader DockPanel.Dock="Top" Key="ProjectInventory" Pinned="1" Columns="*:170,auto:90-150,auto:90-240,auto:80-200" List="{Binding #ProjectList}" Margin="0,0,0,6">
                         <TextBlock Classes="Section" Text="PROJECT" />
                         <TextBlock Grid.Column="1" Classes="Section" Text="FRAMEWORK" />
                         <TextBlock Grid.Column="2" Classes="Section" Text="SUPPORT" />
                         <TextBlock Grid.Column="3" Classes="Section" Text="KIND" />
-                    </Grid>
-                    <ListBox Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}">
+                    </hub:TableHeader>
+                    <ListBox Name="ProjectList" Classes="Plain" ItemsSource="{Binding Projects}" SelectedItem="{Binding Selected}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProjectRowViewModel">
-                                <Grid ColumnDefinitions="*,130,150,150" Margin="4,3">
+                                <hub:TableRow Margin="4,3">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                                        <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" FontWeight="SemiBold" ToolTip.Tip="{Binding RelativePath}" />
                                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Repository}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding FrameworksText}" VerticalAlignment="Center"
+                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding FrameworksText}" VerticalAlignment="Center" TextWrapping="Wrap"
                                                TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                                     <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
                                             Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
@@ -89,7 +89,7 @@
                                         <TextBlock Text="{Binding SupportShort}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SupportText}" />
                                     </Border>
                                     <TextBlock Grid.Column="3" Classes="Hint" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                </Grid>
+                                </hub:TableRow>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

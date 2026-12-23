@@ -9,11 +9,6 @@
         <KeyBinding Gesture="Ctrl+F5" Command="{Binding RefreshCommand}" />
     </UserControl.KeyBindings>
     <UserControl.Styles>
-        <Style Selector="TextBlock.Header">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
-        </Style>
         <Style Selector="Border.Pill.muted">
             <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
         </Style>
@@ -91,19 +86,19 @@
                         </Grid>
                     </Border>
 
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,120,80,150" Margin="16,0,22,6">
-                        <TextBlock Classes="Header" Text="PACKAGE" />
-                        <TextBlock Grid.Column="1" Classes="Header" Text="IN USE" />
-                        <TextBlock Grid.Column="2" Classes="Header" Text="LATEST" />
-                        <TextBlock Grid.Column="3" Classes="Header" Text="STATUS" />
-                    </Grid>
+                    <hub:TableHeader DockPanel.Dock="Top" Key="Packages" Pinned="1" Columns="*:170,auto:70-340,auto:70-300,auto:90-160" List="{Binding #PackageList}" Margin="6,0,6,6">
+                        <TextBlock Classes="Section" Text="PACKAGE" />
+                        <TextBlock Grid.Column="1" Classes="Section" Text="IN USE" />
+                        <TextBlock Grid.Column="2" Classes="Section" Text="LATEST" />
+                        <TextBlock Grid.Column="3" Classes="Section" Text="STATUS" />
+                    </hub:TableHeader>
                     <Panel Margin="6,0,6,6">
-                        <ListBox Classes="Plain" ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}">
+                        <ListBox Name="PackageList" Classes="Plain" ItemsSource="{Binding Packages}" SelectedItem="{Binding SelectedPackage}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:PackageRowViewModel">
-                                    <Grid ColumnDefinitions="*,120,80,150">
+                                    <hub:TableRow>
                                         <StackPanel VerticalAlignment="Center" Spacing="1">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Id}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Id, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                             <TextBlock Classes="Hint" Text="{Binding ProjectsText}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="1" Classes="Mono" Text="{Binding VersionsText}" TextTrimming="CharacterEllipsis"
@@ -124,7 +119,7 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                    </Grid>
+                                    </hub:TableRow>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

@@ -51,10 +51,15 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Classes="Section" Margin="8,0,0,6"
                                        Text="{Binding Sdks.Count, StringFormat='SDKS ({0})'}" />
-                            <ListBox Classes="Plain" ItemsSource="{Binding Sdks}">
+                            <hub:TableHeader DockPanel.Dock="Top" Key="Sdks" Columns="36,auto:100-320,auto:70-160,*:260" List="{Binding #SdkList}" Margin="0,0,0,6">
+                                <TextBlock Grid.Column="1" Classes="Section" Text="VERSION" />
+                                <TextBlock Grid.Column="2" Classes="Section" Text="BAND" />
+                                <TextBlock Grid.Column="3" Classes="Section" Text="STATUS AND FOLDER" />
+                            </hub:TableHeader>
+                            <ListBox Name="SdkList" Classes="Plain" ItemsSource="{Binding Sdks}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:SdkItemViewModel">
-                                        <Grid ColumnDefinitions="32,130,90,*" ToolTip.Tip="{Binding UsedByTooltip}">
+                                        <hub:TableRow ToolTip.Tip="{Binding UsedByTooltip}">
                                             <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Classes="Version" VerticalAlignment="Center" Text="{Binding Version}" />
                                             <Border Grid.Column="2" Classes="Pill info" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -65,7 +70,7 @@
                                                            IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Classes="Hint" Text="{Binding Directory}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                        </Grid>
+                                        </hub:TableRow>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -76,10 +81,15 @@
                         <DockPanel>
                             <TextBlock DockPanel.Dock="Top" Classes="Section" Margin="8,0,0,6"
                                        Text="{Binding Runtimes.Count, StringFormat='RUNTIMES ({0})'}" />
-                            <ListBox Classes="Plain" ItemsSource="{Binding Runtimes}">
+                            <hub:TableHeader DockPanel.Dock="Top" Key="Runtimes" Columns="36,auto:100-320,auto:120-360,*:260" List="{Binding #RuntimeList}" Margin="0,0,0,6">
+                                <TextBlock Grid.Column="1" Classes="Section" Text="VERSION" />
+                                <TextBlock Grid.Column="2" Classes="Section" Text="RUNTIME" />
+                                <TextBlock Grid.Column="3" Classes="Section" Text="STATUS AND FOLDER" />
+                            </hub:TableHeader>
+                            <ListBox Name="RuntimeList" Classes="Plain" ItemsSource="{Binding Runtimes}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:RuntimeItemViewModel">
-                                        <Grid ColumnDefinitions="32,130,220,*">
+                                        <hub:TableRow>
                                             <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Classes="Version" VerticalAlignment="Center" Text="{Binding Version}" />
                                             <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -88,7 +98,7 @@
                                                            IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 <TextBlock Classes="Hint" Text="{Binding Directory}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                        </Grid>
+                                        </hub:TableRow>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>

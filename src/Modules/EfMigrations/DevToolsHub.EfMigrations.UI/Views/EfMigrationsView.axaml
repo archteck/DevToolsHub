@@ -222,32 +222,40 @@
                     <Panel>
                         <TextBlock Classes="Hint" Margin="16" TextWrapping="Wrap" IsVisible="{Binding !HasMigrations}"
                                    Text="This DbContext has no migrations yet. Type a name above (e.g. InitialCreate) and add the first one." />
-                        <ListBox Classes="Plain" Margin="6" ItemsSource="{Binding Migrations}" SelectedItem="{Binding SelectedMigration}">
+                        <DockPanel Margin="6" IsVisible="{Binding HasMigrations}">
+                            <hub:TableHeader DockPanel.Dock="Top" Key="Migrations" Pinned="2" Columns="auto:120-180,*:260,auto:80-260,auto:80-160" List="{Binding #MigrationList}" Margin="0,4,0,4">
+                                <TextBlock Classes="Section" Text="CREATED" />
+                                <TextBlock Grid.Column="1" Classes="Section" Text="MIGRATION" />
+                                <TextBlock Grid.Column="2" Classes="Section" Text="RISK" />
+                                <TextBlock Grid.Column="3" Classes="Section" Text="DATABASE" />
+                            </hub:TableHeader>
+                        <ListBox Name="MigrationList" Classes="Plain" ItemsSource="{Binding Migrations}" SelectedItem="{Binding SelectedMigration}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:MigrationRowViewModel">
-                                    <Grid ColumnDefinitions="140,*,Auto,Auto" ToolTip.Tip="{Binding Id}">
+                                    <hub:TableRow ToolTip.Tip="{Binding Id}">
                                         <TextBlock Classes="Hint Mono" VerticalAlignment="Center" Text="{Binding DateText}" />
                                         <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold"
-                                                   Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                        <Border Grid.Column="2" Classes="Pill" Margin="0,0,8,0" IsVisible="{Binding HasWorst}"
+                                                   Text="{Binding Name, Converter={x:Static hub:Breaks.AtWords}}" TextWrapping="Wrap" />
+                                        <Border Grid.Column="2" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding HasWorst}"
                                                 Classes.bad="{Binding Worst.IsBad, FallbackValue=False}" Classes.warn="{Binding Worst.IsWarning, FallbackValue=False}"
                                                 Classes.info="{Binding Worst.IsInfo, FallbackValue=False}"
                                                 ToolTip.Tip="The first thing to look at if you apply it: see the Risks tab">
                                             <TextBlock Text="{Binding Worst.KindText, FallbackValue=''}" />
                                         </Border>
-                                        <Border Grid.Column="3" Classes="Pill" Classes.applied="{Binding IsApplied}"
+                                        <Border Grid.Column="3" Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center" Classes.applied="{Binding IsApplied}"
                                                 Classes.pending="{Binding IsPending}">
                                             <TextBlock Text="{Binding StatusText}" />
                                         </Border>
-                                    </Grid>
+                                    </hub:TableRow>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        </DockPanel>
                     </Panel>
                 </DockPanel>
             </Border>
 
-            <GridSplitter Grid.Row="2" Height="8" Background="Transparent" ResizeDirection="Rows" />
+            <hub:PaneSplitter Grid.Row="2" Key="EfMigrationsOutput" Background="Transparent" ResizeDirection="Rows" />
 
             <!-- Output, code, script -->
             <Border Grid.Row="3" Classes="Card" Padding="14,6,14,14">

@@ -20,11 +20,11 @@
     <UserControl.Resources>
         <DataTemplate x:Key="PackageRow" x:DataType="vm:PackageRowViewModel">
             <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="8,7">
-                <Grid ColumnDefinitions="32,*,130,130,170,84">
+                <hub:TableRow>
                     <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" IsVisible="{Binding Package.FromFeed}"
                               ToolTip.Tip="Untick it to leave it out of Update, now and the next times" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0" Spacing="1">
-                        <TextBlock Text="{Binding Id}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
+                        <TextBlock Text="{Binding Id, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" FontWeight="SemiBold" />
                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Provides}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Provides}"
                                    IsVisible="{Binding Provides, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
@@ -38,7 +38,7 @@
                             Command="{Binding $parent[views:DotnetUpdatesView].((vm:DotnetUpdatesViewModel)DataContext).UpdateOneCommand}" CommandParameter="{Binding}"
                             IsEnabled="{Binding $parent[views:DotnetUpdatesView].((vm:DotnetUpdatesViewModel)DataContext).IsIdle}"
                             ToolTip.Tip="Update only this one">Update</Button>
-                </Grid>
+                </hub:TableRow>
             </Border>
         </DataTemplate>
     </UserControl.Resources>
@@ -71,20 +71,20 @@
             <hub:PaneSplitter Grid.Row="1" Key="DotnetUpdates" ResizeDirection="Rows" Background="Transparent" />
             <Border Classes="Card" Padding="12">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="32,*,130,130,170,84" Margin="8,0,22,6">
+                    <hub:TableHeader DockPanel.Dock="Top" Key="DotnetUpdates" Pinned="2" Columns="36,*:220,auto:80-300,auto:80-300,auto:90-280,auto:60-120" List="{Binding #UpdateScroller}" Margin="0,0,0,6">
                         <TextBlock Grid.Column="1" Classes="Section" Text="PACKAGE" />
                         <TextBlock Grid.Column="2" Classes="Section" Text="INSTALLED" />
                         <TextBlock Grid.Column="3" Classes="Section" Text="NEWEST" />
                         <TextBlock Grid.Column="4" Classes="Section" Text="STATUS" />
-                    </Grid>
-                    <ScrollViewer>
-                        <StackPanel Margin="0,0,14,0">
+                    </hub:TableHeader>
+                    <ScrollViewer Name="UpdateScroller">
+                        <StackPanel>
                             <TextBlock Classes="Title" FontSize="14" Text="{Binding Tools.Count, StringFormat='Global tools ({0})'}" Margin="8,6" />
                             <ItemsControl ItemsSource="{Binding Tools}" ItemTemplate="{StaticResource PackageRow}" />
                             <TextBlock Classes="Hint" Margin="8,0,8,8" IsVisible="{Binding !HasTools}" Text="None installed." />
                             <TextBlock Classes="Title" FontSize="14" Text="{Binding Templates.Count, StringFormat='Templates of dotnet new ({0})'}" Margin="8,18,8,6" />
                             <ItemsControl ItemsSource="{Binding Templates}" ItemTemplate="{StaticResource PackageRow}" />
-                            <TextBlock Classes="Hint" Margin="8,0" IsVisible="{Binding !HasTemplates}" TextWrapping="Wrap"
+                            <TextBlock Classes="Hint" Margin="8,0" MaxWidth="520" HorizontalAlignment="Left" IsVisible="{Binding !HasTemplates}" TextWrapping="Wrap"
                                        Text="None installed. The ones that come with the SDK are updated with it." />
                         </StackPanel>
                     </ScrollViewer>

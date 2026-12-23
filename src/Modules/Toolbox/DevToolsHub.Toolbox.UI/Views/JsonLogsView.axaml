@@ -68,16 +68,16 @@
                 <hub:PaneSplitter Grid.Column="1" Key="JsonLogs" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="8">
                     <DockPanel>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="178,44,150,*" Margin="8,2,8,6">
+                        <hub:TableHeader DockPanel.Dock="Top" Key="JsonLogs" Columns="auto:90-200,auto:44-70,auto:70-260,*:180" List="{Binding #EntryList}" Margin="0,2,0,6">
                             <TextBlock Classes="Section" Text="TIME" />
                             <TextBlock Grid.Column="1" Classes="Section" Text="LEVEL" />
                             <TextBlock Grid.Column="2" Classes="Section" Text="SOURCE" />
                             <TextBlock Grid.Column="3" Classes="Section" Text="MESSAGE" />
-                        </Grid>
+                        </hub:TableHeader>
                         <ListBox x:Name="EntryList" Classes="Plain" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="core:LogEntry">
-                                    <Grid ColumnDefinitions="178,44,150,*">
+                                    <hub:TableRow>
                                         <TextBlock Classes="Mono" FontSize="11" Text="{Binding Time}" VerticalAlignment="Center" />
                                         <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarning}" HorizontalAlignment="Left" Padding="4,1">
                                             <TextBlock Text="{Binding LevelText}" FontSize="10" />
@@ -85,7 +85,7 @@
                                         <TextBlock Grid.Column="2" Classes="Hint" FontSize="11" Text="{Binding ShortCategory}" ToolTip.Tip="{Binding Category}"
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
                                         <TextBlock Grid.Column="3" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                    </Grid>
+                                    </hub:TableRow>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

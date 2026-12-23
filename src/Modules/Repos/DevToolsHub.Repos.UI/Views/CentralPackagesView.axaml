@@ -78,16 +78,20 @@
                         <hub:PaneSplitter Grid.Column="1" Key="CentralPackages2" ResizeDirection="Columns" Background="Transparent" />
                         <Border Classes="Card" Padding="12">
                             <Grid RowDefinitions="Auto,*,Auto">
-                                <TextBlock Classes="Section" Text="PACKAGES" Margin="4,0,0,6" />
-                                <ListBox Grid.Row="1" Classes="Plain" MinHeight="96" ItemsSource="{Binding Packages}">
+                                <hub:TableHeader Key="CentralPackages" Pinned="1" Columns="*:130,auto:70-320,auto:70-160" List="{Binding #PackageList}" Margin="0,0,0,6">
+                                    <TextBlock Classes="Section" Text="PACKAGE" />
+                                    <TextBlock Grid.Column="1" Classes="Section" Text="VERSION" />
+                                    <TextBlock Grid.Column="2" Classes="Section" Text="USED BY" />
+                                </hub:TableHeader>
+                                <ListBox Name="PackageList" Grid.Row="1" Classes="Plain" MinHeight="96" ItemsSource="{Binding Packages}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:CentralPackageRowViewModel">
                                             <StackPanel Margin="2,1">
-                                                <Grid ColumnDefinitions="*,Auto,Auto">
-                                                    <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}" />
-                                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Version}" Margin="8,0" />
+                                                <hub:TableRow>
+                                                    <TextBlock Classes="Mono" FontSize="12" Text="{Binding Id, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Version}" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="2" Classes="Hint" FontSize="11.5" Text="{Binding UsesText}" />
-                                                </Grid>
+                                                </hub:TableRow>
                                                 <TextBlock Classes="Hint" FontSize="11.5" Foreground="{DynamicResource WarningForegroundBrush}"
                                                            Text="{Binding ConflictText}" IsVisible="{Binding HasConflict}" TextWrapping="Wrap" />
                                             </StackPanel>

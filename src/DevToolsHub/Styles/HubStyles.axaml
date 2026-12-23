@@ -168,6 +168,16 @@
         <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
     </Style>
 
+    <!-- The titles of a table: over its rows, one line, the same in every tool -->
+    <Style Selector="hub|TableHeader">
+        <Setter Property="MinHeight" Value="20" />
+    </Style>
+    <Style Selector="hub|TableHeader TextBlock.Section">
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
     <!-- Side bar navigation -->
     <Style Selector="ListBox.Nav">
         <Setter Property="Background" Value="Transparent" />

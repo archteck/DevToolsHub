@@ -116,40 +116,40 @@
                                 </ScrollViewer>
                             </DockPanel>
                         </Border>
-                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,6,0,4">
-                                    <TextBlock Classes="Section" Margin="0" Width="220" Text="KEY" />
-                                    <TextBlock Classes="Section" Margin="0" Width="84" Text="CODE" ToolTip.Tip="What the code of the project, and of the ones it references, does with the setting" />
-                                    <ItemsControl ItemsSource="{Binding Columns}">
-                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <DockPanel>
+                                <hub:TableHeader DockPanel.Dock="Top" Key="SettingsMatrix" Pinned="1" Columns="auto:200-360,auto:64-140" Repeated="auto:110-300" Repeat="{Binding Columns.Count}"
+                                                 Scope="{Binding Selected}" List="{Binding #RowList}" Margin="0,6,0,4">
+                                    <TextBlock Classes="Section" Margin="0" Text="KEY" />
+                                    <TextBlock Grid.Column="1" Classes="Section" Margin="0" Text="CODE" ToolTip.Tip="What the code of the project, and of the ones it references, does with the setting" />
+                                    <ItemsControl Grid.Column="2" hub:TableRow.Rest="True" ItemsSource="{Binding Columns}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><hub:TableRow First="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="sys:String">
-                                                <TextBlock Classes="Section" Margin="0" Width="146" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="Section" Margin="0" Text="{Binding}" TextTrimming="CharacterEllipsis" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </StackPanel>
-                                <ListBox Classes="Plain" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                </hub:TableHeader>
+                                <ListBox Name="RowList" Classes="Plain" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:MatrixRowViewModel">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Classes="Mono" Width="212" Margin="0,0,8,0" Text="{Binding Key}" TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Key}" VerticalAlignment="Center" />
-                                                <Panel Width="84" Background="Transparent" ToolTip.Tip="{Binding CodeTip}">
-                                                    <Border Classes="Pill" Classes.warn="{Binding CodeClass, Converter={x:Static vm:Converters.IsWarn}}" IsVisible="{Binding !IsCodePlain}">
+                                            <hub:TableRow>
+                                                <TextBlock Classes="Mono" Text="{Binding Key, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <Panel Grid.Column="1" Background="Transparent" ToolTip.Tip="{Binding CodeTip}">
+                                                    <Border Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center" Classes.warn="{Binding CodeClass, Converter={x:Static vm:Converters.IsWarn}}" IsVisible="{Binding !IsCodePlain}">
                                                         <TextBlock Text="{Binding CodeText}" />
                                                     </Border>
                                                     <TextBlock Classes="Hint" FontSize="12.5" Text="{Binding CodeText}" IsVisible="{Binding IsCodePlain}" VerticalAlignment="Center" />
                                                 </Panel>
-                                                <ItemsControl ItemsSource="{Binding Cells}">
-                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl Grid.Column="2" hub:TableRow.Rest="True" ItemsSource="{Binding Cells}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><hub:TableRow First="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="vm:MatrixCellViewModel">
-                                                            <Panel Width="146" Background="Transparent">
-                                                                <Border Classes="Pill warn" IsVisible="{Binding IsProblem}" MaxWidth="138" HorizontalAlignment="Left">
+                                                            <Panel Background="Transparent">
+                                                                <Border Classes="Pill warn" IsVisible="{Binding IsProblem}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                                     <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
                                                                 </Border>
-                                                                <TextBlock IsVisible="{Binding !IsProblem}" FontSize="12.5" Margin="0,0,10,0" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
+                                                                <TextBlock IsVisible="{Binding !IsProblem}" FontSize="12.5" Text="{Binding Text}" TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center" Classes.Quiet="{Binding IsQuiet}">
                                                                     <TextBlock.Styles>
                                                                         <Style Selector="TextBlock.Quiet">
@@ -167,12 +167,11 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                            </StackPanel>
+                                            </hub:TableRow>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                            </DockPanel>
-                        </ScrollViewer>
+                        </DockPanel>
                     </DockPanel>
                 </Panel>
             </Border>

@@ -120,7 +120,7 @@
             </Grid>
         </Border>
 
-        <GridSplitter Grid.Column="1" Width="10" Background="Transparent" ResizeDirection="Columns" />
+        <hub:PaneSplitter Grid.Column="1" Key="HttpFile" Background="Transparent" ResizeDirection="Columns" />
 
         <!-- Middle: the file -->
         <Border Grid.Column="2" Classes="Card" Padding="0" MinWidth="380">
@@ -173,7 +173,7 @@
             </DockPanel>
         </Border>
 
-        <GridSplitter Grid.Column="3" Width="10" Background="Transparent" ResizeDirection="Columns" />
+        <hub:PaneSplitter Grid.Column="3" Key="HttpFileResponse" Background="Transparent" ResizeDirection="Columns" />
 
         <!-- Right: the response -->
         <Border Grid.Column="4" Classes="Card" Padding="14,12" MinWidth="300">

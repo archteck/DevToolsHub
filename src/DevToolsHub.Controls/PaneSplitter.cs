@@ -22,6 +22,20 @@ public class PaneSplitter : GridSplitter
 
     public static event EventHandler? SizesChanged;
 
+    /// <summary>Keeps the widths of a table next to the ones of the panes; an empty text forgets them.</summary>
+    internal static void Remember(string key, string sizes)
+    {
+        if (sizes.Length == 0 ? Sizes.Remove(key) : !Sizes.TryGetValue(key, out var old) || old != sizes)
+        {
+            if (sizes.Length > 0)
+            {
+                Sizes[key] = sizes;
+            }
+
+            SizesChanged?.Invoke(null, EventArgs.Empty);
+        }
+    }
+
     public string? Key
     {
         get => GetValue(KeyProperty);
