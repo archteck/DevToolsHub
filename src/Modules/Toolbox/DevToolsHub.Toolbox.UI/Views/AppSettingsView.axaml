@@ -194,16 +194,16 @@
                         <Panel>
                             <hub:CodeEditor Language="Auto" Text="{Binding Output}" IsReadOnly="True" IsVisible="{Binding ShowText}" />
                             <DockPanel IsVisible="{Binding ShowGrid}">
-                                <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,2*" Margin="4,0,4,6">
+                                <hub:TableHeader DockPanel.Dock="Top" Key="AppSettings" Pinned="2" Columns="36,3*:220,2*:160" List="{Binding #SettingList}" Margin="0,0,0,6">
                                     <TextBlock Classes="Section" Text="#" />
                                     <TextBlock Grid.Column="1" Classes="Section" Text="KEY (CLICK TO COPY)" />
                                     <TextBlock Grid.Column="2" Classes="Section" Text="VALUE (CLICK TO COPY)" />
-                                </Grid>
+                                </hub:TableHeader>
                                 <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6">
-                                    <ListBox Classes="Plain SettingsGrid" ItemsSource="{Binding Rows}">
+                                    <ListBox Name="SettingList" Classes="Plain SettingsGrid" ItemsSource="{Binding Rows}">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SettingRow">
-                                                <Grid ColumnDefinitions="36,3*,2*" Classes.done="{Binding IsDone}">
+                                                <hub:TableRow Classes.done="{Binding IsDone}">
                                                     <TextBlock Classes="Hint" Text="{Binding Number}" VerticalAlignment="Center" Margin="4,0,0,0" />
                                                     <Button Grid.Column="1" Classes="Cell" Classes.next="{Binding IsKeyNext}" Classes.dot="{Binding DotInName}"
                                                             Command="{Binding $parent[ListBox].((vm:AppSettingsViewModel)DataContext).CopyRowKeyCommand}"
@@ -215,7 +215,7 @@
                                                             CommandParameter="{Binding}" ToolTip.Tip="{Binding Value}">
                                                         <TextBlock Classes="Mono" Text="{Binding Value}" TextTrimming="CharacterEllipsis" />
                                                     </Button>
-                                                </Grid>
+                                                </hub:TableRow>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
@@ -274,17 +274,17 @@
                         <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,8" IsVisible="{Binding HasCompareError}">
                             <TextBlock Text="{Binding CompareError}" TextWrapping="Wrap" />
                         </Border>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="90,2*,3*,3*" Margin="4,0,4,6">
+                        <hub:TableHeader DockPanel.Dock="Top" Key="AppSettingsCompare" Pinned="2" Columns="auto:76-120,2*:200,3*:200,3*:200" List="{Binding #CompareList}" Margin="0,0,0,6">
                             <TextBlock Classes="Section" Text="STATUS" />
                             <TextBlock Grid.Column="1" Classes="Section" Text="KEY" />
                             <TextBlock Grid.Column="2" Classes="Section" Text="LEFT" />
                             <TextBlock Grid.Column="3" Classes="Section" Text="RIGHT" />
-                        </Grid>
+                        </hub:TableHeader>
                         <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6">
-                            <ListBox Classes="Plain SettingsGrid" ItemsSource="{Binding CompareRows}">
+                            <ListBox Name="CompareList" Classes="Plain SettingsGrid" ItemsSource="{Binding CompareRows}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:CompareRow">
-                                        <Grid ColumnDefinitions="90,2*,3*,3*" Margin="4,0">
+                                        <hub:TableRow Margin="4,0">
                                             <Border Classes="Pill" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     Classes.warn="{Binding IsChanged}" Classes.bad="{Binding IsOnlyLeft}"
                                                     Classes.good="{Binding IsOnlyRight}" Classes.muted="{Binding IsSame}">
@@ -302,7 +302,7 @@
                                                     CommandParameter="{Binding Right}" ToolTip.Tip="{Binding Right}">
                                                 <TextBlock Classes="Mono" Text="{Binding Right}" TextTrimming="CharacterEllipsis" />
                                             </Button>
-                                        </Grid>
+                                        </hub:TableRow>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>

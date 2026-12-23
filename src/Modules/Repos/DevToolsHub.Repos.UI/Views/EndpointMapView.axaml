@@ -64,12 +64,12 @@
                             </DropDownButton.Flyout>
                         </DropDownButton>
                     </Grid>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="64,*,110,110" Margin="12,0,12,6">
+                    <hub:TableHeader DockPanel.Dock="Top" Key="Endpoints" Pinned="2" Columns="auto:56-140,*:260,auto:80-220,auto:100-240" List="{Binding #EndpointList}" Margin="0,0,0,6">
                         <TextBlock Classes="Section" Text="METHOD" />
                         <TextBlock Grid.Column="1" Classes="Section" Text="ROUTE" />
                         <TextBlock Grid.Column="2" Classes="Section" Text="KIND" />
                         <TextBlock Grid.Column="3" Classes="Section" Text="AUTHORIZATION" />
-                    </Grid>
+                    </hub:TableHeader>
                     <Expander DockPanel.Dock="Bottom" Margin="4,8,4,2" HorizontalAlignment="Stretch" IsVisible="{Binding HasNotices}" Header="{Binding NoticesTitle}">
                         <ScrollViewer MaxHeight="180">
                             <ItemsControl ItemsSource="{Binding Notices}">
@@ -81,13 +81,13 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </Expander>
-                    <ListBox Classes="Plain" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding Selected}">
+                    <ListBox Name="EndpointList" Classes="Plain" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding Selected}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:EndpointRowViewModel">
-                                <Grid ColumnDefinitions="64,*,110,110" Margin="4,3">
+                                <hub:TableRow Margin="4,3">
                                     <TextBlock Classes="Mono" FontSize="12" Text="{Binding Method}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Classes="Mono" Text="{Binding Route}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Route}" />
+                                        <TextBlock Classes="Mono" Text="{Binding Route, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding Kind}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -98,7 +98,7 @@
                                             Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
                                         <TextBlock Text="{Binding AccessText}" ToolTip.Tip="{Binding Explanation}" />
                                     </Border>
-                                </Grid>
+                                </hub:TableRow>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

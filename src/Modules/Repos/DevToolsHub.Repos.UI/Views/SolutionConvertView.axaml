@@ -31,17 +31,17 @@
             <hub:PaneSplitter Grid.Column="1" Key="SolutionConvert" ResizeDirection="Columns" Background="Transparent" />
             <Border Classes="Card" Padding="8">
                 <DockPanel>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,150,130" Margin="12,6,12,6">
+                    <hub:TableHeader DockPanel.Dock="Top" Key="Solutions" Columns="*:220,auto:110-260,auto:90-220" List="{Binding #SolutionList}" Margin="0,6,0,6">
                         <TextBlock Classes="Section" Text="SOLUTION" />
                         <TextBlock Grid.Column="1" Classes="Section" Text="CONTENTS" />
                         <TextBlock Grid.Column="2" Classes="Section" Text="STATE" />
-                    </Grid>
-                    <ListBox Classes="Plain" ItemsSource="{Binding Solutions}" SelectedItem="{Binding Selected}">
+                    </hub:TableHeader>
+                    <ListBox Name="SolutionList" Classes="Plain" ItemsSource="{Binding Solutions}" SelectedItem="{Binding Selected}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:SolutionRowViewModel">
-                                <Grid ColumnDefinitions="*,150,130" Margin="4,3">
+                                <hub:TableRow Margin="4,3">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" FontWeight="SemiBold" />
                                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding CountsText}" VerticalAlignment="Center" />
@@ -50,7 +50,7 @@
                                             Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}">
                                         <TextBlock Text="{Binding StateText}" />
                                     </Border>
-                                </Grid>
+                                </hub:TableRow>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

@@ -40,25 +40,25 @@
                             <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="170" ItemsSource="{Binding Source={x:Static vm:GitReposViewModel.Filters}}"
                                       SelectedItem="{Binding SelectedFilter}" />
                         </Grid>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,200,170,96,*,190" Margin="12,0,12,6">
+                        <hub:TableHeader DockPanel.Dock="Top" Key="GitRepos" Pinned="1" Columns="1.2*:160,auto:110-250,auto:80-240,auto:72-160,1.4*:160,auto:120-260" List="{Binding #RepositoryList}" Margin="0,0,0,6">
                             <TextBlock Classes="Section" Text="REPOSITORY" />
                             <TextBlock Grid.Column="1" Classes="Section" Text="BRANCH" />
                             <TextBlock Grid.Column="2" Classes="Section" Text="CHANGES" />
                             <TextBlock Grid.Column="3" Classes="Section" Text="REMOTE" />
                             <TextBlock Grid.Column="4" Classes="Section" Text="LAST COMMIT" />
-                        </Grid>
-                        <ListBox Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding SelectedRepository}">
+                        </hub:TableHeader>
+                        <ListBox Name="RepositoryList" Classes="Plain" ItemsSource="{Binding Repositories}" SelectedItem="{Binding SelectedRepository}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RepoRowViewModel">
-                                    <Grid ColumnDefinitions="*,200,170,96,*,190" Margin="4,3">
+                                    <hub:TableRow Margin="4,3">
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                            <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" FontWeight="SemiBold" ToolTip.Tip="{Binding Path}" />
                                             <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource BadBrush}" />
                                             <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Classes="Mono" FontSize="12.5" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="Mono" FontSize="12.5" Text="{Binding Branch, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                             <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding UpstreamText}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding BranchCountText}" IsVisible="{Binding HasBranchCount}"
                                                        ToolTip.Tip="Its branches: select the repository to see them below" />
@@ -86,7 +86,7 @@
                                             <Button Classes="Small" Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).OpenPathCommand}"
                                                     CommandParameter="{Binding Path}" ToolTip.Tip="Open the folder">Open</Button>
                                         </StackPanel>
-                                    </Grid>
+                                    </hub:TableRow>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -107,18 +107,22 @@
                             <Button Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center" Command="{Binding ShowHistoryCommand}" IsEnabled="{Binding HasSelection}"
                                     ToolTip.Tip="The commits of the current branch, the files they changed and what changed in them">History</Button>
                         </Grid>
-                        <ListBox Classes="Plain" ItemsSource="{Binding Branches}">
+                        <hub:TableHeader DockPanel.Dock="Top" Key="GitBranches" Pinned="1" Columns="1.2*:240,auto:76-160,1.4*:200,auto:180-340" List="{Binding #BranchList}" Margin="0,0,0,6">
+                            <TextBlock Classes="Section" Text="BRANCH" />
+                            <TextBlock Grid.Column="1" Classes="Section" Text="REMOTE" />
+                            <TextBlock Grid.Column="2" Classes="Section" Text="LAST COMMIT" />
+                        </hub:TableHeader>
+                        <ListBox Name="BranchList" Classes="Plain" ItemsSource="{Binding Branches}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:BranchRowViewModel">
-                                    <Grid ColumnDefinitions="*,96,*,270" Margin="4,3">
+                                    <hub:TableRow Margin="4,3">
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto" HorizontalAlignment="Left">
-                                                <TextBlock Classes="Mono" FontSize="12.5" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" MaxWidth="260"
-                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                <Border Grid.Column="1" Classes="Pill good" Margin="6,0,0,0" IsVisible="{Binding IsCurrent}"><TextBlock Text="current" /></Border>
-                                                <Border Grid.Column="2" Classes="Pill" Margin="6,0,0,0" IsVisible="{Binding IsDefault}"><TextBlock Text="default" /></Border>
-                                                <Border Grid.Column="3" Classes="Pill" Margin="6,0,0,0" IsVisible="{Binding IsMerged}" ToolTip.Tip="{Binding MergedTip}"><TextBlock Text="merged" /></Border>
-                                            </Grid>
+                                            <WrapPanel>
+                                                <TextBlock Classes="Mono" FontSize="12.5" Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <Border Classes="Pill good" Margin="0,0,6,0" IsVisible="{Binding IsCurrent}"><TextBlock Text="current" /></Border>
+                                                <Border Classes="Pill" Margin="0,0,6,0" IsVisible="{Binding IsDefault}"><TextBlock Text="default" /></Border>
+                                                <Border Classes="Pill" Margin="0,0,6,0" IsVisible="{Binding IsMerged}" ToolTip.Tip="{Binding MergedTip}"><TextBlock Text="merged" /></Border>
+                                            </WrapPanel>
                                             <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding UpstreamText}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <Border Grid.Column="1" Classes="Pill" Classes.info="{Binding IsBehind}" Classes.warn="{Binding Branch.UpstreamGone}"
@@ -141,7 +145,7 @@
                                             <Button Classes="Small" Command="{Binding $parent[ListBox].((vm:GitReposViewModel)DataContext).CopyTextCommand}" CommandParameter="{Binding Branch.LocalName}"
                                                     ToolTip.Tip="Copy the branch's name">Copy</Button>
                                         </StackPanel>
-                                    </Grid>
+                                    </hub:TableRow>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

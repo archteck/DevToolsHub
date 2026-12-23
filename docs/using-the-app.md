@@ -20,6 +20,8 @@
 - Messages show in a status line under the tool, never on top of its buttons. An error stays until you dismiss it, and **Messages** lists what the tools said since the app opened, to copy or clear.
 - **Cancel** (or **Esc**) stops a scan of the workspace, or a search for package versions, that takes too long.
 - **Drag the gap between two panes** to resize them; the sizes are remembered. Double-click the gap to go back to the original ones.
+- **Drag the line between two column titles** of a table to make a column wider or narrower; the widths are remembered. Double-click the line to fit the column to its text, and right-click the titles to fit every column or go back to the original widths. When the table is wider than its pane it scrolls sideways, and the name of each row stays in view.
+- A text cut with "..." shows whole when you **point at it**.
 - JSON, SQL, XML, YAML and C# show in colours. **Ctrl+F** searches in the text, and **Ctrl+Tab** leaves the editor.
 - **Ctrl+K** jumps to the search box; type part of a tool's name or a keyword (`jwt`, `data uri`, `random`) and press **Enter** to open the best match, the first under *Results* (a tool with that name comes before one that only mentions it).
 - The **star** next to a tool's name puts it in *Favourites*, at the top of the side bar and on the home page.

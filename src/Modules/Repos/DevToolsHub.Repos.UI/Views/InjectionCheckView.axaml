@@ -77,11 +77,11 @@
                             </DropDownButton.Flyout>
                         </DropDownButton>
                     </Grid>
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,120,150" Margin="12,0,12,6">
+                    <hub:TableHeader DockPanel.Dock="Top" Key="Injection" Pinned="1" Columns="*:260,auto:84-160,auto:110-240" List="{Binding #ServiceList}" Margin="0,0,0,6">
                         <TextBlock Classes="Section" Text="SERVICE" />
                         <TextBlock Grid.Column="1" Classes="Section" Text="LIFETIME" />
                         <TextBlock Grid.Column="2" Classes="Section" Text="STATE" />
-                    </Grid>
+                    </hub:TableHeader>
                     <Expander DockPanel.Dock="Bottom" Margin="4,8,4,2" HorizontalAlignment="Stretch" IsVisible="{Binding HasNotices}" Header="{Binding NoticesTitle}">
                         <ScrollViewer MaxHeight="180">
                             <ItemsControl ItemsSource="{Binding Notices}">
@@ -93,12 +93,12 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </Expander>
-                    <ListBox Classes="Plain" ItemsSource="{Binding Services}" SelectedItem="{Binding Selected}">
+                    <ListBox Name="ServiceList" Classes="Plain" ItemsSource="{Binding Services}" SelectedItem="{Binding Selected}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:InjectionRowViewModel">
-                                <Grid ColumnDefinitions="*,120,150" Margin="4,3">
+                                <hub:TableRow Margin="4,3">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <TextBlock Classes="Mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                        <TextBlock Classes="Mono" Text="{Binding Name, Converter={x:Static hub:Breaks.AtWords}}" TextWrapping="Wrap" />
                                         <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Classes="Hint" Text="{Binding Lifetime}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -108,7 +108,7 @@
                                             Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}">
                                         <TextBlock Text="{Binding StateText}" ToolTip.Tip="{Binding Explanation}" />
                                     </Border>
-                                </Grid>
+                                </hub:TableRow>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

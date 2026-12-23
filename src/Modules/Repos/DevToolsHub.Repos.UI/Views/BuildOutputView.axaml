@@ -37,18 +37,24 @@
                 </Grid>
                 <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="6,8,6,0" Text="{Binding KeptText}" TextWrapping="Wrap"
                            IsVisible="{Binding KeptText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <ListBox Classes="Plain" ItemsSource="{Binding Folders}">
+                <hub:TableHeader DockPanel.Dock="Top" Key="BuildOutput" Columns="*:280,auto:80-140,auto:80-160,auto:90-200" List="{Binding #FolderList}" Margin="0,0,0,6">
+                    <TextBlock Classes="Section" Text="FOLDER" />
+                    <TextBlock Grid.Column="1" Classes="Section" HorizontalAlignment="Right" Text="SIZE" />
+                    <TextBlock Grid.Column="2" Classes="Section" HorizontalAlignment="Right" Text="FILES" />
+                    <TextBlock Grid.Column="3" Classes="Section" HorizontalAlignment="Right" Text="LAST BUILD" />
+                </hub:TableHeader>
+                <ListBox Name="FolderList" Classes="Plain" ItemsSource="{Binding Folders}">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:BuildFolderRowViewModel">
-                            <Grid ColumnDefinitions="*,110,110,130">
+                            <hub:TableRow>
                                 <CheckBox IsChecked="{Binding IsSelected}" MinHeight="0">
-                                    <TextBlock Classes="Mono" Text="{Binding RelativePath}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Mono" Text="{Binding RelativePath, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                 </CheckBox>
                                 <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding SizeText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="2" Classes="Hint" Text="{Binding FilesText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="3" Classes="Hint" Text="{Binding AgeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                            ToolTip.Tip="The last build that wrote to it" />
-                            </Grid>
+                            </hub:TableRow>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
