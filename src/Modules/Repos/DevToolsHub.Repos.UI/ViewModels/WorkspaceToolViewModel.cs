@@ -12,7 +12,12 @@ namespace DevToolsHub.Repos.UI.ViewModels;
 public abstract partial class WorkspaceToolViewModel : ObservableObject, IDisposable
 {
     private bool _started;
+    private bool _closed;
     private CancellationTokenSource? _scan;
+    private ToolTarget? _target;
+
+    // A folder outside the workspace that another tool asked to see: only this one goes there.
+    private string? _visited;
 
     protected WorkspaceToolViewModel(IToolHost host)
     {
@@ -46,6 +51,7 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
     {
         if (_started)
         {
+            OnShownAgain();
             return;
         }
 
@@ -55,6 +61,40 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
             await ScanAsync().ConfigureAwait(true);
         }
     }
+
+    /// <summary>The tool is on screen again, with what its last scan found.</summary>
+    protected virtual void OnShownAgain()
+    {
+    }
+
+    /// <summary>
+    /// For a tool that others open at what they found: shows the target now, or when a scan has it. The folder changes, only
+    /// in this tool, when the target isn't in it.
+    /// </summary>
+    protected async Task ShowTargetAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _target = target;
+        if (string.IsNullOrWhiteSpace(Folder) || !Workspace.IsIn(target.Folder, Folder))
+        {
+            _scan?.Cancel();
+            Folder = _visited = target.Folder;
+        }
+        else if (HasScanned && !IsBusy && TryShow(target))
+        {
+            _target = null;
+            return;
+        }
+
+        // The first scan, or the one in progress, shows it when it ends.
+        if (_started && !IsBusy)
+        {
+            await ScanAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Goes to what another tool asked for. False when the last scan doesn't have it.</summary>
+    protected virtual bool TryShow(ToolTarget target) => false;
 
     [RelayCommand]
     private async Task BrowseAsync()
@@ -75,6 +115,7 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
         }
 
         var folder = Folder?.Trim().Trim('"');
+        var wanted = _target;
         if (string.IsNullOrEmpty(folder))
         {
             Summary = "Pick the folder that holds your repositories.";
@@ -83,13 +124,18 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
 
         if (!Directory.Exists(folder))
         {
+            _target = null;
             Summary = $"{folder} doesn't exist.";
             return;
         }
 
         folder = Path.GetFullPath(folder);
         Folder = folder;
-        Host.Workspace.SetFolder(folder);
+        if (!Workspace.SamePath(folder, _visited))
+        {
+            Host.Workspace.SetFolder(folder);
+        }
+
         IsBusy = true;
         IsScanning = true;
         _scan = new CancellationTokenSource();
@@ -98,6 +144,14 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
             await ScanCoreAsync(folder, _scan.Token).ConfigureAwait(true);
             HasScanned = true;
             OnScanned();
+            if (_target is { } target && Workspace.IsIn(target.Folder, folder))
+            {
+                wanted = target;
+                if (!TryShow(target) && target.Item is not null)
+                {
+                    Host.Notifier.ShowInfo("It isn't there any more: this is what there is now.");
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -115,6 +169,17 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
             IsScanning = false;
             IsBusy = false;
         }
+
+        // Another folder was asked for while this one was being read.
+        var again = _target is not null && _target != wanted && !_closed;
+        if (again)
+        {
+            await ScanAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            _target = null;
+        }
     }
 
     /// <summary>The tool was closed: a scan still running stops, and lets go of its token by itself.</summary>
@@ -128,6 +193,7 @@ public abstract partial class WorkspaceToolViewModel : ObservableObject, IDispos
     {
         if (disposing)
         {
+            _closed = true;
             _scan?.Cancel();
         }
     }

@@ -122,7 +122,7 @@ public sealed class MatrixRowViewModel(SettingRow row, bool showSecrets, Setting
 /// Every appsettings file of a project side by side, with what its code reads and the Azure DevOps Library pasted next
 /// to them.
 /// </summary>
-public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, IHasExample
+public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, IHasExample, IShowsTarget
 {
     private const string BaseFile = "appsettings.json";
 
@@ -146,7 +146,7 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         _secretsRoot = secretsRoot ?? SecretsRoot();
     }
 
-    private static string? SecretsRoot()
+    public static string? SecretsRoot()
     {
         try
         {
@@ -331,6 +331,29 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
 
         Summary = Projects.Count == 0 ? $"No {BaseFile} under {folder}." : $"{SolutionRowViewModel.Plural(Projects.Count, "project")} with an {BaseFile}.";
         Selected = Projects.FirstOrDefault(p => p.Path == previous) ?? Projects.FirstOrDefault();
+    }
+
+    /// <summary>The item is an appsettings.json, and the part a key in its table.</summary>
+    public Task ShowAsync(ToolTarget target) => ShowTargetAsync(target);
+
+    protected override bool TryShow(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (Projects.FirstOrDefault(p => Workspace.SamePath(p.Path, target.Item)) is not { } project)
+        {
+            return false;
+        }
+
+        OnlyProblems = OnlyUnread = OnlyDifferent = false;
+        FilterText = target.Part ?? string.Empty;
+        if (Selected == project)
+        {
+            // The files may have changed since.
+            OnSelectedChanged(project);
+        }
+
+        Selected = project;
+        return true;
     }
 
     private void LoadFiles(string path)

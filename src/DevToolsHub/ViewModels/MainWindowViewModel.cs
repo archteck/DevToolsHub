@@ -19,6 +19,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     private const int MaxMessages = 100;
     public const string ResultsHeader = "Results";
 
+    /// <summary>Kept as the last tool when the solution page was the last thing open.</summary>
+    private const string SolutionPage = "solution";
+
     private readonly HubSettingsStore _settingsStore;
     private readonly IUpdateService _updates;
     private readonly ShellSettings _settings;
@@ -33,7 +36,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     private IReadOnlyList<string>? _pendingFiles;
 
     /// <summary>The host given to modules; set by the app once the window exists.</summary>
-    public IToolHost? Host { get; set; }
+    public IToolHost? Host
+    {
+        get;
+        set
+        {
+            field = value;
+            Solution.Host = value;
+        }
+    }
 
     public MainWindowViewModel(IReadOnlyList<IToolModule> modules, HubSettingsStore settingsStore, IUpdateService updates)
     {
@@ -54,6 +65,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             OnPropertyChanged(nameof(HasWorkspace));
         };
         Home = new HomeViewModel(Workspace, settingsStore);
+        Solution = new SolutionViewModel(Workspace, settingsStore, _settings.Solution, solution =>
+        {
+            _settings.Solution = solution;
+            _settingsStore.SaveShell(_settings);
+        });
         _everyTool = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)
@@ -112,6 +128,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
 
     /// <summary>How the workspace is: the numbers and repositories at the top of the home page.</summary>
     public HomeViewModel Home { get; }
+
+    /// <summary>One solution, with what the tools find in it.</summary>
+    public SolutionViewModel Solution { get; }
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasCurrentTool))]
+    private bool _isSolution;
+
+    /// <summary>The open tool was opened from the solution page: a button goes back to it.</summary>
+    [ObservableProperty]
+    private bool _cameFromSolution;
+
+    [RelayCommand]
+    private void GoSolution()
+    {
+        LeaveTool("Solution");
+        IsSolution = true;
+        _settings.LastToolId = SolutionPage;
+        _settingsStore.SaveShell(_settings);
+        RefreshRecent();
+    }
+
+    /// <summary>No tool is open: one of the pages of the shell shows.</summary>
+    private void LeaveTool(string title)
+    {
+        IsHome = IsSettings = IsSolution = CameFromSolution = false;
+        CurrentTool = null;
+        SelectedEntry = null;
+        SelectedTool = null;
+        CurrentTitle = title;
+        ClearSuggestions();
+        OnPropertyChanged(nameof(HasExample));
+    }
 
     /// <summary>The tools with a star, to open from the home page.</summary>
     public ObservableCollection<ToolItemViewModel> Favorites { get; } = [];
@@ -222,20 +270,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         }
 
         Home.SetTools(_allTools);
+        Solution.SetTools(_allTools);
         OnPropertyChanged(nameof(AllToolsText));
     }
 
     [RelayCommand]
     private void GoHome()
     {
-        IsSettings = false;
+        LeaveTool("DevToolsHub");
         IsHome = true;
-        CurrentTool = null;
-        SelectedEntry = null;
-        SelectedTool = null;
-        CurrentTitle = "DevToolsHub";
-        ClearSuggestions();
-        OnPropertyChanged(nameof(HasExample));
         _settings.LastToolId = null;
         _settingsStore.SaveShell(_settings);
         RefreshRecent();
@@ -254,14 +297,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     [RelayCommand]
     private void GoSettings()
     {
-        IsHome = false;
+        LeaveTool("Settings");
         IsSettings = true;
-        CurrentTool = null;
-        SelectedEntry = null;
-        SelectedTool = null;
-        CurrentTitle = "Settings";
-        ClearSuggestions();
-        OnPropertyChanged(nameof(HasExample));
         OnPropertyChanged(nameof(EnabledSummary));
     }
 
@@ -445,7 +482,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     [ObservableProperty]
     private bool _isStatusError;
 
-    public bool HasCurrentTool => CurrentTool is not null && !IsHome && !IsSettings;
+    public bool HasCurrentTool => CurrentTool is not null && !IsHome && !IsSettings && !IsSolution;
 
     public bool HasNoResults => Tools.Count == 0;
 
@@ -471,6 +508,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
         if (_allTools.FirstOrDefault(t => t.Id == _settings.LastToolId) is { } tool)
         {
             SelectedTool = tool;
+        }
+        else if (_settings.LastToolId == SolutionPage && Solution.HasSolution)
+        {
+            GoSolution();
         }
         else
         {
@@ -516,8 +557,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             CloseSearch();
         }
 
-        IsHome = false;
-        IsSettings = false;
+        IsHome = IsSettings = IsSolution = CameFromSolution = false;
         if (_settings.CollapsedGroups.Contains(value.GroupTitle) && !value.IsFavorite)
         {
             // Opening a tool of a folded group (from Recent, search, paste anything) opens the group.
@@ -594,11 +634,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     public async Task OpenAsync(ToolTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
+        var back = IsSolution || CameFromSolution;
         if (!OpenById(target.ToolId))
         {
             return;
         }
 
+        CameFromSolution = back;
         if (CurrentTool is IShowsTarget shows)
         {
             await shows.ShowAsync(target);
@@ -968,6 +1010,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     public void CloseTools()
     {
         Home.Dispose();
+        Solution.Dispose();
         foreach (var id in _openTools.Keys.ToList())
         {
             Release(id);
@@ -1005,7 +1048,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             return;
         }
 
-        GoHome();
+        if (CameFromSolution)
+        {
+            GoSolution();
+        }
+        else
+        {
+            GoHome();
+        }
+
         Release(tool.Id);
         RefreshMemory();
         ShowInfo($"Closed {tool.Title}.");

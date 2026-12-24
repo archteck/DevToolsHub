@@ -25,6 +25,9 @@ public sealed class ShellSettings
     /// <summary>The folder of repositories that the scanning tools share.</summary>
     public string? WorkspaceFolder { get; set; }
 
+    /// <summary>The solution of the solution page: its .slnx, .sln or .slnf.</summary>
+    public string? Solution { get; set; }
+
     /// <summary>Side bar groups folded away, by title.</summary>
     public List<string> CollapsedGroups { get; set; } = [];
 

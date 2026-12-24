@@ -7,6 +7,7 @@
 - **Paste anything** (**Ctrl+Shift+V**, anywhere in the app): copy a JWT, JSON, an EF Core log, SQL, a connection string, a cron expression, a GUID, a timestamp, PEM, Base64, XML, a .NET stack trace or a `web.config` transform, and the tool for it opens with it pasted in. The other tools that fit are offered under the title. A copied file path opens the file.
 - **Drop a file anywhere** on the window to open it in the tool for it: `appsettings*.json` (an environment file brings its base along), `web.config` and its transforms, `.dll`/`.exe`, certificates, `.http`, `.sql`, `.csproj` and other XML, any text file. Drop **two files** to compare them, a **folder with logs** to read them as one, or a **published folder** to see its assemblies.
 - **Home** (click the logo): your favourites, your recent tools and what the workspace needs: repositories with changes not committed or behind their remote, projects on a .NET out of support, and vulnerable packages. A click on a number opens the tool for it. It only reads what is on the disk: *Behind the remote* is as of the last fetch, and *Vulnerable packages* as of the last time you opened NuGet packages. **All tools**, at the bottom, says what each one does. The app opens on it the first time.
+- **Solution** (in the side bar, under the workspace): one page with what the tools find in a solution. [More below](#one-solution).
 - **Try an example** (above most small tools) fills the tool with a made-up sample, so you can see what it does before you paste your own.
 - **Workspace**: the folder that holds your repositories, picked once in the side bar or with the folder button at the top of any tool that scans it (click it to type, paste or browse for another). EF Core migrations, User secrets, NuGet packages, .NET SDKs, `.http` files and the repository tools all use it; picking a folder in any of them changes it for all. File and folder pickers (Test coverage's solution, the API client's OpenAPI file and output folder, appsettings, `web.config`...) open in it.
 - **Close a tool** with the **✕** next to its title, or **Ctrl+W**: it asks first if it has unsaved work, lets go of its memory, files and processes, and the home page shows. Opening it again starts it fresh.
@@ -34,6 +35,29 @@
 ![Settings: turning off the tools you don't use](images/settings.png)
 
 A module that came from an app reads that app's settings the first time (and leaves its file alone), so the folders you had picked are still there.
+
+## One solution
+
+![A solution, with what the tools find in it](images/solution.png)
+
+Open a `.slnx`, `.sln` or `.slnf` from the side bar, and one page shows what eight of the tools find in its projects, worst first. The tools stay where they are, and work as before: the page only puts them together.
+
+| Check | What it shows |
+|---|---|
+| EF Core migrations | What the migrations new since the main branch, or not committed, delete, change or block. Without git, the newest of each `DbContext` |
+| Forgotten secrets | Passwords and keys in the files of its projects |
+| NuGet packages | The vulnerable packages of the last check of that tool, without the ones you updated since |
+| Dependency injection | Services nobody registered, and scoped ones that singletons keep |
+| Endpoint map | Endpoints with no authorization defined, or where the code doesn't settle it |
+| Settings matrix | Settings the code reads, or other environments set, and a file lacks |
+| Test coverage | The tests that failed in its last run |
+| Project inventory | Projects on a .NET out of support, or about to be |
+
+- **Fix first** has what fails, loses data or lets someone in; **Worth a look** has what may be right, and only you can tell. Pick a check or a project on the left to see only its own.
+- Click a line to see why, then **Open in** its tool, which opens at that very problem; **Back to** the solution, or **Alt+Left**, returns. **Open code** goes to the line in your editor.
+- **Fine as it is** leaves a secret, a service or an endpoint out until it changes, here and in its tool.
+- The page only reads files and git: it doesn't build, run or change anything, and connects to nothing. That is why packages and tests show what their tools found last, with a button to go there.
+- It reads again by itself when a file changed since, each time you come back to it, or with **F5**. Tools you turned off aren't checked. A solution of 80 projects and 1.2 million lines took about ten seconds on a small machine; the quick checks show first.
 
 ## From the command line
 

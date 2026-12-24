@@ -54,20 +54,26 @@ public static class InjectionCheck
     public static InjectionScan Scan(string root, CancellationToken cancellationToken = default)
     {
         var projects = EndpointProject.Find(root, cancellationToken, out var legacy);
-        var hosts = projects.Where(p => !p.IsTest && p.HasEntryPoint).ToList();
+        return new InjectionScan(Scan(projects, projects, cancellationToken), legacy);
+    }
+
+    /// <param name="wanted">The ones among <paramref name="projects"/> whose apps are checked: the rest are only read for them.</param>
+    internal static IReadOnlyList<InjectionApp> Scan(IReadOnlyList<EndpointProject> projects, IReadOnlyCollection<EndpointProject> wanted, CancellationToken cancellationToken, bool onlyProblems = false)
+    {
+        var hosts = wanted.Where(p => !p.IsTest && p.HasEntryPoint).ToList();
         var closures = hosts.ToDictionary(p => p, p => p.Closure(projects));
         var apps = new List<InjectionApp>();
         foreach (var host in hosts)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var shared = hosts.Where(h => h != host && h.IsBrowser != host.IsBrowser).SelectMany(h => closures[h]).ToHashSet();
-            if (new InjectionAnalysis(host, closures[host], shared, cancellationToken).Run() is { } app)
+            if (new InjectionAnalysis(host, closures[host], shared, cancellationToken).Run(onlyProblems) is { } app)
             {
                 apps.Add(app);
             }
         }
 
-        return new InjectionScan([.. apps.OrderBy(a => a.ProjectPath, StringComparer.OrdinalIgnoreCase)], legacy);
+        return [.. apps.OrderBy(a => a.ProjectPath, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>The services as CSV (Excel opens it).</summary>

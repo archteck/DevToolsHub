@@ -31,6 +31,8 @@ Some tools drive the .NET tooling on your machine (the .NET SDK, `dotnet ef`, Ki
 | [Generate](docs/generate.md) | [Password generator](docs/generate.md#password-generator), [GUIDs](docs/generate.md#guids), [Hashes and checksums](docs/generate.md#hashes-and-checksums), [Test data and lorem ipsum](docs/generate.md#test-data-and-lorem-ipsum) |
 | [Text](docs/text.md) | [JSON formatter](docs/text.md#json-formatter), [JSON ⇄ YAML](docs/text.md#json--yaml), [Regex tester](docs/text.md#regex-tester), [Compare texts](docs/text.md#compare-texts), [Cron expressions](docs/text.md#cron-expressions), [XML and XPath](docs/text.md#xml-and-xpath), [Text and lists](docs/text.md#text-and-lists) |
 
+[One solution](docs/using-the-app.md#one-solution) puts what eight of them find in a solution on a single page, worst first, and opens each tool at the problem.
+
 Start with [Using the app](docs/using-the-app.md): paste anything, drop a file anywhere, the workspace folder, search, favourites, settings and the command line.
 
 ## More

@@ -34,7 +34,7 @@ ICONS = {
     "Update": "arrow_download", "Refresh": "arrow_clockwise", "ThemeSystem": "dark_theme", "ThemeLight": "weather_sunny", "ThemeDark": "weather_moon",
     "Collapse": "panel_left_contract", "Expand": "panel_left_expand", "Star": "star", "StarFilled": "star_filled", "Close": "dismiss",
     "ChevronDown": "chevron_down", "ChevronRight": "chevron_right", "Example": "lightbulb", "Info": "info", "Warning": "warning",
-    "Done": "checkmark_circle", "Apps": "apps", "Enter": "arrow_enter_left",
+    "Done": "checkmark_circle", "Apps": "apps", "Enter": "arrow_enter_left", "Solution": "app_folder", "Back": "arrow_left",
     "Copy": "copy", "Copied": "checkmark", "Swap": "arrow_swap", "Add": "add", "Remove": "delete", "Lock": "lock_closed", "Server": "server",
 }
 

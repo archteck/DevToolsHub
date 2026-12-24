@@ -51,6 +51,20 @@ public sealed class Workspace(string? folder = null, Action<string?>? saved = nu
         return string.Equals(a, b, comparison);
     }
 
+    /// <summary>True when <paramref name="path"/> is the folder or something in it.</summary>
+    public static bool IsIn(string? path, string? folder)
+    {
+        path = Normalize(path);
+        folder = Normalize(folder);
+        if (path is null || folder is null)
+        {
+            return false;
+        }
+
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return SamePath(path, folder) || path.StartsWith(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, comparison);
+    }
+
     private static string? Normalize(string? folder)
     {
         if (string.IsNullOrWhiteSpace(folder))

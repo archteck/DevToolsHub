@@ -83,7 +83,7 @@ public sealed class ProjectRowViewModel(ProjectInfo project, string root, DateOn
 }
 
 /// <summary>Every .NET project in the workspace: framework and its support, SDK, references and packages.</summary>
-public sealed partial class ProjectInventoryViewModel(IToolHost host, TimeProvider clock) : WorkspaceToolViewModel(host)
+public sealed partial class ProjectInventoryViewModel(IToolHost host, TimeProvider clock) : WorkspaceToolViewModel(host), IShowsTarget
 {
     private List<ProjectRowViewModel> _all = [];
     private string? _root;
@@ -141,6 +141,28 @@ public sealed partial class ProjectInventoryViewModel(IToolHost host, TimeProvid
         Summary = _all.Count == 0
             ? $"No .csproj, .fsproj or .vbproj under {folder}."
             : $"{_all.Count} projects in {repos} repositories · {old} on a framework out of support · {soon} ending within six months.";
+    }
+
+    /// <summary>The item is a framework: its projects show.</summary>
+    public Task ShowAsync(ToolTarget target) => ShowTargetAsync(target);
+
+    protected override bool TryShow(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (FrameworkChips.FirstOrDefault(c => c.Moniker.Equals(target.Item, StringComparison.OrdinalIgnoreCase)) is not { } wanted)
+        {
+            return false;
+        }
+
+        FilterText = string.Empty;
+        HideTests = OnlyNeedingWork = false;
+        foreach (var chip in FrameworkChips)
+        {
+            chip.IsSelected = chip == wanted;
+        }
+
+        ApplyFilter();
+        return true;
     }
 
     [RelayCommand]

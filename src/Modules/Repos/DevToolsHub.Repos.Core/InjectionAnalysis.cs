@@ -40,7 +40,7 @@ internal sealed partial class InjectionAnalysis
     }
 
     /// <summary>Null when the project doesn't use dependency injection.</summary>
-    public InjectionApp? Run()
+    public InjectionApp? Run(bool onlyProblems = false)
     {
         _setup.Run();
         _consumers.Run();
@@ -56,7 +56,7 @@ internal sealed partial class InjectionAnalysis
 
         CheckFactories();
         AddNotices();
-        return new InjectionApp(_host.Name, _host.Path, [.. Problems(), .. Registered()], [.. _notices]);
+        return new InjectionApp(_host.Name, _host.Path, [.. Problems(), .. onlyProblems ? [] : Registered()], [.. _notices]);
     }
 
     // ------------------------------------------------------------ is it there?

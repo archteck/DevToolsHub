@@ -143,6 +143,18 @@ public partial class CollectorViewModel
             View = CoverageView.FailedTests;
         }
 
+        if (ran.Count > 0)
+        {
+            new LastTestRuns(_host.Settings).Save(new LastTestRun
+            {
+                Solution = solution,
+                RanAt = DateTimeOffset.Now,
+                Passed = ran.Sum(p => p.Tests!.Passed),
+                Failed = failed,
+                Failures = [.. ran.SelectMany(p => p.Tests!.Failures.Select(f => new LastFailedTest { Name = f.Name, Project = p.FullPath ?? string.Empty, File = f.File, Line = f.Line ?? 0 })).Take(LastTestRuns.MostFailures)],
+            });
+        }
+
         await ShowChangesAsync(solution, covered, cancellationToken);
     }
 

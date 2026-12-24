@@ -19,7 +19,7 @@ public sealed class AppSettings
 
 /// <summary>
 /// What the last finished check of a folder found: the home page shows it with its date, so it says how things were
-/// without going on the network by itself. Only counts, no package names.
+/// without going on the network by itself, and the solution page which packages to update.
 /// </summary>
 public sealed class PackageCheckResult
 {
@@ -35,6 +35,26 @@ public sealed class PackageCheckResult
 
     /// <summary>Packages no feed answered for: with some, "none vulnerable" isn't the whole story.</summary>
     public int NotChecked { get; set; }
+
+    /// <summary>The vulnerable ones. Null in a check of a version that only kept how many.</summary>
+    public List<FoundVulnerability>? Found { get; set; }
+}
+
+/// <summary>A vulnerable package of the last check, and the projects that have it.</summary>
+public sealed class FoundVulnerability
+{
+    public string Id { get; set; } = string.Empty;
+
+    public string Version { get; set; } = string.Empty;
+
+    /// <summary>High, Critical...</summary>
+    public string Severity { get; set; } = string.Empty;
+
+    /// <summary>The package that brings it, when no project asks for it.</summary>
+    public string? ComesWith { get; set; }
+
+    /// <summary>The project files, in full.</summary>
+    public List<string> Projects { get; set; } = [];
 }
 
 [JsonSerializable(typeof(AppSettings))]

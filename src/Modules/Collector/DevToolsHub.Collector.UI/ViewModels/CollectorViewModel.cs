@@ -15,7 +15,7 @@ public sealed record CoverageProblem(ProjectModel Project, string Text, IReadOnl
     public bool CanAdd => Packages.Count > 0 && Project.FullPath is not null;
 }
 
-public partial class CollectorViewModel : ViewModelBase, IDisposable
+public partial class CollectorViewModel : ViewModelBase, IDisposable, IShowsTarget
 {
     private static readonly FileFilter[] s_solutionFiles = [new("Solution files", ["*.sln", "*.slnx"])];
     private readonly IToolHost _host;
@@ -284,6 +284,36 @@ public partial class CollectorViewModel : ViewModelBase, IDisposable
         {
             // Reopening the last solution is a convenience only.
         }
+    }
+
+    /// <summary>The item is a solution: it is loaded, unless it is the one here.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Item is not { } solution)
+        {
+            return;
+        }
+
+        // Instead of the last one, when the tool opens for this.
+        if (!_initialized)
+        {
+            _initialized = true;
+            LoadRecentSolutions();
+        }
+
+        if (Workspace.SamePath(SolutionPath, solution) && CurrentSolution is not null)
+        {
+            return;
+        }
+
+        if (IsBusy)
+        {
+            _host.Notifier.ShowInfo("The tests of another solution are running: stop them, or open this one when they end.");
+            return;
+        }
+
+        await LoadSolutionAsync(solution);
     }
 
     /// <summary>Loads a .sln/.slnx dropped on the window.</summary>

@@ -93,14 +93,11 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
     /// </summary>
     public static IReadOnlyList<string> Targets(string repository, CancellationToken cancellationToken = default)
     {
-        var solutions = FolderWalker.Files(repository, IsSolution, cancellationToken: cancellationToken).ToList();
-        var converted = solutions.Where(s => HasExtension(s, ".slnx")).Select(s => Path.ChangeExtension(s, null)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        solutions.RemoveAll(s => HasExtension(s, ".sln") && converted.Contains(Path.ChangeExtension(s, null)));
-        var targets = solutions.Count > 0 ? solutions : [.. FolderWalker.Files(repository, ProjectInventory.IsProjectFile, cancellationToken: cancellationToken)];
-        return [.. targets.OrderBy(t => HasExtension(t, ".slnf")).ThenBy(t => t.Count(c => c == Path.DirectorySeparatorChar)).ThenBy(t => t, StringComparer.OrdinalIgnoreCase)];
+        var solutions = SolutionProjects.In(repository, cancellationToken);
+        return solutions.Count > 0 ? solutions
+            : [.. FolderWalker.Files(repository, ProjectInventory.IsProjectFile, cancellationToken: cancellationToken)
+                .OrderBy(t => t.Count(c => c == Path.DirectorySeparatorChar)).ThenBy(t => t, StringComparer.OrdinalIgnoreCase)];
     }
-
-    private static bool IsSolution(string name) => HasExtension(name, ".slnx") || HasExtension(name, ".sln") || HasExtension(name, ".slnf");
 
     private static bool HasExtension(string path, string extension) => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
@@ -400,7 +397,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
             }
 
             var platform = UsesTestingPlatform(_folder);
-            string[] target = platform ? [IsSolution(Target) ? "--solution" : "--project", Target] : [Target];
+            string[] target = platform ? [SolutionProjects.IsSolution(Target) ? "--solution" : "--project", Target] : [Target];
             var test = await DotnetAsync(["test", .. target, _built ? "--no-build" : "--no-restore", "-c", request.Configuration]).ConfigureAwait(false);
             if (test.CouldNotRun)
             {

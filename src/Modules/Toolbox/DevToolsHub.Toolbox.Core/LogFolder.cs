@@ -17,9 +17,15 @@ public static partial class LogFolder
     /// <summary>The log files of the folder itself (not of the ones in it), the newest day first.</summary>
     public static IReadOnlyList<LogFile> List(string folder) =>
         [.. new DirectoryInfo(folder).EnumerateFiles()
-            .Where(f => s_extensions.Contains(f.Extension) && f.Length > 0)
+            .Where(f => s_extensions.Contains(f.Extension) && f.Length > 0 && !IsSettings(f.Name))
             .Select(Of)
             .OrderByDescending(f => f.Day).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>What an app has next to its logs: the day it was deployed isn't the day of a log.</summary>
+    private static bool IsSettings(string name) =>
+        name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+        && (name.StartsWith("appsettings.", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase));
 
     public static LogFile Of(string path) => Of(new FileInfo(path));
 

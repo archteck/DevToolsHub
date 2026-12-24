@@ -207,6 +207,33 @@ public sealed partial class PackageRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(NeedsAttention));
     }
 
+    /// <summary>What to keep of the vulnerable versions of this package, one for each.</summary>
+    public IEnumerable<FoundVulnerability> Vulnerable()
+    {
+        if (IsInside)
+        {
+            return Inside.GroupBy(i => i.Package.Version.ToString(), StringComparer.OrdinalIgnoreCase).Select(g => new FoundVulnerability
+            {
+                Id = Id,
+                Version = g.Key,
+                Severity = g.SelectMany(i => i.Vulnerabilities).MaxBy(v => v.Severity)!.SeverityText,
+                ComesWith = g.First().Package.Path[0],
+                Projects = [.. g.Select(i => i.Package.Project.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)],
+            });
+        }
+
+        return Usages.Where(u => u.Slot?.Version is not null).GroupBy(u => u.Slot!.Version!)
+            .Select(g => (g.Key, Worst: (Info?.Find(g.Key)?.Vulnerabilities ?? []).MaxBy(v => v.Severity), Usages: g))
+            .Where(v => v.Worst is not null)
+            .Select(v => new FoundVulnerability
+            {
+                Id = Id,
+                Version = v.Key.ToString(),
+                Severity = v.Worst!.SeverityText,
+                Projects = [.. v.Usages.Select(u => u.Project.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)],
+            });
+    }
+
     private void ShowInside()
     {
         var bringers = Inside.Select(i => i.Package.Path[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

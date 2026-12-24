@@ -26,15 +26,24 @@ public sealed class ReviewedFindings
 {
     private readonly ISettingsStore _settings;
     private readonly string _section;
-    private readonly Dictionary<string, DateOnly> _fine;
+    private Dictionary<string, DateOnly> _fine = [];
 
     public ReviewedFindings(ISettingsStore settings, string toolId)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
         _section = toolId + "-reviewed";
+        Read();
+    }
+
+    /// <summary>What is kept now: the solution page marks the findings of the tools too. True when it isn't what was read before.</summary>
+    public bool Read()
+    {
         // On Windows the same file can come with another case.
-        _fine = new(settings.Load(_section, ReviewedJsonContext.Default.ReviewedSettings)?.Fine ?? [], StringComparer.OrdinalIgnoreCase);
+        var now = new Dictionary<string, DateOnly>(_settings.Load(_section, ReviewedJsonContext.Default.ReviewedSettings)?.Fine ?? [], StringComparer.OrdinalIgnoreCase);
+        var changed = now.Count != _fine.Count || now.Any(f => Since(f.Key) != f.Value);
+        _fine = now;
+        return changed;
     }
 
     public DateOnly? Since(string key) => _fine.TryGetValue(key, out var day) ? day : null;
@@ -42,6 +51,7 @@ public sealed class ReviewedFindings
     public void Mark(IEnumerable<string> keys, bool fine)
     {
         ArgumentNullException.ThrowIfNull(keys);
+        Read();
         var today = DateOnly.FromDateTime(DateTime.Now);
         foreach (var key in keys)
         {
@@ -82,7 +92,7 @@ public abstract class ReviewedRow
 }
 
 /// <summary>A tool whose findings can be marked as fine: those leave the list and the counts, and have a list of their own.</summary>
-public abstract partial class ReviewingToolViewModel : WorkspaceToolViewModel
+public abstract partial class ReviewingToolViewModel : WorkspaceToolViewModel, IShowsTarget
 {
     private readonly ReviewedFindings _reviewed;
 
@@ -115,6 +125,41 @@ public abstract partial class ReviewingToolViewModel : WorkspaceToolViewModel
 
     protected abstract void PickRow(ReviewedRow? row);
 
+    /// <summary>Shows every row again, whatever the user had filtered.</summary>
+    protected abstract void ClearFilters();
+
+    /// <summary>Another page sends the user here to look at a finding: the item is its <see cref="ReviewedRow.ReviewKey"/>.</summary>
+    public Task ShowAsync(ToolTarget target) => ShowTargetAsync(target);
+
+    protected override bool TryShow(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ReadMarks();
+        ClearFilters();
+        if (Rows.FirstOrDefault(r => r.ReviewKey is { } key && key.Equals(target.Item, StringComparison.OrdinalIgnoreCase)) is not { } row)
+        {
+            ApplyFilter();
+            return false;
+        }
+
+        ShowFine = row.IsFine;
+        ApplyFilter();
+        ShowSummary();
+        PickRow(row);
+        return true;
+    }
+
+    /// <summary>What was marked on the solution page since this tool was last on screen.</summary>
+    protected override void OnShownAgain()
+    {
+        if (HasScanned && !IsBusy && _reviewed.Read())
+        {
+            ReadMarks();
+            ApplyFilter();
+            ShowSummary();
+        }
+    }
+
     protected string FineSummary => FineCount == 0 ? string.Empty : $" · {FineCount} marked as fine";
 
     partial void OnShowFineChanged(bool value) => ApplyFilter();
@@ -146,6 +191,7 @@ public abstract partial class ReviewingToolViewModel : WorkspaceToolViewModel
     /// <summary>After a scan, before the list is filtered.</summary>
     protected void ReadMarks()
     {
+        _reviewed.Read();
         foreach (var row in Rows)
         {
             row.FineSince = row.ReviewKey is { } key ? _reviewed.Since(key) : null;
