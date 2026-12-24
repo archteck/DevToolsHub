@@ -135,8 +135,10 @@ public sealed class HubV140Tests : IDisposable
         Assert.Equal("{\n  // Production\n  \"Books\": {\n    \"Db\": \"#{BooksDb}#\",\n    \"ApiKey\": \"\"\n  }\n}\n", await File.ReadAllTextAsync(file, Token));
         Assert.False(vm.IsAdding);
 
-        // In the file, and still without a value.
-        Assert.True(vm.Rows.Single(r => r.Key == "Books:ApiKey").HasProblem);
+        // In the file: an empty value is for the deployment to fill in, and Copy missing still has its name.
+        Assert.False(vm.Rows.Single(r => r.Key == "Books:ApiKey").HasProblem);
+        await vm.CopyVariablesCommand.ExecuteAsync(SettingsKeyStyle.Dot);
+        Assert.Contains("Books.ApiKey=", await host.Clipboard.GetTextAsync(), StringComparison.Ordinal);
         vm.AddMissingCommand.Execute(null);
         Assert.False(vm.IsAdding);
 

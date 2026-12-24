@@ -17,8 +17,11 @@ public enum SettingCellState
     /// <summary>Not in the environment's file: the base file's value is used.</summary>
     FromBase,
 
-    /// <summary>Empty, or a token (#{Name}#, $(Name), __Name__) nothing here fills in.</summary>
+    /// <summary>A token (#{Name}#, $(Name), __Name__) nothing here fills in, or empty with a Library that doesn't fill it.</summary>
     NeedsValue,
+
+    /// <summary>There with an empty value, and no Library to compare with: the deployment may fill it in.</summary>
+    Empty,
 
     /// <summary>Other environments set it, and neither this one nor the base file does.</summary>
     Missing,
@@ -34,6 +37,12 @@ public enum SettingCellState
 
     /// <summary>Only this machine sets it: user secrets or launchSettings.json.</summary>
     ThisMachine,
+
+    /// <summary>In the user secrets of this machine, and nothing is wrong with that.</summary>
+    UserSecret,
+
+    /// <summary>In the user secrets of this machine and in no file, though the code reads it: forgotten.</summary>
+    OnlyUserSecret,
 }
 
 /// <summary>What happens to the code when a setting has no value. In the order of what matters most.</summary>
@@ -60,7 +69,7 @@ public sealed record CodeSetting(string Key, SettingNeed Need)
 
 public sealed record SettingCell(SettingCellState State, string? Value)
 {
-    public bool IsProblem => State is SettingCellState.Missing or SettingCellState.NeedsValue or SettingCellState.Unused or SettingCellState.NotInFiles;
+    public bool IsProblem => State is SettingCellState.Missing or SettingCellState.NeedsValue or SettingCellState.Unused or SettingCellState.NotInFiles or SettingCellState.OnlyUserSecret;
 }
 
 /// <summary>One key with a cell per column.</summary>
@@ -69,7 +78,7 @@ public sealed record SettingRow(string Key, IReadOnlyList<SettingCell> Cells)
     public bool HasProblem => Cells.Any(c => c.IsProblem);
 
     /// <summary>True when the environments end up with more than one value.</summary>
-    public bool Differs => Cells.Where(c => c.Value is not null).Select(c => c.Value).Distinct(StringComparer.Ordinal).Skip(1).Any();
+    public bool Differs => Cells.Where(c => c.Value is not null && c.State is not (SettingCellState.UserSecret or SettingCellState.OnlyUserSecret)).Select(c => c.Value).Distinct(StringComparer.Ordinal).Skip(1).Any();
 }
 
 /// <summary>A file of settings: the base (<see cref="Environment"/> null) or an environment's.</summary>
@@ -88,11 +97,16 @@ public static partial class SettingsMatrix
 {
     public const string Secret = "(secret)";
 
+    public const string UserSecretsColumn = "User secrets";
+
     /// <param name="code">What the code reads: the settings no file has get a row of their own.</param>
     /// <param name="mayRead">Whether the code may read a key, for the Library's variables no file has.</param>
     /// <param name="thisMachine">The keys this machine sets for Development, outside the files.</param>
+    /// <param name="userSecrets">The user secrets of this machine: they get the last column, when there are any.</param>
+    /// <param name="isRead">Whether the code surely reads a key: one that is only in the user secrets is then forgotten.</param>
     public static SettingsMatrixResult Build(IReadOnlyList<SettingEntry> baseFile, IReadOnlyList<SettingsFile> environments, IReadOnlyList<SettingsLibrary> libraries,
-        IReadOnlyList<CodeSetting>? code = null, IReadOnlyCollection<string>? thisMachine = null, Func<string, bool>? mayRead = null)
+        IReadOnlyList<CodeSetting>? code = null, IReadOnlyCollection<string>? thisMachine = null, Func<string, bool>? mayRead = null,
+        IReadOnlyList<SettingEntry>? userSecrets = null, Func<string, bool>? isRead = null)
     {
         ArgumentNullException.ThrowIfNull(baseFile);
         ArgumentNullException.ThrowIfNull(environments);
@@ -103,6 +117,11 @@ public static partial class SettingsMatrix
         var columns = new List<string> { "Base" };
         columns.AddRange(files.Select(f => f.Name));
         columns.AddRange(groups.Select(g => g.Name + " Library"));
+        var secrets = Index(userSecrets ?? []);
+        if (secrets.Count > 0)
+        {
+            columns.Add(UserSecretsColumn);
+        }
 
         var keys = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -122,10 +141,17 @@ public static partial class SettingsMatrix
             needs[setting.Key] = needs.TryGetValue(setting.Key, out var need) && need > setting.Need ? need : setting.Need;
             if (!seen.Contains(setting.Key) && !keys.Exists(k => k.StartsWith(setting.Key + ":", StringComparison.OrdinalIgnoreCase)) && added.Add(setting.Key))
             {
-                // Next to the rest of its section, when there is one.
-                var section = setting.Key.Split(':')[0] + ":";
-                var last = keys.FindLastIndex(k => k.StartsWith(section, StringComparison.OrdinalIgnoreCase));
-                keys.Insert(last < 0 ? keys.Count : last + 1, setting.Key);
+                InsertInSection(keys, setting.Key);
+            }
+        }
+
+        var forgotten = NotInFiles(secrets.Keys, seen).Where(k => isRead?.Invoke(k) == true).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var onlySecret = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in (userSecrets ?? []).Select(s => s.Key).Where(k => !seen.Contains(k) && !added.Contains(k)))
+        {
+            if (onlySecret.Add(key))
+            {
+                InsertInSection(keys, key);
             }
         }
 
@@ -147,6 +173,13 @@ public static partial class SettingsMatrix
                 }
             }
 
+            if (onlySecret.Contains(key))
+            {
+                // What the files lack is said once, in its own column.
+                rows.Add(new SettingRow(key, [.. Enumerable.Repeat(new SettingCell(SettingCellState.None, null), 1 + files.Count), .. libraryCells, .. SecretCell(key)]));
+                continue;
+            }
+
             if (added.Contains(key))
             {
                 var needed = needs[key] is SettingNeed.Expected or SettingNeed.Required;
@@ -157,6 +190,7 @@ public static partial class SettingsMatrix
                     files.Count == 0 && filled.Count == 0 ? empty : new(SettingCellState.None, null),
                     .. files.Select(f => filled.Contains(f.Name) ? new(SettingCellState.FromBase, null) : IsLocal(f.Name, key) ? new(SettingCellState.ThisMachine, null) : empty),
                     .. libraryCells,
+                    .. SecretCell(key),
                 ]));
                 continue;
             }
@@ -170,11 +204,12 @@ public static partial class SettingsMatrix
             foreach (var (name, values) in files)
             {
                 var hasLibrary = groups.Any(g => g.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-                var cell = FileCell(key, values, inBase, baseValue, filled.Contains(name), hasLibrary || required);
-                cells.Add(cell.IsProblem && IsLocal(name, key) ? new(SettingCellState.ThisMachine, null) : cell);
+                var cell = FileCell(key, values, inBase, baseValue, filled.Contains(name), hasLibrary, required);
+                cells.Add((cell.IsProblem || cell.State == SettingCellState.Empty) && IsLocal(name, key) ? new(SettingCellState.ThisMachine, null) : cell);
             }
 
             cells.AddRange(libraryCells);
+            cells.AddRange(SecretCell(key));
             rows.Add(new SettingRow(key, cells));
         }
 
@@ -191,14 +226,60 @@ public static partial class SettingsMatrix
             cells.AddRange(groups.Select(g => g.Values.TryGetValue(Loose(key), out var v) && !g.Used.Contains(Loose(key))
                 ? new SettingCell(mayRead?.Invoke(AsKey(key)) == true ? SettingCellState.Set : SettingCellState.Unused, v.Value)
                 : new SettingCell(SettingCellState.None, null)));
+            cells.AddRange(SecretCell(key));
             rows.Add(new SettingRow(key, cells));
         }
 
         return new SettingsMatrixResult(columns, rows);
 
+        IEnumerable<SettingCell> SecretCell(string key) => secrets.Count == 0 ? []
+            : [secrets.TryGetValue(key, out var value) ? new(forgotten.Contains(key) ? SettingCellState.OnlyUserSecret : SettingCellState.UserSecret, value) : new(SettingCellState.None, null)];
+
         bool IsLocal(string environment, string key) =>
             environment.Equals("Development", StringComparison.OrdinalIgnoreCase)
             && (local.Contains(key) || (added.Contains(key) && local.Any(l => l.StartsWith(key + ":", StringComparison.OrdinalIgnoreCase))));
+    }
+
+    /// <summary>Next to the rest of its section, when there is one.</summary>
+    private static void InsertInSection(List<string> keys, string key)
+    {
+        var section = key.Split(':')[0] + ":";
+        var last = keys.FindLastIndex(k => k.StartsWith(section, StringComparison.OrdinalIgnoreCase));
+        keys.Insert(last < 0 ? keys.Count : last + 1, key);
+    }
+
+    /// <summary>
+    /// The keys the files don't have. A section they have, or one more item of a list they have, isn't new to them.
+    /// </summary>
+    /// <param name="fileKeys">Every key of the files, of all environments.</param>
+    public static IReadOnlyList<string> NotInFiles(IEnumerable<string> keys, IEnumerable<string> fileKeys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        var known = new HashSet<string>(fileKeys, StringComparer.OrdinalIgnoreCase);
+        return [.. keys.Where(k => !IsKnown(k))];
+
+        bool IsKnown(string key)
+        {
+            var parts = key.Split(':');
+            for (var i = 1; i <= parts.Length; i++)
+            {
+                var section = string.Join(':', parts[..i]);
+                if ((i == parts.Length || parts[i].All(char.IsAsciiDigit))
+                    && (known.Contains(section) || known.Any(k => k.StartsWith(section + ":", StringComparison.OrdinalIgnoreCase))))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>The keys the code reads that only the user secrets of this machine have.</summary>
+    public static IReadOnlyList<string> Forgotten(SettingsMatrixResult matrix)
+    {
+        ArgumentNullException.ThrowIfNull(matrix);
+        return [.. matrix.Rows.Where(r => r.Cells.Any(c => c.State == SettingCellState.OnlyUserSecret)).Select(r => r.Key)];
     }
 
     /// <summary>
@@ -233,7 +314,7 @@ public static partial class SettingsMatrix
             // The Library's cell only has the tokens it doesn't fill.
             var own = row.Cells[file];
             var cell = library >= 0 && (!own.IsProblem || row.Cells[library] is { State: SettingCellState.NeedsValue, Value: not null }) ? row.Cells[library] : own;
-            if (cell.State is SettingCellState.NotInFiles or SettingCellState.Missing or SettingCellState.NeedsValue)
+            if (cell.State is SettingCellState.NotInFiles or SettingCellState.Missing or SettingCellState.NeedsValue or SettingCellState.Empty)
             {
                 yield return (row.Key, cell);
             }
@@ -253,11 +334,13 @@ public static partial class SettingsMatrix
         return -1;
     }
 
-    private static SettingCell FileCell(string key, Dictionary<string, string> values, bool inBase, string? baseValue, bool filled, bool hasLibrary)
+    private static SettingCell FileCell(string key, Dictionary<string, string> values, bool inBase, string? baseValue, bool filled, bool hasLibrary, bool required)
     {
+        // An empty value is only a gap next to a Library that doesn't fill it.
+        var unfilled = hasLibrary ? SettingCellState.NeedsValue : SettingCellState.Empty;
         if (values.TryGetValue(key, out var value))
         {
-            return NeedsValue(value) && !filled ? new(SettingCellState.NeedsValue, value)
+            return NeedsValue(value) && !filled ? new(value.Length == 0 ? unfilled : SettingCellState.NeedsValue, value)
                 : inBase && value == baseValue ? new(SettingCellState.Repeated, value)
                 : new(SettingCellState.Set, value);
         }
@@ -268,8 +351,8 @@ public static partial class SettingsMatrix
         }
 
         // An empty value in the base file is often on purpose: only a token, or a Library without the key, makes it a gap.
-        return (Tokens(baseValue!).Count > 0 || (hasLibrary && baseValue!.Length == 0)) && !filled
-            ? new(SettingCellState.NeedsValue, baseValue)
+        return Tokens(baseValue!).Count > 0 && !filled ? new(SettingCellState.NeedsValue, baseValue)
+            : (hasLibrary || required) && baseValue!.Length == 0 && !filled ? new(unfilled, baseValue)
             : new(SettingCellState.FromBase, baseValue);
     }
 

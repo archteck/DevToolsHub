@@ -356,7 +356,7 @@ public sealed class CodeSettingsTests : IDisposable
         await vm.CodeReading;
 
         Assert.Equal(["Books:Db read", "Books:Old not read", "Books:ApiKey read", "Books:Tax optional", "Logging:LogLevel:Default .NET"], vm.Rows.Select(r => $"{r.Key} {r.CodeText}"));
-        Assert.Equal(["–", "only this machine", "not in the files"], vm.Rows.Single(r => r.Key == "Books:ApiKey").Cells.Select(c => c.Text));
+        Assert.Equal(["only here · ••••", "–", "only this machine", "not in the files"], vm.Rows.Single(r => r.Key == "Books:ApiKey").Cells.Select(c => c.Text));
         Assert.Equal("5 settings · 2 to look at · 1 the code doesn't read", vm.MatrixSummary);
 
         vm.SelectedRow = vm.Rows.Single(r => r.Key == "Books:ApiKey");
@@ -370,7 +370,7 @@ public sealed class CodeSettingsTests : IDisposable
 
         await vm.CopyCsvCommand.ExecuteAsync(null);
         var csv = await host.Clipboard.GetTextAsync();
-        Assert.Contains("\"Books:Old\",\"not read\",\"1\"", csv, StringComparison.Ordinal);
+        Assert.Contains("\"Books:Old\",\"not read\",\"\",\"1\"", csv, StringComparison.Ordinal);
         Assert.DoesNotContain("hunter2222", csv, StringComparison.Ordinal);
         Assert.DoesNotContain("correct-horse-99", csv, StringComparison.Ordinal);
 

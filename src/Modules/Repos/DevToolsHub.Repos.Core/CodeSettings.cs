@@ -1,7 +1,5 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Xml;
-using System.Xml.Linq;
 using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Repos.Core;
@@ -61,6 +59,12 @@ public sealed partial class CodeSettings
 
     /// <summary>What couldn't be followed, and where else values may come from.</summary>
     public IReadOnlyList<string> Notices { get; }
+
+    /// <summary>JSON files the code adds by name, other than the appsettings ones.</summary>
+    public IReadOnlyList<string> OtherFiles { get; internal init; } = [];
+
+    /// <summary>The code adds a source this app can't read: a key vault, a file whose name isn't plain.</summary>
+    public bool HasOtherSources { get; internal init; }
 
     /// <summary>The keys the matrix gives a row: the ones known in full.</summary>
     public IReadOnlyList<CodeSetting> Settings =>
@@ -186,13 +190,7 @@ public sealed partial class CodeSettings
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var id = XDocument.Load(project).Descendants().FirstOrDefault(e => e.Name.LocalName == "UserSecretsId")?.Value.Trim();
-            if (secretsRoot is not null && id is { Length: > 0 } && id is not "." and not ".." && id.IndexOfAny(['/', '\\', ':', '$']) < 0
-                && Path.Combine(secretsRoot, id, "secrets.json") is var secrets && File.Exists(secrets))
-            {
-                keys.UnionWith(SettingsFlattener.Flatten(File.ReadAllText(secrets)).Entries.Select(e => e.Key));
-            }
-
+            keys.UnionWith(ProjectUserSecrets.Read(project, secretsRoot).Entries.Select(e => e.Key));
             var launch = Path.Combine(Path.GetDirectoryName(project)!, "Properties", "launchSettings.json");
             if (File.Exists(launch))
             {
@@ -200,7 +198,7 @@ public sealed partial class CodeSettings
                     .Select(v => v.Key.Replace("__", ":", StringComparison.Ordinal)));
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException or JsonException or FormatException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or FormatException or InvalidOperationException)
         {
             // It only softens what the matrix says: without it, a key shows as not in the files.
         }

@@ -49,7 +49,7 @@ Open a `.slnx`, `.sln` or `.slnf` from the side bar, and one page shows what eig
 | NuGet packages | The vulnerable packages of the last check of that tool, without the ones you updated since |
 | Dependency injection | Services nobody registered, and scoped ones that singletons keep |
 | Endpoint map | Endpoints with no authorization defined, or where the code doesn't settle it |
-| Settings matrix | Settings the code reads, or other environments set, and a file lacks |
+| Settings matrix | Settings the code reads, or other environments set, and a file lacks, and the ones only your user secrets have |
 | Test coverage | The tests that failed in its last run |
 | Project inventory | Projects on a .NET out of support, or about to be |
 

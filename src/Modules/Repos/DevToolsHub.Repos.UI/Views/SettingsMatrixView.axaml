@@ -70,6 +70,19 @@
                         <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasError}">
                             <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                         </Border>
+                        <Border DockPanel.Dock="Top" Classes="Banner Warning">
+                            <Border.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="HasForgotten" />
+                                    <Binding Path="!IsAdding" />
+                                </MultiBinding>
+                            </Border.IsVisible>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding ForgottenText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="Small" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding AddForgottenCommand}"
+                                        ToolTip.Tip="With an empty value: the ones in your user secrets aren't copied. Shows the change before it is written.">Add to appsettings.json...</Button>
+                            </Grid>
+                        </Border>
                         <Panel>
                         <DockPanel IsVisible="{Binding IsAdding}">
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,8">
@@ -86,12 +99,12 @@
                         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
                             <TextBox Text="{Binding FilterText}" PlaceholderText="Filter by key" />
                             <CheckBox Grid.Column="1" Margin="12,0,0,0" IsChecked="{Binding OnlyProblems}"
-                                      ToolTip.Tip="Missing, without a value, or in the Library for nothing">To look at</CheckBox>
+                                      ToolTip.Tip="Missing, only in your user secrets, without a value, or in the Library for nothing">To look at</CheckBox>
                             <CheckBox Grid.Column="2" Margin="12,0,0,0" IsChecked="{Binding OnlyUnread}"
                                       ToolTip.Tip="In the files, and no code found that reads it">Not read</CheckBox>
                             <CheckBox Grid.Column="3" Margin="12,0,0,0" IsChecked="{Binding OnlyDifferent}">Different</CheckBox>
                             <CheckBox Grid.Column="4" Margin="12,0,0,0" IsChecked="{Binding ShowSecrets}"
-                                      ToolTip.Tip="Passwords and keys are masked, also in the CSV">Show secrets</CheckBox>
+                                      ToolTip.Tip="Passwords, keys and your user secrets are masked, also in the CSV">Show secrets</CheckBox>
                         </Grid>
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
                             <TextBlock Classes="Hint" Text="{Binding MatrixSummary}" />

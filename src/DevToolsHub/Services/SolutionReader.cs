@@ -269,20 +269,22 @@ public sealed class SolutionReader(IGitRunner git, TimeProvider? clock = null, s
 
             var settings = code.Value.Settings(project, cancellationToken);
             unread += settings is null ? 1 : 0;
-            var matrix = SettingsMatrix.Build(files[0].Entries, files[1..], [], settings?.Settings, settings is null ? null : CodeSettings.ThisMachine(project, secretsRoot));
+            var matrix = SettingsMatrix.Build(files[0].Entries, files[1..], [], settings?.Settings, settings is null ? null : CodeSettings.ThisMachine(project, secretsRoot),
+                userSecrets: settings is null ? null : ProjectUserSecrets.Read(project, secretsRoot).Entries, isRead: settings is null ? null : ProjectUserSecrets.IsRead(project, settings));
             foreach (var row in matrix.Rows)
             {
                 var missing = row.Cells.Select((c, i) => (c.State, Column: matrix.Columns[i])).Where(c => c.State is SettingCellState.Missing or SettingCellState.NotInFiles).ToList();
-                if (missing.Count == 0)
+                var forgotten = row.Cells.Any(c => c.State == SettingCellState.OnlyUserSecret);
+                if (missing.Count == 0 && !forgotten)
                 {
                     continue;
                 }
 
                 var use = settings?.Of(row.Key);
                 var place = use?.Reads.MaxBy(r => r.Need);
-                var where = files.Count == 1 ? "not in the file" : missing.Count == files.Count - 1 ? "in none of the files" : $"not set for {List(missing.Select(c => c.Column))}";
+                var where = forgotten ? "only in your user secrets" : files.Count == 1 ? "not in the file" : missing.Count == files.Count - 1 ? "in none of the files" : $"not set for {List(missing.Select(c => c.Column))}";
                 findings.Add(new SolutionFinding(SolutionCheck.Settings, false, row.Key, $"{name} · {where}",
-                    (missing.Exists(c => c.State == SettingCellState.NotInFiles) ? $"The code reads it. {place?.Reason}".TrimEnd() : "Other environments set it; these don't, and neither does the base file.")
+                    (forgotten ? $"The code reads it, and no appsettings file has it, not even empty. {place?.Reason}".TrimEnd() : missing.Exists(c => c.State == SettingCellState.NotInFiles) ? $"The code reads it. {place?.Reason}".TrimEnd() : "Other environments set it; these don't, and neither does the base file.")
                     + " An environment variable, a key vault or the server itself may set it: this app can't see those.")
                 {
                     Projects = [project],

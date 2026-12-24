@@ -11,6 +11,9 @@ public enum PrCheckKind
     Format,
     Packages,
     Secrets,
+
+    /// <summary>Settings the code reads that only the user secrets of this machine have.</summary>
+    UserSecrets,
 }
 
 public enum PrCheckState
@@ -37,6 +40,9 @@ public sealed record PrFinding(string Title, string Detail, string? File = null,
 
     /// <summary>The project whose user secrets are the place for the value.</summary>
     public string? SecretsProject { get; init; }
+
+    /// <summary>The appsettings.json that lacks the setting in the title, so Settings matrix can add it.</summary>
+    public string? SettingsFile { get; init; }
 }
 
 public sealed record PrCheckResult(PrCheckKind Kind, PrCheckState State, string Summary)
@@ -54,6 +60,9 @@ public sealed record PrCheckRequest(string Repository, string? Target, string Co
 {
     /// <summary>The secrets that the user looked at and said are fine; null when there are none.</summary>
     public Func<SecretFinding, bool>? IsFine { get; init; }
+
+    /// <summary>The folder of the user secrets of the current user; null when there is none.</summary>
+    public string? SecretsRoot { get; init; }
 }
 
 /// <summary>Where the repository is: its branch, and the files that aren't committed (relative, with forward slashes).</summary>
@@ -69,7 +78,7 @@ public sealed record PrCheckReport(IReadOnlyList<PrCheckResult> Results, IReadOn
 
 /// <summary>
 /// Runs on one repository what a pull request build usually does: build, tests, <c>dotnet format --verify-no-changes</c>,
-/// packages with known vulnerabilities and forgotten secrets. A check only reads the code: nothing is fixed, committed or
+/// packages with known vulnerabilities, forgotten secrets and settings left in the user secrets. A check only reads the code: nothing is fixed, committed or
 /// pushed. bin and obj change, as in any build. <see cref="FixFormatAsync"/> is the one thing here that writes to the
 /// code, and only runs when the user asks for it.
 /// </summary>
@@ -137,6 +146,11 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
         if (request.Checks.Contains(PrCheckKind.Secrets))
         {
             await run.CheckAsync(PrCheckKind.Secrets, "Reading the configuration files...", run.SecretsAsync).ConfigureAwait(false);
+        }
+
+        if (request.Checks.Contains(PrCheckKind.UserSecrets))
+        {
+            await run.CheckAsync(PrCheckKind.UserSecrets, "Comparing the user secrets with the appsettings files...", run.UserSecretsAsync).ConfigureAwait(false);
         }
 
         await run.DotnetAsync().ConfigureAwait(false);
@@ -269,6 +283,26 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
                         ? "If it was ever pushed, change it: it stays in the history."
                         : "The file is new: take the value out before you add it."), f.File, f.Line) { SecretsProject = SecretScanner.SecretsProjectOf(f.File) }).Take(MaxFindings)],
                 };
+        }
+
+        /// <summary>By name only: a value never leaves the user secrets.</summary>
+        public async Task<PrCheckResult> UserSecretsAsync()
+        {
+            var checkedProjects = await Task.Run(() => FolderWalker.Files(request.Repository, n => HasExtension(n, ".csproj"), cancellationToken: cancellationToken)
+                .Select(p => (Path: p, Result: ProjectUserSecrets.Check(p, request.SecretsRoot, cancellationToken)))
+                .Where(p => p.Result is not null).ToList(), cancellationToken).ConfigureAwait(false);
+            var findings = checkedProjects.SelectMany(p => p.Result!.Forgotten.Select(f => new PrFinding(f.Key,
+                $"{Path.GetFileNameWithoutExtension(p.Path)} reads it, and only your user secrets have it. {char.ToUpperInvariant(f.Read.Reason[0])}{f.Read.Reason[1..]}. "
+                + (f.IsSure ? "Add it to an appsettings file, with an empty value." : "It may be on purpose: the code has a default, or gets settings from somewhere this app can't read."),
+                f.Read.File, f.Read.Line, !f.IsSure) { SettingsFile = ProjectUserSecrets.SettingsFileOf(p.Path) })).OrderBy(f => f.IsWarning).ToList();
+            var problems = checkedProjects.Where(p => p.Result!.Error is not null)
+                .Select(p => new PrFinding($"{Path.GetFileNameWithoutExtension(p.Path)} couldn't be checked", p.Result!.Error!, p.Path)).ToList();
+            var (state, summary) = findings.Exists(f => !f.IsWarning) || (findings.Count > 0 && problems.Count == 0)
+                ? (findings.Exists(f => !f.IsWarning) ? PrCheckState.Failed : PrCheckState.Warnings,
+                    $"{Count(findings.Count, "setting")} the code reads {(findings.Count == 1 ? "is" : "are")} only in your user secrets.")
+                : problems.Count > 0 ? (PrCheckState.NotRun, $"{Count(problems.Count, "project")} couldn't be checked.")
+                : (PrCheckState.Passed, checkedProjects.Count == 0 ? "No project here has user secrets to compare." : "The appsettings files have every user secret the code reads.");
+            return new PrCheckResult(PrCheckKind.UserSecrets, state, summary) { Findings = [.. findings.Concat(problems).Take(MaxFindings)] };
         }
 
         public async Task DotnetAsync()

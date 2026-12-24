@@ -51,6 +51,9 @@ public sealed class PrFindingViewModel(PrFinding finding, string root)
 
     /// <summary>User secrets is where the value belongs while developing.</summary>
     public bool CanMoveToSecrets => Finding.SecretsProject is not null;
+
+    /// <summary>Settings matrix can put it in the file, with an empty value.</summary>
+    public bool CanAddSetting => Finding.SettingsFile is not null;
 }
 
 /// <summary>One check: whether it is wanted, and how it went.</summary>
@@ -149,6 +152,7 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
     private readonly PrChecker _checker;
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
     private readonly PrCheckSettings _settings;
+    private readonly string? _secretsRoot;
     private readonly Dictionary<PrCheckKind, PrCheckResult> _results = [];
     private CancellationTokenSource? _run;
     private bool _closed;
@@ -159,11 +163,13 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
     private string? _formatted;
     private PrCheckReport? _beforeFormat;
 
-    public PrCheckViewModel(IToolHost host, PrChecker checker, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
+    /// <param name="secretsRoot">The folder of the user secrets; the current user's by default.</param>
+    public PrCheckViewModel(IToolHost host, PrChecker checker, Func<IReadOnlyList<CodeOpener>>? findEditors = null, string? secretsRoot = null)
         : base(host)
     {
         _checker = checker;
         _findEditors = findEditors ?? CodeOpener.Find;
+        _secretsRoot = secretsRoot ?? SettingsMatrixViewModel.SecretsRoot();
         _settings = host.Settings.Load(SettingsId, PrCheckJsonContext.Default.PrCheckSettings) ?? new PrCheckSettings();
         _configuration = Configurations.FirstOrDefault(c => c == _settings.Configuration) ?? Configurations[0];
         Checks =
@@ -173,6 +179,7 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
             Row(PrCheckKind.Format, "Formatting", "dotnet format --verify-no-changes: compares the code with the .editorconfig, and changes nothing"),
             Row(PrCheckKind.Packages, "Vulnerable packages", "dotnet list package --vulnerable, with the packages that come with others"),
             Row(PrCheckKind.Secrets, "Forgotten secrets", "Passwords, keys and tokens in the configuration files that go in the pull request"),
+            Row(PrCheckKind.UserSecrets, "Settings left in user secrets", "Settings the code reads that your user secrets have and no appsettings file does. An empty value in the file is enough."),
         ];
         _selected = Checks[0];
     }
@@ -416,7 +423,7 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
         try
         {
             var reviewed = new ReviewedFindings(Host.Settings, SecretScanViewModel.ToolId);
-            var request = new PrCheckRequest(repository.Path, Target?.Path, Configuration, wanted) { IsFine = f => reviewed.Since(ReviewedFindings.KeyOf(f)) is not null };
+            var request = new PrCheckRequest(repository.Path, Target?.Path, Configuration, wanted) { IsFine = f => reviewed.Since(ReviewedFindings.KeyOf(f)) is not null, SecretsRoot = _secretsRoot };
             var token = _run.Token;
             var onLine = LineReporter();
             var report = await Task.Run(() => _checker.RunAsync(request, onResult.Report, onLine, token), token).ConfigureAwait(true);
@@ -632,6 +639,11 @@ public sealed partial class PrCheckViewModel : FileWritingToolViewModel, IShowsT
     private Task OpenSecretsAsync(PrFindingViewModel? finding) =>
         finding?.Finding.SecretsProject is { } project && Repository is { } repository
             ? Host.Tools.OpenAsync(new ToolTarget("user-secrets", repository.Path, project)) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task AddSettingAsync(PrFindingViewModel? finding) =>
+        finding?.Finding is { SettingsFile: { } file, Title: var key } && Repository is { } repository
+            ? Host.Tools.OpenAsync(new ToolTarget("settings-matrix", repository.Path, file, key)) : Task.CompletedTask;
 
     // ---------------------------------------------------------------- results
 

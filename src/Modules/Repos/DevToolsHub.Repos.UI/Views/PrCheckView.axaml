@@ -54,7 +54,7 @@
         <Panel>
             <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
                 <hub:EmptyState Title="Find it here before the pipeline does"
-                                Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages and forgotten secrets. Your code isn't changed unless you press Fix formatting. A build runs what the projects say, so only check repositories you trust.">
+                                Text="Scan the folder that holds your repositories, pick one and press Check: it builds, runs the tests, compares the formatting with the .editorconfig, and looks for vulnerable packages, forgotten secrets and settings left in your user secrets. Your code isn't changed unless you press Fix formatting. A build runs what the projects say, so only check repositories you trust.">
                     <Button Classes="accent" Command="{Binding ScanCommand}" IsEnabled="{Binding IsIdle}">Scan the folder</Button>
                 </hub:EmptyState>
             </Border>
@@ -136,6 +136,9 @@
                                                     <Button Classes="Small" IsVisible="{Binding CanMoveToSecrets}"
                                                             Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenSecretsCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="Open User secrets at this project. The value isn't copied and the file isn't changed.">User secrets</Button>
+                                                    <Button Classes="Small" IsVisible="{Binding CanAddSetting}"
+                                                            Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).AddSettingCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open Settings matrix at this one, to add it to appsettings.json with an empty value">Add...</Button>
                                                     <Button Classes="Small" IsVisible="{Binding HasPlace}"
                                                             Command="{Binding $parent[views:PrCheckView].((vm:PrCheckViewModel)DataContext).OpenFindingCommand}" CommandParameter="{Binding}"
                                                             ToolTip.Tip="Open the file at this line">Open</Button>
