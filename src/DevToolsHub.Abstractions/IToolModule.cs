@@ -65,8 +65,9 @@ public interface IToolHost
 /// <summary>What a tool asks another one to show.</summary>
 /// <param name="ToolId">The other tool's <see cref="IToolModule.Id"/>.</param>
 /// <param name="Folder">The repository or folder it is about.</param>
-/// <param name="Item">The package id, or the file, in that folder; null for the folder itself. Never a value the tool found.</param>
-public sealed record ToolTarget(string ToolId, string Folder, string? Item = null);
+/// <param name="Item">The package id, the file, or what the tool knows a finding by, in that folder; null for the folder itself. Never a value the tool found.</param>
+/// <param name="Part">What to show in that item: the name of a setting in a file.</param>
+public sealed record ToolTarget(string ToolId, string Folder, string? Item = null, string? Part = null);
 
 public interface IToolOpener
 {

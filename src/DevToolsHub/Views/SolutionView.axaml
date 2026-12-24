@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Views.SolutionView"
+             x:DataType="vm:SolutionViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding StopReadingCommand}" />
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
+        <Style Selector="TextBlock.Heading">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.Count">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Count.Bad">
+            <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Count.Warn">
+            <Setter Property="Foreground" Value="{DynamicResource StarBrush}" />
+        </Style>
+        <Style Selector="ListBox.Side > ListBoxItem">
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+        <Style Selector="ListBox.Entries > ListBoxItem" x:DataType="vm:SolutionEntry">
+            <Setter Property="Focusable" Value="{Binding IsSelectable}" />
+        </Style>
+    </UserControl.Styles>
+    <Panel>
+        <!-- One solution -->
+        <DockPanel IsVisible="{Binding !ShowsChoices}">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,4,0,14">
+                <StackPanel Margin="0,0,16,0">
+                    <WrapPanel>
+                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                        <Border Classes="Pill info" Margin="0,3,6,0" VerticalAlignment="Center" IsVisible="{Binding HasBranch}" ToolTip.Tip="The branch that is checked out">
+                            <TextBlock Text="{Binding Branch}" MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Button Classes="Subtle Small" Margin="0,3,0,0" VerticalAlignment="Center" Command="{Binding ChooseCommand}" ToolTip.Tip="Open another solution">Change...</Button>
+                    </WrapPanel>
+                    <TextBlock Classes="Hint" FontSize="13" Text="{Binding Path}" TextTrimming="PathSegmentEllipsis" ToolTip.Tip="{Binding Path}" />
+                    <TextBlock Classes="Hint" FontSize="13" Text="{Binding Summary}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Command="{Binding RefreshCommand}" IsVisible="{Binding !IsReading}"
+                            ToolTip.Tip="Read the solution again (F5). It only reads files: nothing is built, changed or sent">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <hub:Icon Kind="Refresh" />
+                            <TextBlock Text="Refresh" />
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding StopReadingCommand}" IsVisible="{Binding IsReading}" ToolTip.Tip="Stop reading (Esc)">Cancel</Button>
+                    <Button Command="{Binding CheckPrCommand}" IsVisible="{Binding CanCheckPr}"
+                            ToolTip.Tip="Opens the tool that builds the repository, runs its tests and checks the formatting">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <hub:Icon Kind="PrCheck" />
+                            <TextBlock Text="Ready for a PR" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <ProgressBar Grid.ColumnSpan="2" IsIndeterminate="True" IsVisible="{Binding IsReading}" Height="2" MinHeight="2" VerticalAlignment="Bottom" Margin="0,0,0,-8" />
+            </Grid>
+            <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasProblem}">
+                <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+            </Border>
+
+            <Grid ColumnDefinitions="264,12,*">
+                <Border Classes="Card" Padding="8">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock Classes="Section" Text="CHECKS" Margin="8,6,8,4" />
+                            <ListBox Classes="Plain Side" AutomationProperties.Name="Checks" ItemsSource="{Binding Checks}" SelectedItem="{Binding SelectedCheck}"
+                                     SelectionMode="Single,AlwaysSelected" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SolutionCheckRow">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <Panel Width="20" VerticalAlignment="Center">
+                                                <hub:ToolIcon Kind="{Binding Tool.Icon, FallbackValue={x:Null}}" Group="{Binding Tool.GroupKey, FallbackValue={x:Null}}" IsVisible="{Binding HasIcon}" />
+                                                <hub:Icon Kind="Apps" Size="18" IsVisible="{Binding !HasIcon}" Foreground="{DynamicResource SubtleForegroundBrush}" />
+                                            </Panel>
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Note}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasNote}" />
+                                            </StackPanel>
+                                            <Panel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Classes="Count" Classes.Bad="{Binding IsBad}" Classes.Warn="{Binding IsWarn}" Text="{Binding CountText}" IsVisible="{Binding !IsReading}" />
+                                                <hub:Icon Kind="Done" Margin="8,0,0,0" Foreground="{DynamicResource GoodBrush}" IsVisible="{Binding IsGood}" ToolTip.Tip="Nothing to fix here" />
+                                                <TextBlock Classes="Hint" Text="..." Margin="8,0,0,0" IsVisible="{Binding IsReading}" ToolTip.Tip="Reading" />
+                                            </Panel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Classes="Section" Text="PROJECTS" Margin="8,14,8,4" />
+                            <ListBox Classes="Plain Side" AutomationProperties.Name="Projects" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}"
+                                     SelectionMode="Single,AlwaysSelected" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SolutionProjectRow">
+                                        <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Path}">
+                                            <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="1" Classes="Count" Text="{Binding CountText}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+                <hub:PaneSplitter Grid.Column="1" Key="Solution" ResizeDirection="Columns" Background="Transparent" />
+                <Border Grid.Column="2" Classes="Card" Padding="8">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="8,8,4,2" IsVisible="{Binding HasFine}">
+                            <TextBlock Classes="Hint" VerticalAlignment="Center" Text="What you marked as fine shows again if it changes." TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="1" Classes="Subtle Small" Command="{Binding ToggleFineCommand}" Content="{Binding FineText}" />
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="8,8,8,2" Text="{Binding Unsettled}" TextWrapping="Wrap" IsVisible="{Binding HasUnsettled}" />
+                        <Panel>
+                            <ScrollViewer IsVisible="{Binding IsEmpty}">
+                                <hub:EmptyState Title="{Binding EmptyTitle}" Text="{Binding EmptyText}" Icon="Solution" Group="Repositories">
+                                    <Button Command="{Binding OpenCheckCommand}" Content="{Binding NextStep}" IsVisible="{Binding HasNextStep}" />
+                                </hub:EmptyState>
+                            </ScrollViewer>
+                            <ListBox Name="EntryList" Classes="Plain Entries" AutomationProperties.Name="What to look at" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}"
+                                     IsVisible="{Binding !IsEmpty}">
+                                <ListBox.DataTemplates>
+                                    <DataTemplate x:DataType="vm:SolutionHeading">
+                                        <Grid ColumnDefinitions="Auto,*" Margin="-2,8,0,2">
+                                            <TextBlock Classes="Heading" Text="{Binding Title}" />
+                                            <TextBlock Grid.Column="1" Classes="Hint" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                    <DataTemplate x:DataType="vm:SolutionMore">
+                                        <Button Classes="Subtle Small" Margin="20,-4,0,-4" Foreground="{DynamicResource AccentTextBrush}" Content="{Binding Text}"
+                                                Command="{Binding $parent[ListBox].((vm:SolutionViewModel)DataContext).ShowMoreCommand}" CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                    <DataTemplate x:DataType="vm:SolutionFindingRow">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <hub:ToolIcon Kind="{Binding Check.Tool.Icon}" Group="{Binding Check.Tool.GroupKey}" VerticalAlignment="Top" Margin="0,2,0,0" ToolTip.Tip="{Binding Check.Title}" />
+                                            <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                                <TextBlock Classes="Hint" Text="{Binding Detail}" TextWrapping="Wrap" />
+                                                <StackPanel IsVisible="{Binding IsOpen}" Spacing="10" Margin="0,8,0,4">
+                                                    <TextBlock Text="{Binding Why}" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="Hint" Text="{Binding FineText}" TextWrapping="Wrap" IsVisible="{Binding IsFine}" />
+                                                    <WrapPanel Classes="Toolbar">
+                                                        <Button Classes="accent Small" Content="{Binding OpenText}"
+                                                                Command="{Binding $parent[ListBox].((vm:SolutionViewModel)DataContext).OpenInToolCommand}" CommandParameter="{Binding}" />
+                                                        <Button Classes="Small" IsVisible="{Binding CanOpenCode}" ToolTip.Tip="{Binding PlaceText}"
+                                                                Command="{Binding $parent[ListBox].((vm:SolutionViewModel)DataContext).OpenCodeCommand}" CommandParameter="{Binding}">Open code</Button>
+                                                        <Button Classes="Small" IsVisible="{Binding CanMark}" ToolTip.Tip="Leave it out, here and in its tool, until it changes"
+                                                                Command="{Binding $parent[ListBox].((vm:SolutionViewModel)DataContext).MarkFineCommand}" CommandParameter="{Binding}">Fine as it is</Button>
+                                                        <Button Classes="Small" IsVisible="{Binding IsFine}" ToolTip.Tip="Put it back in the list, here and in its tool"
+                                                                Command="{Binding $parent[ListBox].((vm:SolutionViewModel)DataContext).LookAgainCommand}" CommandParameter="{Binding}">Look at it again</Button>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+
+        <!-- Picking one -->
+        <DockPanel IsVisible="{Binding ShowsChoices}">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,4,0,14">
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="Open a solution" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Classes="Hint" FontSize="13" TextWrapping="Wrap"
+                               Text="One page with what the tools find in it, worst first. It only reads files: nothing is built, changed or sent." />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding BrowseCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <hub:Icon Kind="FolderOpen" />
+                        <TextBlock Text="Browse..." />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasSolution}" Command="{Binding ChooseCommand}">Cancel</Button>
+            </Grid>
+            <Border Classes="Card" Padding="8">
+                <DockPanel>
+                    <TextBox DockPanel.Dock="Top" Margin="8,6,8,8" Text="{Binding ChoiceFilter}" PlaceholderText="Filter by name or folder" AutomationProperties.Name="Filter the solutions" />
+                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="8,0,8,8" Text="{Binding ChoicesText}" TextWrapping="Wrap" />
+                    <ListBox Name="ChoiceList" Classes="Plain" AutomationProperties.Name="Solutions" ItemsSource="{Binding Choices}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SolutionChoice">
+                                <Grid ColumnDefinitions="Auto,*" Background="Transparent">
+                                    <hub:Icon Kind="Solution" Size="18" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Classes="Hint" Text="{Binding Folder}" TextTrimming="PathSegmentEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+    </Panel>
+</UserControl>

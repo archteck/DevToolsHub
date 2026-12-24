@@ -68,7 +68,7 @@ public sealed class SecretRowViewModel(SecretFinding finding, string root) : Rev
 /// <summary>Secrets left in configuration files of the workspace's repositories.</summary>
 public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tracked) : ReviewingToolViewModel(host, ToolId)
 {
-    internal const string ToolId = "secret-scan";
+    public const string ToolId = "secret-scan";
 
     private List<SecretRowViewModel> _all = [];
 
@@ -89,6 +89,12 @@ public sealed partial class SecretScanViewModel(IToolHost host, TrackedFiles tra
     protected override IReadOnlyList<ReviewedRow> Shown => Findings;
 
     protected override void PickRow(ReviewedRow? row) => Selected = row as SecretRowViewModel;
+
+    protected override void ClearFilters()
+    {
+        FilterText = string.Empty;
+        OnlyTracked = false;
+    }
 
     public bool HasFindings => _all.Count > 0;
 

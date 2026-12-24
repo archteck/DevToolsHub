@@ -67,12 +67,18 @@ public static class EndpointMap
     public static EndpointScan Scan(string root, CancellationToken cancellationToken = default)
     {
         var projects = EndpointProject.Find(root, cancellationToken, out var legacy);
+        return new EndpointScan(Scan(projects, projects, cancellationToken), legacy);
+    }
+
+    /// <param name="wanted">The ones among <paramref name="projects"/> whose apps are listed: the rest are only read for them.</param>
+    internal static IReadOnlyList<EndpointApp> Scan(IReadOnlyList<EndpointProject> projects, IReadOnlyCollection<EndpointProject> wanted, CancellationToken cancellationToken)
+    {
         var closures = projects.ToDictionary(p => p, p => p.Closure(projects));
-        var hosts = projects.Where(p => p.IsWeb && !p.IsTest && p.HasEntryPoint).ToList();
+        var hosts = wanted.Where(p => p.IsWeb && !p.IsTest && p.HasEntryPoint).ToList();
         // The browser part of a Blazor app is shown with the server that serves it.
         hosts.RemoveAll(p => p.IsBrowser && hosts.Exists(h => h != p && closures[h].Contains(p)));
         var covered = hosts.SelectMany(h => closures[h]).ToHashSet();
-        hosts.AddRange(projects.Where(p => p.IsWeb && !p.IsTest && !covered.Contains(p)));
+        hosts.AddRange(wanted.Where(p => p.IsWeb && !p.IsTest && !covered.Contains(p)));
 
         var apps = new List<EndpointApp>();
         foreach (var host in hosts)
@@ -85,7 +91,7 @@ public static class EndpointMap
             }
         }
 
-        return new EndpointScan([.. apps.OrderBy(a => a.ProjectPath, StringComparer.OrdinalIgnoreCase)], legacy);
+        return [.. apps.OrderBy(a => a.ProjectPath, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>The endpoints as CSV (Excel opens it).</summary>

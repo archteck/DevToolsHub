@@ -449,6 +449,7 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         {
             RebuildList();
             UpdateSummary();
+            SaveLastCheck();
         }
 
         ShowTarget();
@@ -546,12 +547,22 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         StatusMessage = firstError is null
             ? $"Checked {pending.Count} package(s)."
             : $"Checked {pending.Count - failed} of {pending.Count} package(s). {firstError.Split(Environment.NewLine)[0]}";
-        if (_settings.ProjectRoot is { } root)
+        _checkedAt = DateTimeOffset.Now;
+        SaveLastCheck();
+    }
+
+    // Since when the feeds' answers are: an update in the files doesn't ask them again.
+    private DateTimeOffset? _checkedAt;
+
+    private void SaveLastCheck()
+    {
+        if (_settings.ProjectRoot is { } root && _checkedAt is { } at)
         {
             _settingsStore.SaveLastCheck(new PackageCheckResult
             {
                 Folder = root,
-                CheckedAt = DateTimeOffset.Now,
+                CheckedAt = at,
+                Found = [.. _allRows.Where(r => r.IsVulnerable).SelectMany(r => r.Vulnerable()), .. _insideRows.SelectMany(r => r.Vulnerable())],
                 Packages = _allRows.Count,
                 Vulnerable = _allRows.Count(r => r.IsVulnerable) + _insideRows.Count,
                 Outdated = _allRows.Count(r => r.IsOutdated),

@@ -30,7 +30,7 @@ public sealed partial class InjectionChipViewModel(InjectionState state) : Obser
         _ => "good",
     };
 
-    internal static string Explain(InjectionState state) => state switch
+    public static string Explain(InjectionState state) => state switch
     {
         InjectionState.Missing => "Something asks for it and nothing registers it: it fails when it is first needed.",
         InjectionState.Lifetime => "A scoped service kept by something that lives as long as the app. In Development .NET refuses it; in production the same object is shared by every request.",
@@ -53,7 +53,15 @@ public sealed class InjectionRowViewModel(InjectionApp app, InjectedService serv
     public InjectedService Service { get; } = service;
 
     /// <summary>The reason is part of it: another singleton that keeps the same service is another problem.</summary>
-    public override string? ReviewKey { get; } = service.State == InjectionState.Registered ? null : $"{app.ProjectPath}|{service.State}|{service.Service}|{string.Join('|', service.Reasons)}";
+    public override string? ReviewKey { get; } = service.State == InjectionState.Registered ? null : KeyOf(app, service);
+
+    /// <summary>What a problem is known by, here and on the solution page.</summary>
+    public static string KeyOf(InjectionApp app, InjectedService service)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(service);
+        return $"{app.ProjectPath}|{service.State}|{service.Service}|{string.Join('|', service.Reasons)}";
+    }
 
     public string Name => Service.Service;
 
@@ -95,6 +103,7 @@ public sealed class InjectionRowViewModel(InjectionApp app, InjectedService serv
 /// <summary>The services the apps of the workspace ask for and nobody registered, and the scoped ones that singletons keep.</summary>
 public sealed partial class InjectionCheckViewModel : ReviewingToolViewModel
 {
+    public const string ToolId = "dependency-injection";
     private const string AllApps = "All apps";
 
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
@@ -105,7 +114,7 @@ public sealed partial class InjectionCheckViewModel : ReviewingToolViewModel
     private bool _filling;
 
     public InjectionCheckViewModel(IToolHost host, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
-        : base(host, "dependency-injection") => _findEditors = findEditors ?? CodeOpener.Find;
+        : base(host, ToolId) => _findEditors = findEditors ?? CodeOpener.Find;
 
     public ObservableCollection<InjectionRowViewModel> Services { get; } = [];
 
@@ -130,6 +139,19 @@ public sealed partial class InjectionCheckViewModel : ReviewingToolViewModel
     protected override IReadOnlyList<ReviewedRow> Shown => Services;
 
     protected override void PickRow(ReviewedRow? row) => Selected = row as InjectionRowViewModel;
+
+    protected override void ClearFilters()
+    {
+        _filling = true;
+        FilterText = string.Empty;
+        SelectedApp = AllApps;
+        foreach (var chip in Chips)
+        {
+            chip.IsSelected = false;
+        }
+
+        _filling = false;
+    }
 
     public bool HasSelection => Selected is not null;
 

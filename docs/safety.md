@@ -15,7 +15,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
 
-The home page connects to nothing: it reads the disk, and what the last fetch and the last package check found.
+The home page and the solution page connect to nothing: they read the disk, and what the last fetch, the last package check and the last test run found.
 
 A test fails when any other part of the app gains the means to open a connection.
 
@@ -23,7 +23,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 
 ## What is kept
 
-- The settings hold folders and choices, never passwords, tokens or connection strings. For the home page they also keep how many packages the last check found, and how many were vulnerable. Feed logins and connection strings stay in memory.
+- The settings hold folders and choices, never passwords, tokens or connection strings. For the home page and the solution page they also keep how many packages the last check found, the names, versions and projects of the vulnerable ones, and the names and places of the tests that failed in the last run of each solution, never what they said. Feed logins and connection strings stay in memory.
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - The responses of `.http` files, in the history too, are only in memory until the app closes.

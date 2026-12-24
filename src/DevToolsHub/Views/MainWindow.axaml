@@ -25,6 +25,11 @@
             <Setter Property="Padding" Value="10,6" />
             <Setter Property="MinHeight" Value="32" />
         </Style>
+        <!-- The page it opens is the one on screen -->
+        <Style Selector="Button.Side.Open /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
         <Style Selector="Border.Key">
             <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
             <Setter Property="CornerRadius" Value="4" />
@@ -135,6 +140,16 @@
                             <TextBlock Grid.Column="1" Classes="Wide" Margin="8,0,0,0" Text="{Binding WorkspaceName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <Panel Grid.Column="2" Classes="Wide">
                                 <TextBlock Classes="Hint" Text="Workspace" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasWorkspace}" />
+                            </Panel>
+                        </Grid>
+                    </Button>
+                    <Button Name="SolutionButton" Classes="Side" Classes.Open="{Binding IsSolution}" Command="{Binding GoSolutionCommand}" ToolTip.Tip="{Binding Solution.SideTip}"
+                            AutomationProperties.Name="Solution">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <hub:Icon Kind="Solution" />
+                            <TextBlock Grid.Column="1" Classes="Wide" Margin="8,0,0,0" Text="{Binding Solution.SideText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <Panel Grid.Column="2" Classes="Wide">
+                                <TextBlock Classes="Hint" Text="Solution" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding Solution.HasSolution}" />
                             </Panel>
                         </Grid>
                     </Button>
@@ -325,6 +340,13 @@
                     </Button>
                 </Grid>
                 <!-- Title row: the tool, what its last scan found, and the folder and buttons it puts here (hub:ToolHeader) -->
+                <Button Name="BackToSolution" DockPanel.Dock="Top" Classes="Subtle Small" Margin="-8,-6,0,6" Padding="8,4" Command="{Binding GoSolutionCommand}"
+                        IsVisible="{Binding CameFromSolution}" ToolTip.Tip="What the tools find in this solution (Alt+Left)">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <hub:Icon Kind="Back" />
+                        <TextBlock Text="{Binding Solution.Name, StringFormat='Back to {0}'}" />
+                    </StackPanel>
+                </Button>
                 <Panel DockPanel.Dock="Top" Margin="0,0,0,12" IsVisible="{Binding HasCurrentTool}">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" MinHeight="40" Margin="0,0,0,2">
                         <hub:ToolIcon Kind="{Binding CurrentIcon}" Group="{Binding CurrentGroupKey}" Size="22" Tile="38" />
@@ -357,7 +379,7 @@
                         <Button Name="CloseToolButton" Grid.Column="4" Classes="IconButton" VerticalAlignment="Center" Margin="6,0,0,0"
                                 Command="{Binding CloseToolCommand}"
                                 AutomationProperties.Name="Close the tool"
-                                ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and the home page shows">
+                                ToolTip.Tip="Close the tool (Ctrl+W): it lets go of its memory and files, and you are back where you came from">
                             <hub:Icon Kind="Close" />
                         </Button>
                     </Grid>
@@ -387,6 +409,7 @@
                     <ContentControl Content="{Binding CurrentTool}" IsVisible="{Binding HasCurrentTool}" hub:ToolHeader.Host="{Binding #ToolHeader}" />
                     <views:SettingsView IsVisible="{Binding IsSettings}" />
                     <views:HomeView IsVisible="{Binding IsHome}" />
+                    <views:SolutionView IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSolution}" DataContext="{Binding Solution}" />
                 </Panel>
             </DockPanel>
 

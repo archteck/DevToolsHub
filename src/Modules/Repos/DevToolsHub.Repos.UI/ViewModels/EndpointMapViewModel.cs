@@ -33,7 +33,7 @@ public sealed partial class AccessChipViewModel(EndpointAccess access) : Observa
         _ => "good",
     };
 
-    internal static string Explain(EndpointAccess access) => access switch
+    public static string Explain(EndpointAccess access) => access switch
     {
         EndpointAccess.NotDefined => "Nothing in the code asks for a login, and nothing says it is open on purpose.",
         EndpointAccess.Unknown => "The code doesn't settle it: check it yourself.",
@@ -79,7 +79,15 @@ public sealed class EndpointRowViewModel(EndpointApp app, EndpointInfo endpoint,
     public string BeforeText => Change?.Before is { } before ? string.Join(Environment.NewLine, before.Reasons.Prepend(EndpointMap.AccessText(before.Access) + ":")) : string.Empty;
 
     public override string? ReviewKey { get; } = endpoint.Access is EndpointAccess.Protected or EndpointAccess.Anonymous || change?.Kind == EndpointChangeKind.Removed ? null
-        : $"{app.ProjectPath}|{endpoint.Method} {endpoint.Route}|{endpoint.Handler}|{endpoint.Access}|{string.Join('|', endpoint.Reasons)}";
+        : KeyOf(app, endpoint);
+
+    /// <summary>What an endpoint that needs a look is known by, here and on the solution page.</summary>
+    public static string KeyOf(EndpointApp app, EndpointInfo endpoint)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(endpoint);
+        return $"{app.ProjectPath}|{endpoint.Method} {endpoint.Route}|{endpoint.Handler}|{endpoint.Access}|{string.Join('|', endpoint.Reasons)}";
+    }
 
     public string Route => Endpoint.Route;
 
@@ -113,6 +121,7 @@ public sealed class EndpointRowViewModel(EndpointApp app, EndpointInfo endpoint,
 /// <summary>The routes and pages of the ASP.NET Core and Blazor apps in the workspace, and what protects each one.</summary>
 public sealed partial class EndpointMapViewModel : ReviewingToolViewModel
 {
+    public const string ToolId = "endpoint-map";
     private const string AllApps = "All apps";
 
     private readonly Func<IReadOnlyList<CodeOpener>> _findEditors;
@@ -126,7 +135,7 @@ public sealed partial class EndpointMapViewModel : ReviewingToolViewModel
     private bool _filling;
 
     public EndpointMapViewModel(IToolHost host, IGitRunner git, Func<IReadOnlyList<CodeOpener>>? findEditors = null)
-        : base(host, "endpoint-map") => (_git, _findEditors) = (git, findEditors ?? CodeOpener.Find);
+        : base(host, ToolId) => (_git, _findEditors) = (git, findEditors ?? CodeOpener.Find);
 
     public ObservableCollection<EndpointRowViewModel> Endpoints { get; } = [];
 
@@ -159,6 +168,20 @@ public sealed partial class EndpointMapViewModel : ReviewingToolViewModel
     protected override IReadOnlyList<ReviewedRow> Shown => Endpoints;
 
     protected override void PickRow(ReviewedRow? row) => Selected = row as EndpointRowViewModel;
+
+    protected override void ClearFilters()
+    {
+        _filling = true;
+        SinceMain = false;
+        FilterText = string.Empty;
+        SelectedApp = AllApps;
+        foreach (var chip in Chips)
+        {
+            chip.IsSelected = false;
+        }
+
+        _filling = false;
+    }
 
     public bool HasSelection => Selected is not null;
 

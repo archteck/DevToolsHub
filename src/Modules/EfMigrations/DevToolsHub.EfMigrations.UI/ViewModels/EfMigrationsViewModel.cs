@@ -8,7 +8,7 @@ using DevToolsHub.EfMigrations.Core.Services;
 
 namespace DevToolsHub.EfMigrations.UI.ViewModels;
 
-public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
+public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable, IShowsTarget
 {
     public const int OutputTab = 0;
     public const int CodeTab = 1;
@@ -192,14 +192,80 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         Idempotent = _settings.IdempotentScripts;
         ProjectRoot = _host.Workspace.Adopt(_settings.ProjectRoot);
         _host.Workspace.FolderChanged += OnWorkspaceFolderChanged;
-        if (!string.IsNullOrWhiteSpace(ProjectRoot))
+        if (_target is not null)
+        {
+            await ShowTargetAsync();
+        }
+        else if (!string.IsNullOrWhiteSpace(ProjectRoot))
         {
             await ScanAsync();
-            if (_settings.LastContext is { } last && Contexts.FirstOrDefault(c => c.Key == last) is { } item)
+            if (_target is not null)
+            {
+                await ShowTargetAsync();
+            }
+            else if (_settings.LastContext is { } last && Contexts.FirstOrDefault(c => c.Key == last) is { } item)
             {
                 SelectedContext = item;
             }
         }
+    }
+
+    private ToolTarget? _target;
+
+    // A folder outside the workspace that another page asked to see: only this tool goes there.
+    private string? _visited;
+
+    /// <summary>The item is the code file of a migration: its context opens with it selected.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (IsRunning)
+        {
+            _host.Notifier.ShowInfo("A command is running: open this migration when it ends.");
+            return;
+        }
+
+        // The first scan, still to come or in progress, shows it.
+        _target = target;
+        if (_initialized && !IsScanning)
+        {
+            await ShowTargetAsync();
+        }
+    }
+
+    private async Task ShowTargetAsync()
+    {
+        if (_target is not { } target)
+        {
+            return;
+        }
+
+        if (!Workspace.IsIn(target.Folder, ProjectRoot))
+        {
+            ProjectRoot = _visited = target.Folder;
+        }
+
+        // Always read again: the migration may be newer than the last scan.
+        await ScanAsync();
+        _target = null;
+        var found = _allItems.SelectMany(i => i.Context.Migrations.Select(m => (Item: i, Migration: m))).FirstOrDefault(m => Workspace.SamePath(m.Migration.CodePath, target.Item));
+        if (found.Item is null)
+        {
+            return;
+        }
+
+        ContextFilter = null;
+        _opening = true;
+        SelectedContext = found.Item;
+        _opening = false;
+        if (!ReferenceEquals(OpenContext, found.Item))
+        {
+            // Not waiting for the check of dotnet-ef at the end: the migrations are there before it.
+            _ = OpenAsync(found.Item, null);
+        }
+
+        SelectedMigration = Migrations.FirstOrDefault(m => m.Migration.Id == found.Migration.Id);
+        SelectedTab = RisksTab;
     }
 
     // ---------------------------------------------------------------- scanning
@@ -219,7 +285,7 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable
         await RescanAsync(keep);
         _settings.ProjectRoot = _scannedRoot;
         _settingsStore.Save(_settings);
-        if (_scannedRoot.Length > 0)
+        if (_scannedRoot.Length > 0 && !Workspace.SamePath(_scannedRoot, _visited))
         {
             _host.Workspace.SetFolder(_scannedRoot);
         }

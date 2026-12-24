@@ -209,6 +209,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt && DataContext is MainWindowViewModel { CameFromSolution: true } opened)
+        {
+            opened.GoSolutionCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         base.OnKeyDown(e);
     }
 

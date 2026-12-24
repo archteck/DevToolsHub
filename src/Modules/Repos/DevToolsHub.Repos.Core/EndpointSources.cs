@@ -72,6 +72,9 @@ internal sealed partial class EndpointProject
 
     public bool IsSdkStyle => _info.SdkStyle;
 
+    /// <summary>A web project of .NET Framework (System.Web), which isn't read.</summary>
+    public bool IsLegacyWeb => !_info.SdkStyle && _info.Error is null && File.ReadAllText(Path).Contains("System.Web", StringComparison.Ordinal);
+
     public List<string> Notices { get; } = [];
 
     public IReadOnlyCollection<SourceFile> Files => _files.Values;
@@ -131,7 +134,7 @@ internal sealed partial class EndpointProject
             var project = new EndpointProject(path);
             if (!project._info.SdkStyle)
             {
-                if (project._info.Error is null && File.ReadAllText(path).Contains("System.Web", StringComparison.Ordinal))
+                if (project.IsLegacyWeb)
                 {
                     old.Add(path);
                 }
@@ -154,8 +157,15 @@ internal sealed partial class EndpointProject
     /// <summary>One project and every one it references, also through others, without looking at the rest of the workspace.</summary>
     public static IReadOnlyList<EndpointProject> Load(string path, CancellationToken cancellationToken)
     {
+        var projects = Load([path], cancellationToken);
+        return projects[0].Closure(projects);
+    }
+
+    /// <summary>These projects, in this order, and then the ones they reference, also through others.</summary>
+    public static IReadOnlyList<EndpointProject> Load(IEnumerable<string> paths, CancellationToken cancellationToken)
+    {
         var projects = new List<EndpointProject>();
-        var pending = new Queue<string>([System.IO.Path.GetFullPath(path)]);
+        var pending = new Queue<string>(paths.Select(System.IO.Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase));
         var seen = new HashSet<string>(pending, StringComparer.OrdinalIgnoreCase);
         while (pending.TryDequeue(out var next))
         {
@@ -173,7 +183,7 @@ internal sealed partial class EndpointProject
             }
         }
 
-        return projects[0].Closure(projects);
+        return projects;
     }
 
     // Not FolderWalker: that skips folders such as "Packages" or "dist", and an endpoint left out would go unnoticed.
@@ -240,6 +250,7 @@ internal sealed partial class SourceFile(string path, EndpointProject project)
 {
     private string? _text;
     private CompilationUnitSyntax? _root;
+    private IReadOnlyList<string>? _declaredNames;
 
     public string Path { get; } = path;
 
@@ -295,7 +306,7 @@ internal sealed partial class SourceFile(string path, EndpointProject project)
     }
 
     /// <summary>The types this file seems to declare; a name too many only costs a parse.</summary>
-    public IEnumerable<string> DeclaredNames => DeclarationPattern.Matches(Text).Select(m => m.Groups[1].Value);
+    public IReadOnlyList<string> DeclaredNames => _declaredNames ??= [.. DeclarationPattern.Matches(Text).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal)];
 
     [GeneratedRegex(@"\b(?:class|interface|record|struct)\s+@?(\w+)")]
     private static partial Regex DeclarationPattern { get; }
@@ -335,7 +346,7 @@ internal sealed class SourceIndex
         foreach (var file in projects.SelectMany(p => p.Files).Where(f => f.IsCode))
         {
             _projectOf[file.Path] = file.Project;
-            foreach (var name in file.DeclaredNames.Distinct(StringComparer.Ordinal))
+            foreach (var name in file.DeclaredNames)
             {
                 if (!_filesByType.TryGetValue(name, out var files))
                 {
