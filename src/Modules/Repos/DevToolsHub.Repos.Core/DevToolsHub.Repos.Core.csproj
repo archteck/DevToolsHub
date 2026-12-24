@@ -15,5 +15,7 @@
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
     <!-- dotnet with its output line by line, to check a repository before a pull request. -->
     <ProjectReference Include="..\..\DotnetEnv\DevToolsHub.DotnetEnv.Core\DevToolsHub.DotnetEnv.Core.csproj" />
+    <!-- Where the user secrets of a project are, for the settings the code reads and only they have. -->
+    <ProjectReference Include="..\..\Secrets\DevToolsHub.Secrets.Core\DevToolsHub.Secrets.Core.csproj" />
   </ItemGroup>
 </Project>

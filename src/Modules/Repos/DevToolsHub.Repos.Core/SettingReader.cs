@@ -56,6 +56,8 @@ internal sealed partial class SettingReader(IReadOnlyList<EndpointProject> proje
     private readonly HashSet<string> _configuredByClass = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<SyntaxNode>> _calls = new(StringComparer.Ordinal);
     private readonly List<SourceFile> _files = [.. projects.SelectMany(p => p.Files)];
+    private readonly HashSet<string> _otherFiles = new(StringComparer.OrdinalIgnoreCase);
+    private bool _hasOtherSources;
     private HashSet<string>? _enums;
 
     public CodeSettings Run()
@@ -137,7 +139,11 @@ internal sealed partial class SettingReader(IReadOnlyList<EndpointProject> proje
         return new CodeSettings(
             [.. _reads.OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.File, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Line)],
             [.. _dynamic], literals, _followed, packages, [.. _notices],
-            isApp ? null : $"{host.Name} isn't an app by itself: the ones that use it, which aren't read here, may use this setting.");
+            isApp ? null : $"{host.Name} isn't an app by itself: the ones that use it, which aren't read here, may use this setting.")
+        {
+            OtherFiles = [.. _otherFiles],
+            HasOtherSources = _hasOtherSources,
+        };
     }
 
     // ------------------------------------------------------------ what is done with a configuration object
@@ -351,6 +357,14 @@ internal sealed partial class SettingReader(IReadOnlyList<EndpointProject> proje
                 if (file is not null || !first.Expression.ToString().Contains("appsettings", StringComparison.OrdinalIgnoreCase))
                 {
                     _notices.Add($"Settings also come from {file ?? "a file whose name isn't plain in the code"} ({source}), which isn't read here.");
+                    if (file is not null && source == "AddJsonFile")
+                    {
+                        _otherFiles.Add(file);
+                    }
+                    else
+                    {
+                        _hasOtherSources = true;
+                    }
                 }
             }
         }
@@ -358,6 +372,7 @@ internal sealed partial class SettingReader(IReadOnlyList<EndpointProject> proje
                  && store is "AddAzureKeyVault" or "AddAzureAppConfiguration" or "AddKeyPerFile" or "AddSystemsManager" or "AddInMemoryCollection")
         {
             _notices.Add($"Settings also come from {store}(): what is only there shows as not in the files.");
+            _hasOtherSources = true;
         }
     }
 

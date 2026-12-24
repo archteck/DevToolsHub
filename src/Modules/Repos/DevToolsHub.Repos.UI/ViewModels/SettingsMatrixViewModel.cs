@@ -34,17 +34,23 @@ public sealed class MatrixCellViewModel(string key, SettingCell cell, bool showS
         SettingCellState.NotInFiles => "not in the files",
         SettingCellState.ThisMachine => "only this machine",
         SettingCellState.FromBase when cell.Value is null => "from the Library",
+        SettingCellState.OnlyUserSecret => "only here" + (string.IsNullOrEmpty(cell.Value) ? string.Empty : " · " + SettingsMatrixViewModel.Show(key, cell, showSecrets)),
+        _ when cell.Value is { Length: 0 } => "empty",
         _ => SettingsMatrixViewModel.Show(key, cell, showSecrets),
     };
 
     public bool IsProblem { get; } = cell.IsProblem;
 
-    public bool IsQuiet { get; } = cell.State is SettingCellState.FromBase or SettingCellState.None or SettingCellState.Repeated or SettingCellState.ThisMachine;
+    public bool IsQuiet { get; } = cell.State is SettingCellState.FromBase or SettingCellState.None or SettingCellState.Repeated or SettingCellState.ThisMachine or SettingCellState.UserSecret
+                                  || (!cell.IsProblem && cell.Value is { Length: 0 });
 
     public string Tip { get; } = cell.State switch
     {
         SettingCellState.Missing => "Other environments set it; this one doesn't, and neither does the base file.",
         SettingCellState.NeedsValue => "Empty, or with a token (#{Name}#) that nothing here fills in.",
+        SettingCellState.Empty => "There, with an empty value: fine when the deployment fills it in. Paste the Library to see if it does.",
+        SettingCellState.UserSecret => "From your user secrets, on this computer only. Show secrets shows the value.",
+        SettingCellState.OnlyUserSecret => "The code reads it, and only your user secrets have it: nobody else gets it, and no environment either. Add it to appsettings.json, with an empty value.",
         SettingCellState.FromBase => "Not set here: the value comes from the base file or the Library.",
         SettingCellState.Repeated => "The same value the base file has: this line changes nothing.",
         SettingCellState.Unused => "In the Library, but no file has this key or a token with this name.",
@@ -136,6 +142,8 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
     private CancellationTokenSource? _reading;
     private CodeSettings? _code;
     private IReadOnlySet<string> _thisMachine = new HashSet<string>();
+    private IReadOnlyList<SettingEntry> _userSecrets = [];
+    private Func<string, bool>? _isRead;
     private string _codeRoot = string.Empty;
 
     /// <param name="secretsRoot">The folder of the user secrets; the current user's by default.</param>
@@ -217,6 +225,12 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
 
     public bool HasError => Error is not null;
 
+    /// <summary>The settings the code reads that only the user secrets of this machine have, by name.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasForgotten))]
+    private string? _forgottenText;
+
+    public bool HasForgotten => ForgottenText is not null;
+
     public bool HasMatrix => _matrix.Rows.Count > 0 || HasError;
 
     public bool HasLibrary => _libraries.TryGetValue(_source, out var list) && list.Count > 0;
@@ -240,24 +254,26 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         _reading?.Cancel();
         using var reading = new CancellationTokenSource();
         _reading = reading;
-        SetCode(null, new HashSet<string>(), "Reading the code...");
+        SetCode(null, new HashSet<string>(), "Reading the code...", [], null);
         IsReadingCode = true;
         try
         {
-            var (code, local, status) = await Task.Run(() =>
+            var (code, local, status, secrets, isRead) = await Task.Run(() =>
             {
                 if (CodeSettings.ProjectOf(path) is not { } project)
                 {
-                    return (null, new HashSet<string>(), "No C# project next to these files: only the files are compared.");
+                    return (null, new HashSet<string>(), "No C# project next to these files: only the files are compared.", [], null);
                 }
 
                 var read = CodeSettings.Scan(project, reading.Token);
-                return (read, CodeSettings.ThisMachine(project, _secretsRoot), read is null ? "An old-style .NET Framework project: its code isn't read, only the files are compared." : string.Empty);
+                var own = ProjectUserSecrets.Read(project, _secretsRoot);
+                var said = read is null ? "An old-style .NET Framework project: its code isn't read, only the files are compared." : string.Empty;
+                return (read, CodeSettings.ThisMachine(project, _secretsRoot), $"{said} {own.Error}".Trim(), own.Entries, read is null ? null : ProjectUserSecrets.IsRead(project, read));
             }, reading.Token).ConfigureAwait(true);
             if (_reading == reading)
             {
                 _codeRoot = Folder ?? string.Empty;
-                SetCode(code, local, status);
+                SetCode(code, local, status, secrets, isRead);
             }
         }
         catch (OperationCanceledException)
@@ -268,7 +284,7 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         {
             if (_reading == reading)
             {
-                SetCode(null, new HashSet<string>(), "Couldn't read the code: " + ex.Message);
+                SetCode(null, new HashSet<string>(), "Couldn't read the code: " + ex.Message, [], null);
             }
         }
         finally
@@ -288,8 +304,10 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         IsReadingCode = false;
     }
 
-    private void SetCode(CodeSettings? code, IReadOnlySet<string> thisMachine, string status)
+    private void SetCode(CodeSettings? code, IReadOnlySet<string> thisMachine, string status, IReadOnlyList<SettingEntry> userSecrets, Func<string, bool>? isRead)
     {
+        _userSecrets = userSecrets;
+        _isRead = isRead;
         _code = code;
         _thisMachine = thisMachine;
         CodeStatus = status;
@@ -427,10 +445,12 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
     private void Build()
     {
         _matrix = HasError ? new([], []) : SettingsMatrix.Build(_base, _files, _libraries.GetValueOrDefault(_source) ?? [],
-            _code?.Settings, _thisMachine, _code is null ? null : key => _code.Of(key).Use != SettingUse.NotFound);
+            _code?.Settings, _thisMachine, _code is null ? null : key => _code.Of(key).Use != SettingUse.NotFound, _userSecrets, _isRead);
+        ForgottenText = SettingsMatrix.Forgotten(_matrix) is { Count: > 0 } forgotten
+            ? $"Only in your user secrets, and the code reads {(forgotten.Count == 1 ? "it" : "them")}: {string.Join(", ", forgotten.Take(5))}{(forgotten.Count > 5 ? $" and {forgotten.Count - 5} more" : string.Empty)}." : null;
         _uses = _code is null ? [] : _matrix.Rows.Select(r => r.Key).Distinct(StringComparer.Ordinal).ToDictionary(k => k, k => UseOf(_code, k), StringComparer.Ordinal);
         Columns.Clear();
-        foreach (var column in _matrix.Columns)
+        foreach (var column in Shown(_matrix.Columns))
         {
             Columns.Add(column);
         }
@@ -439,6 +459,10 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         OnPropertyChanged(nameof(HasLibrary));
         Filter();
     }
+
+    /// <summary>The user secrets first: after several environments nobody would see them.</summary>
+    private IReadOnlyList<T> Shown<T>(IReadOnlyList<T> columns) =>
+        _matrix.Columns is [.., SettingsMatrix.UserSecretsColumn] ? [columns[^1], .. columns.Take(columns.Count - 1)] : columns;
 
     private Dictionary<string, SettingUseInfo> _uses = [];
 
@@ -461,7 +485,7 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         Rows.Clear();
         foreach (var row in Filtered())
         {
-            Rows.Add(new MatrixRowViewModel(row, ShowSecrets, _uses.GetValueOrDefault(row.Key), _codeRoot));
+            Rows.Add(new MatrixRowViewModel(row with { Cells = Shown(row.Cells) }, ShowSecrets, _uses.GetValueOrDefault(row.Key), _codeRoot));
         }
 
         SelectedRow = selected is null ? null : Rows.FirstOrDefault(r => r.Key == selected);
@@ -481,6 +505,12 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
         if (showSecrets || value.Length == 0 || value == SettingsMatrix.Secret)
         {
             return value;
+        }
+
+        // Whatever its name is, someone chose to keep it out of the files.
+        if (cell.State is SettingCellState.UserSecret or SettingCellState.OnlyUserSecret)
+        {
+            return "••••";
         }
 
         if (SecretScanner.ConnectionPassword(value) is { } password)
@@ -536,8 +566,9 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
     [RelayCommand]
     private async Task CopyCsvAsync()
     {
-        var rows = Filtered().ToList();
-        var columns = _code is null ? _matrix.Columns : [.. _matrix.Columns.Prepend("Code")];
+        var rows = Filtered().Select(r => r with { Cells = Shown(r.Cells) }).ToList();
+        var names = Shown(_matrix.Columns);
+        var columns = _code is null ? names : [.. names.Prepend("Code")];
         // The code's own cell is the only one with a text and nothing to say about the setting.
         var shown = _code is null ? rows : rows.Select(r => r with { Cells = [new(SettingCellState.None, MatrixRowViewModel.CodeOf(_uses.GetValueOrDefault(r.Key))), .. r.Cells] });
         await Host.Clipboard.SetTextAsync(SettingsMatrix.ToCsv(columns, shown, (key, cell) => cell.State switch
@@ -599,6 +630,7 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
     // ---------------------------------------------------------------- adding what is missing
 
     private FileChange? _adding;
+    private string _addingDone = string.Empty;
 
     /// <summary>The file with the missing settings shows in place of the matrix: nothing is written yet.</summary>
     [ObservableProperty]
@@ -641,10 +673,35 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
             return;
         }
 
+        ShowAdding(() => SettingsComparer.EnvironmentFilesNextTo(project.Path).FirstOrDefault(p => SettingsComparer.EnvironmentOf(p) == environment)
+                         ?? Path.Combine(Path.GetDirectoryName(project.Path)!, $"appsettings.{environment}.json"), keys,
+            "They go in without a value: write each one, or let the Library fill it, before the app runs with this file.", "The new settings need a value.");
+    }
+
+    /// <summary>Shows appsettings.json with the settings only the user secrets have, empty: the value stays where it is.</summary>
+    [RelayCommand]
+    private void AddForgotten()
+    {
+        if (Selected is not { } project || project.Path != _source)
+        {
+            Host.Notifier.ShowInfo("The example has no files to write to: pick a project.");
+            return;
+        }
+
+        if (SettingsMatrix.Forgotten(_matrix) is { Count: > 0 } keys)
+        {
+            ShowAdding(() => project.Path, keys,
+                "They go in with an empty value, never the one in your user secrets, which still wins on this computer. Until the deployment fills it in, an environment gets the empty text: "
+                + "a default in the code (??) no longer counts, and a number or a true/false can't be read from it.",
+                "The new settings are empty, and your user secrets still give their values here.");
+        }
+    }
+
+    private void ShowAdding(Func<string> file, IReadOnlyList<string> keys, string note, string done)
+    {
         try
         {
-            var path = SettingsComparer.EnvironmentFilesNextTo(project.Path).FirstOrDefault(p => SettingsComparer.EnvironmentOf(p) == environment)
-                       ?? Path.Combine(Path.GetDirectoryName(project.Path)!, $"appsettings.{environment}.json");
+            var path = file();
             var before = File.Exists(path) ? File.ReadAllText(path) : null;
             var result = SettingsInserter.Add(before, keys);
             if (result.Error is not null || result.Added.Count == 0)
@@ -657,7 +714,8 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
             _adding = new FileChange(path, before, result.Text);
             AddingFile = Path.GetFileName(path);
             AddingTitle = $"Add {SolutionRowViewModel.Plural(result.Added.Count, "setting")} to {AddingFile}";
-            AddingNote = "They go in without a value: write each one, or let the Library fill it, before the app runs with this file."
+            _addingDone = done;
+            AddingNote = note
                 + (before is null ? " The file doesn't exist yet: it is created." : string.Empty)
                 + (result.Skipped.Count > 0 ? $" Left out, because the file has a value or a list where they need a section: {string.Join(", ", result.Skipped)}." : string.Empty);
             AddingBefore = before ?? string.Empty;
@@ -682,7 +740,7 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
     [RelayCommand]
     private async Task WriteMissingAsync()
     {
-        if (_adding is { } change && await WriteAsync([change], $"Wrote {Path.GetFileName(change.Path)}. The new settings need a value.").ConfigureAwait(true))
+        if (_adding is { } change && await WriteAsync([change], $"Wrote {Path.GetFileName(change.Path)}. {_addingDone}").ConfigureAwait(true))
         {
             Reload();
         }
@@ -721,14 +779,15 @@ public sealed partial class SettingsMatrixViewModel : FileWritingToolViewModel, 
             ]);
         const string Options = "BookstoreOptions.cs";
         _codeRoot = string.Empty;
-        SetCode(CodeSettings.FromReads(
+        var code = CodeSettings.FromReads(
         [
             new("ConnectionStrings:Bookstore", false, SettingNeed.Required, "The code throws without it", "Program.cs", 8),
             new("Bookstore:PageSize", false, SettingNeed.Expected, "BookstoreOptions.PageSize (int): zero without a value", Options, 7),
             new("Bookstore:ApiKey", false, SettingNeed.Required, "BookstoreOptions.ApiKey (string): marked [Required]", Options, 10),
             new("Bookstore:Cache:Minutes", false, SettingNeed.Optional, "CacheOptions.Minutes (int): it has a default", Options, 20),
             new("Bookstore:Mail:Host", false, SettingNeed.Expected, "MailOptions.Host (string): empty without a value", Options, 26),
-        ]), new HashSet<string>(), string.Empty);
+        ]);
+        SetCode(code, new HashSet<string>(), string.Empty, [new("Bookstore:Mail:Host", "smtp.example.com"), new("Bookstore:ApiKey", "example-key")], key => code.Of(key).Use == SettingUse.Read);
         LibraryEnvironment = "Production";
         AddLibrary("BookstoreDb\tServer=sql.example.com;Database=Bookstore\nBookstore.Currrency\tUSD");
     }
