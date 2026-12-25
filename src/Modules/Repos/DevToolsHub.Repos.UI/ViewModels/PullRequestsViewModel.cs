@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls;
 using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.Repos.UI.ViewModels;
@@ -12,6 +13,9 @@ public sealed class PullRequestSettings
     public string? List { get; set; }
 
     public string? Owner { get; set; }
+
+    /// <summary>The column that orders the list, as <see cref="TableSort.Text"/> writes it.</summary>
+    public string? Sort { get; set; }
 
     public MergeMethod Method { get; set; } = MergeMethod.Squash;
 
@@ -47,6 +51,17 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         ("Every open one in the workspace", PullRequestList.Workspace),
     ];
 
+    // Only what doesn't change while the list is on screen: a pull request that left it for being read couldn't be picked.
+    private static readonly (string Key, string Text, Func<PullRequest, bool> Has)[] s_states =
+    [
+        ("all", "Every state", _ => true),
+        ("ready", "Ready to merge", p => PullRequestRules.WhyNotMerge(p) is null && p.Checks is PullRequestChecks.None or PullRequestChecks.Passed && p.ReviewDecision is null or "APPROVED"),
+        ("review", "Needs a review", p => p is { ReviewDecision: "REVIEW_REQUIRED", IsApprovedByMe: false }),
+        ("failed", "Checks failed", p => p.Checks == PullRequestChecks.Failed),
+        ("running", "Checks running", p => p.Checks == PullRequestChecks.Running),
+        ("blocked", "Can't be merged now", p => PullRequestRules.WhyNotMerge(p) is not null),
+    ];
+
     public static IReadOnlyList<string> Lists { get; } = [.. s_lists.Select(l => l.Text)];
 
     private readonly PullRequestClient _client;
@@ -74,6 +89,9 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         _merger = new PullRequestMerger(_client, wait);
         _settings = host.Settings.Load(ToolId, PullRequestJsonContext.Default.PullRequestSettings) ?? new PullRequestSettings();
         _selectedList = Lists.Contains(_settings.List) ? _settings.List! : Lists[0];
+        Sort = new TableSort(OnSorted);
+        Sort.Restore(_settings.Sort);
+        FillStates();
         Owners = [OwnerChoice.Everyone];
         _selectedOwner = OwnerChoice.Everyone;
         MergedInto = _settings.MergedInto;
@@ -93,7 +111,16 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     private OwnerChoice? _selectedOwner;
 
     [ObservableProperty]
+    private IReadOnlyList<CheckupChoice> _states = [];
+
+    [ObservableProperty]
+    private CheckupChoice? _selectedState;
+
+    [ObservableProperty]
     private string _filterText = string.Empty;
+
+    /// <summary>The column that orders the list. Without one, the easy updates come first, or the ones that wait the longest.</summary>
+    public TableSort Sort { get; }
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle), nameof(ShowsEmpty))]
     private bool _isBusy;
@@ -112,6 +139,9 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     public bool HasItems => _all.Count > 0;
 
     public bool ShowsEmpty => !IsBusy && !HasItems && !NeedsSetup;
+
+    /// <summary>There are pull requests, and the filters leave all of them out.</summary>
+    public bool ShowsNoMatch => HasItems && Items.Count == 0;
 
     async partial void OnSelectedListChanged(string value)
     {
@@ -136,7 +166,21 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         }
     }
 
+    partial void OnSelectedStateChanged(CheckupChoice? value)
+    {
+        if (!_isFilling && value is not null)
+        {
+            Show();
+        }
+    }
+
     partial void OnFilterTextChanged(string value) => Show();
+
+    private void OnSorted()
+    {
+        Save(s => s.Sort = Sort.Text);
+        Show();
+    }
 
     /// <summary>The first time the tool is shown.</summary>
     public async Task StartAsync()
@@ -161,6 +205,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         ShowsBuilds = false;
         _isFilling = true;
         SelectedOwner = Owners[0];
+        SelectedState = States[0];
         _isFilling = false;
         _settings.Owner = null;
         FilterText = target.Item ?? string.Empty;
@@ -249,6 +294,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
             .Select(g => new PullRequestGroup(g.Key, [.. g.OrderBy(r => r.PullRequest.Repository, StringComparer.OrdinalIgnoreCase)], _ => Show()))
             .OrderBy(g => g.IsMajor).ThenByDescending(g => g.Rows.Count).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase)];
         FillOwners();
+        FillStates();
         Pick(isDependabot ? PullRequestRules.IsEasy : _ => false);
         Show();
         OnPropertyChanged(nameof(HasItems));
@@ -266,8 +312,19 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         _isFilling = false;
     }
 
+    private void FillStates()
+    {
+        var wasFilling = _isFilling;
+        _isFilling = true;
+        var key = SelectedState?.Key;
+        States = [.. s_states.Select(s => new CheckupChoice(s.Key, $"{s.Text} ({_all.Count(r => s.Has(r.PullRequest)):N0})"))];
+        SelectedState = States.FirstOrDefault(s => s.Key == key) ?? States[0];
+        _isFilling = wasFilling;
+    }
+
     private bool IsShown(PullRequestRow row) =>
-        SelectedOwner?.Has(row.PullRequest.Repository) != false && row.Matches(FilterText.Trim());
+        SelectedOwner?.Has(row.PullRequest.Repository) != false && row.Matches(FilterText.Trim())
+        && (SelectedState is not { } state || s_states.First(s => s.Key == state.Key).Has(row.PullRequest));
 
     private void Show()
     {
@@ -275,26 +332,24 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         var selected = Selected;
         _isFilling = true;
         Items.Clear();
-        foreach (var group in _groups)
+
+        // A group goes where the first of its pull requests would.
+        var lines = _groups.Select(g => (Group: (PullRequestGroup?)g, Rows: Ordered(g.Rows.Where(IsShown)))).Where(l => l.Rows.Count > 0)
+            .Concat(_all.Where(r => !r.IsInGroup && IsShown(r)).Select(r => (Group: (PullRequestGroup?)null, Rows: (List<PullRequestRow>)[r])));
+        foreach (var (group, shown) in Sort.Order(lines, (l, column) => PullRequestRow.SortKey(l.Rows[0], column)))
         {
-            var shown = group.Rows.Where(IsShown).ToList();
-            if (shown.Count == 0)
+            if (group is not null)
             {
-                continue;
+                Items.Add(shown.Count == group.Rows.Count ? group : new PullRequestGroup(group.Title, shown, g => group.IsExpanded = g.IsExpanded) { IsExpanded = group.IsExpanded });
             }
 
-            var line = shown.Count == group.Rows.Count ? group : new PullRequestGroup(group.Title, shown, g => group.IsExpanded = g.IsExpanded) { IsExpanded = group.IsExpanded };
-            Items.Add(line);
-            if (group.IsExpanded)
+            if (group is not { IsExpanded: false })
             {
                 shown.ForEach(Items.Add);
             }
         }
 
-        foreach (var row in _all.Where(r => !r.IsInGroup && IsShown(r)))
-        {
-            Items.Add(row);
-        }
+        List<PullRequestRow> Ordered(IEnumerable<PullRequestRow> rows) => [.. Sort.Order(rows, PullRequestRow.SortKey)];
 
         Selected = selected is not null && Items.Contains(selected) ? selected : null;
         _isFilling = false;
@@ -314,6 +369,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
             : shown.Count == 0 ? "No pull request here."
             : $"{SolutionRowViewModel.Plural(shown.Count, "pull request")} in {SolutionRowViewModel.Plural(repositories, "repository", "repositories")} · {Picked.Count} picked";
         Summary = _found + (_login.Length > 0 ? $" · signed in as {_login}" : string.Empty);
+        OnPropertyChanged(nameof(ShowsNoMatch));
         OnPropertyChanged(nameof(HasPicked));
         OnPropertyChanged(nameof(IsAllPicked));
         OnPropertyChanged(nameof(ReviewText));
@@ -391,8 +447,28 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     public string SelectedInfo => SelectedPullRequest is { PullRequest: var p } row
         ? string.Join(" · ", new[] { $"{p.Repository} #{p.Number}", $"{p.HeadBranch} into {p.BaseBranch}", SolutionRowViewModel.Plural(p.Commits, "commit"), row.Problem }.OfType<string>()) : string.Empty;
 
+    /// <summary>In the order of the tree.</summary>
     [ObservableProperty]
     private IReadOnlyList<PullRequestFileRow> _files = [];
+
+    private List<PullRequestTreeLine> _tree = [];
+
+    /// <summary>The files by folder, without what is in a closed one.</summary>
+    public ObservableCollection<PullRequestTreeLine> FileLines { get; } = [];
+
+    /// <summary>A folder can be selected, to go through the list with the keyboard: the file on screen stays.</summary>
+    [ObservableProperty]
+    private PullRequestTreeLine? _selectedLine;
+
+    partial void OnSelectedLineChanged(PullRequestTreeLine? value)
+    {
+        if (!_isFolding && value is PullRequestFileRow file)
+        {
+            SelectedFile = file;
+        }
+    }
+
+    private bool _isFolding;
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFile))]
     private PullRequestFileRow? _selectedFile;
@@ -416,7 +492,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     {
         var token = _isClosed ? CancellationToken.None : Restart(ref _reading);
         SelectedFile = null;
-        Files = [];
+        FillFiles([], _ => false);
         FilesText = string.Empty;
         if (row is null || _isClosed)
         {
@@ -430,13 +506,59 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
             token.ThrowIfCancellationRequested();
             _isComplete = found.Error is null;
             var seen = SeenFiles(row.PullRequest);
-            Files = [.. found.Files.Select(f => new PullRequestFileRow(f, row.IsRead || seen.Contains(f.File.Path)))];
+            FillFiles(found.Files, path => row.IsRead || seen.Contains(path));
             FilesText = found.Error ?? string.Empty;
             SelectedFile = Files.FirstOrDefault(f => !f.IsRead) ?? (Files.Count > 0 ? Files[0] : null);
         }
         catch (OperationCanceledException)
         {
             // Another one was selected.
+        }
+    }
+
+    private void FillFiles(IReadOnlyList<PullRequestFile> files, Func<string, bool> isRead)
+    {
+        var lines = FileTree.Build([.. files.Select(f => f.File.Path)]);
+        var rows = lines.Select(l => l.IsFolder ? null : new PullRequestFileRow(files[l.Index], l.Name, l.Depth, isRead(l.Path))).ToList();
+        Files = [.. rows.OfType<PullRequestFileRow>()];
+        _tree = [.. lines.Select((l, i) => rows[i] ?? (PullRequestTreeLine)new PullRequestFolderRow(l.Path, l.Name, l.Depth,
+            [.. rows.Skip(i + 1).Zip(lines.Skip(i + 1)).TakeWhile(x => x.Second.Depth > l.Depth).Select(x => x.First).OfType<PullRequestFileRow>()], ShowLines))];
+        ShowLines();
+    }
+
+    private void ShowLines()
+    {
+        // The list lets go of its selection when it is emptied.
+        var selected = SelectedLine;
+        _isFolding = true;
+        FileLines.Clear();
+        int? closed = null;
+        foreach (var line in _tree)
+        {
+            if (line.Depth > closed)
+            {
+                continue;
+            }
+
+            closed = line is PullRequestFolderRow { IsExpanded: false } ? line.Depth : null;
+            FileLines.Add(line);
+        }
+
+        SelectedLine = selected is not null && FileLines.Contains(selected) ? selected : null;
+        _isFolding = false;
+    }
+
+    [RelayCommand]
+    private void Fold() => SetFolder(false);
+
+    [RelayCommand]
+    private void Unfold() => SetFolder(true);
+
+    private void SetFolder(bool isExpanded)
+    {
+        if (SelectedLine is PullRequestFolderRow folder)
+        {
+            folder.IsExpanded = isExpanded;
         }
     }
 
@@ -458,7 +580,13 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
             return;
         }
 
+        SelectedLine = value;
         value.IsRead = true;
+        foreach (var folder in _tree.OfType<PullRequestFolderRow>())
+        {
+            folder.ReadChanged();
+        }
+
         SeenFiles(row.PullRequest).Add(value.File.File.Path);
         if (!_isComplete)
         {

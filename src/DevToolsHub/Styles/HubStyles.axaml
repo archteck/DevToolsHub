@@ -110,6 +110,35 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
 
+    <!-- Words with a colour of their own in a table, in a TextBlock or in a Run of one -->
+    <Style Selector="TextBlock.Repository">
+        <Setter Property="Foreground" Value="{DynamicResource RepositoryTextBrush}" />
+    </Style>
+    <Style Selector="Run.Repository">
+        <Setter Property="Foreground" Value="{DynamicResource RepositoryTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.Person">
+        <Setter Property="Foreground" Value="{DynamicResource PersonTextBrush}" />
+    </Style>
+    <Style Selector="Run.Person">
+        <Setter Property="Foreground" Value="{DynamicResource PersonTextBrush}" />
+    </Style>
+    <Style Selector="TextBlock.Added">
+        <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+    </Style>
+    <Style Selector="Run.Added">
+        <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+    </Style>
+    <Style Selector="TextBlock.Removed">
+        <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+    </Style>
+    <Style Selector="Run.Removed">
+        <Setter Property="Foreground" Value="{DynamicResource BadBrush}" />
+    </Style>
+    <Style Selector="TextBlock.Problem">
+        <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+    </Style>
+
     <!-- Controls -->
     <Style Selector="Button.Small">
         <Setter Property="Padding" Value="10,4" />
@@ -379,6 +408,33 @@
         <Setter Property="Margin" Value="0" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- A title that orders the table (hub:SortTitle) -->
+    <Style Selector="Button.Order">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.Order /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.SortTitle TextBlock.Arrow">
+        <Setter Property="Margin" Value="4,0,0,0" />
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="Button.SortTitle:pointerover TextBlock.Arrow, Button.SortTitle TextBlock.Arrow.Sorted">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="Button.SortTitle:pointerover TextBlock.Section, Button.SortTitle TextBlock.Section.Sorted">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+    </Style>
+
+    <!-- The arrow, or the whole line, that opens and closes what is below it -->
+    <Style Selector="ToggleButton.Fold:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.Fold:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
     </Style>
 
     <!-- Side bar navigation -->

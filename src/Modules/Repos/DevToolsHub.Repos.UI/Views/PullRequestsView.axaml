@@ -39,13 +39,17 @@
                 <hub:PaneSplitter Grid.Row="1" Key="PullRequests" ResizeDirection="Rows" Background="Transparent" />
                 <Border Classes="Card" Padding="8">
                     <DockPanel>
-                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="8,6,8,8">
-                            <ComboBox MinWidth="200" ItemsSource="{Binding Source={x:Static vm:PullRequestsViewModel.Lists}}" SelectedItem="{Binding SelectedList}"
-                                      ToolTip.Tip="Which pull requests to show" AutomationProperties.Name="Which pull requests" />
-                            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Owners}" SelectedItem="{Binding SelectedOwner}"
-                                      ToolTip.Tip="Your own repositories, or the ones of an organization" AutomationProperties.Name="Owner of the repositories" />
-                            <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding FilterText}" PlaceholderText="Filter by title, package, repository, author or branch" />
-                            <DropDownButton Grid.Column="3" Margin="8,0,0,0" Content="Pick">
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8,6,8,8">
+                            <WrapPanel ItemSpacing="8" LineSpacing="8">
+                                <ComboBox MinWidth="200" ItemsSource="{Binding Source={x:Static vm:PullRequestsViewModel.Lists}}" SelectedItem="{Binding SelectedList}"
+                                          ToolTip.Tip="Which pull requests to show" AutomationProperties.Name="Which pull requests" />
+                                <ComboBox MinWidth="150" ItemsSource="{Binding Owners}" SelectedItem="{Binding SelectedOwner}"
+                                          ToolTip.Tip="Your own repositories, or the ones of an organization" AutomationProperties.Name="Owner of the repositories" />
+                                <ComboBox MinWidth="150" ItemsSource="{Binding States}" SelectedItem="{Binding SelectedState}"
+                                          ToolTip.Tip="Only the ones in this state" AutomationProperties.Name="State of the pull requests" />
+                                <TextBox Width="280" Text="{Binding FilterText}" PlaceholderText="Filter by title, package, repository, author or branch" />
+                            </WrapPanel>
+                            <DropDownButton Grid.Column="1" VerticalAlignment="Top" Margin="8,0,0,0" Content="Pick">
                                 <DropDownButton.Flyout>
                                     <MenuFlyout>
                                         <MenuItem Header="Patch and minor updates that don't fail" Command="{Binding PickEasyCommand}" />
@@ -64,16 +68,18 @@
                             <StackPanel Orientation="Horizontal">
                                 <CheckBox MinWidth="0" MinHeight="0" Margin="4,0,6,0" IsChecked="{Binding IsAllPicked}" ToolTip.Tip="Pick everything on the list that can be merged, major versions too, or nothing"
                                           AutomationProperties.Name="Pick everything on the list" />
-                                <TextBlock Classes="Section" Text="PULL REQUEST" VerticalAlignment="Center" />
+                                <hub:SortTitle Text="PULL REQUEST" Column="title" Sort="{Binding Sort}" />
+                                <hub:SortTitle Margin="16,0,0,0" Text="REPOSITORY" Column="repository" Sort="{Binding Sort}" />
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Classes="Section" Text="CHECKS" />
-                            <TextBlock Grid.Column="2" Classes="Section" Text="REVIEW" />
-                            <TextBlock Grid.Column="3" Classes="Section" Text="SIZE" />
-                            <TextBlock Grid.Column="4" Classes="Section" Text="OPENED" />
-                            <TextBlock Grid.Column="5" Classes="Section" Text="UPDATE OR READ" />
+                            <hub:SortTitle Grid.Column="1" Text="CHECKS" Column="checks" Sort="{Binding Sort}" />
+                            <hub:SortTitle Grid.Column="2" Text="REVIEW" Column="review" Sort="{Binding Sort}" />
+                            <hub:SortTitle Grid.Column="3" Text="SIZE" Column="size" DescendsFirst="True" Sort="{Binding Sort}" />
+                            <hub:SortTitle Grid.Column="4" Text="OPENED" Column="opened" DescendsFirst="True" Sort="{Binding Sort}" />
+                            <hub:SortTitle Grid.Column="5" Text="UPDATE OR READ" Column="update" Sort="{Binding Sort}" />
                         </hub:TableHeader>
                         <Panel>
                             <hub:EmptyState Classes="Pane" IsVisible="{Binding ShowsEmpty}" Text="No open pull request here. Pick another list above, or refresh." />
+                            <hub:EmptyState Classes="Pane" IsVisible="{Binding ShowsNoMatch}" Text="Nothing here with these filters." />
                             <ListBox Name="PullRequestList" Classes="Plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsVisible="{Binding HasItems}">
                                 <ListBox.DataTemplates>
                                     <DataTemplate x:DataType="vm:PullRequestGroup">
@@ -91,14 +97,14 @@
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title, Converter={x:Static hub:Breaks.AfterSeparators}}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountText}" />
-                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding ProblemText}"
+                                                    <TextBlock Classes="Hint Problem" FontSize="11.5" Text="{Binding ProblemText}"
                                                                IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                                 </StackPanel>
                                             </Grid>
-                                            <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding HasFailed}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Border Grid.Column="1" Classes="Pill" Classes.good="{Binding HasPassed}" Classes.bad="{Binding HasFailed}" Classes.info="{Binding IsRunning}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ChecksText}" />
                                             </Border>
-                                            <Border Grid.Column="5" Classes="Pill" Classes.warn="{Binding IsMajor}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <Border Grid.Column="5" Classes="Pill" Classes.good="{Binding IsFine}" Classes.info="{Binding IsMinor}" Classes.warn="{Binding IsMajor}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding SizeText}" />
                                             </Border>
                                         </hub:TableRow>
@@ -111,9 +117,9 @@
                                                     <CheckBox MinWidth="0" Margin="4,0,6,0" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" AutomationProperties.Name="{Binding Title}" />
                                                 </Panel>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" ToolTip.Tip="{Binding Tip}" />
-                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Info}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
-                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Problem, StringFormat='Can\'t be merged now: {0}'}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
+                                                    <TextBlock Classes.Repository="{Binding IsTitleRepository}" Text="{Binding Title}" TextWrapping="Wrap" ToolTip.Tip="{Binding Tip}" />
+                                                    <TextBlock Classes="Hint" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}"><Run Classes="Repository" Text="{Binding RepositoryText}" /><Run Text="{Binding NumberText}" /><Run Classes="Person" Text="{Binding AuthorText}" /><Run Text="{Binding RestText}" /></TextBlock>
+                                                    <TextBlock Classes="Hint Problem" FontSize="11.5" Text="{Binding Problem, StringFormat='Can\'t be merged now: {0}'}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Grid>
                                             <Button Grid.Column="1" Classes="Check" Padding="0" Background="Transparent" BorderThickness="0" IsEnabled="{Binding HasChecks}" HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -123,16 +129,16 @@
                                                     <TextBlock Text="{Binding ChecksText}" />
                                                 </Border>
                                             </Button>
-                                            <Border Grid.Column="2" Classes="Pill" Classes.good="{Binding IsApproved}" Classes.bad="{Binding IsRefused}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                            <Border Grid.Column="2" Classes="Pill" Classes.good="{Binding IsApproved}" Classes.bad="{Binding IsRefused}" Classes.warn="{Binding IsWaitingForReview}" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                     ToolTip.Tip="{Binding ReviewTip}">
                                                 <TextBlock Text="{Binding ReviewText}" />
                                             </Border>
                                             <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
                                                 <TextBlock Text="{Binding FilesText}" />
-                                                <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding LinesText}" />
+                                                <TextBlock Classes="Hint" FontSize="11.5"><Run Classes="Added" Text="{Binding AddedText}" /><Run Classes="Removed" Text="{Binding RemovedText}" /></TextBlock>
                                             </StackPanel>
-                                            <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Age}" />
-                                            <Border Grid.Column="5" Classes="Pill" Classes.warn="{Binding IsNew}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Age}" ToolTip.Tip="{Binding OpenedTip}" />
+                                            <Border Grid.Column="5" Classes="Pill" Classes.good="{Binding IsFine}" Classes.info="{Binding IsNeutral}" Classes.warn="{Binding IsToCheck}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ReadText}" />
                                             </Border>
                                         </hub:TableRow>
@@ -158,28 +164,48 @@
                                     <Button Command="{Binding ReviewSelectedCommand}" ToolTip.Tip="Only this one. Shows what will happen and asks first">Approve or merge...</Button>
                                 </StackPanel>
                             </Grid>
-                            <Grid ColumnDefinitions="2*,12,5*">
+                            <Grid ColumnDefinitions="*,12,2*">
                                 <hub:PaneSplitter Grid.Column="1" Key="PullRequestFiles" ResizeDirection="Columns" Background="Transparent" />
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding FilesText}" TextWrapping="Wrap" />
-                                    <ListBox Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                                    <ListBox Classes="Plain" ItemsSource="{Binding FileLines}" SelectedItem="{Binding SelectedLine}" AutomationProperties.Name="Files by folder">
+                                        <ListBox.KeyBindings>
+                                            <KeyBinding Gesture="Left" Command="{Binding FoldCommand}" />
+                                            <KeyBinding Gesture="Right" Command="{Binding UnfoldCommand}" />
+                                        </ListBox.KeyBindings>
                                         <ListBox.Styles>
                                             <Style Selector="ListBox.Plain > ListBoxItem">
                                                 <Setter Property="Padding" Value="8,4" />
                                                 <Setter Property="MinHeight" Value="0" />
                                             </Style>
                                         </ListBox.Styles>
-                                        <ListBox.ItemTemplate>
+                                        <ListBox.DataTemplates>
+                                            <DataTemplate x:DataType="vm:PullRequestFolderRow">
+                                                <ToggleButton Classes="Fold" IsChecked="{Binding IsExpanded}" Padding="0" Background="Transparent" BorderThickness="0" Focusable="False"
+                                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Path}">
+                                                    <Grid ColumnDefinitions="18,Auto,16,*,Auto">
+                                                        <TextBlock Text="✓" IsVisible="{Binding IsRead}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
+                                                        <Border Grid.Column="1" Width="{Binding Indent}" />
+                                                        <Panel Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                            <hub:Icon Kind="ChevronRight" Size="12" IsVisible="{Binding !IsExpanded}" />
+                                                            <hub:Icon Kind="ChevronDown" Size="12" IsVisible="{Binding IsExpanded}" />
+                                                        </Panel>
+                                                        <TextBlock Grid.Column="3" Classes="Mono" FontSize="12" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="PrefixCharacterEllipsis" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="4" Classes="Hint" FontSize="11.5" Margin="8,0,0,0" Text="{Binding CountText}" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </ToggleButton>
+                                            </DataTemplate>
                                             <DataTemplate x:DataType="vm:PullRequestFileRow">
-                                                <Grid ColumnDefinitions="18,*,Auto,Auto">
-                                                    <TextBlock Text="✓" IsVisible="{Binding IsRead}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" ToolTip.Tip="Read" />
-                                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Change.PathText}" TextTrimming="PrefixCharacterEllipsis"
-                                                               ToolTip.Tip="{Binding Change.PathText}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.AddedText}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="3" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.RemovedText}" Foreground="{DynamicResource BadBrush}" VerticalAlignment="Center" />
+                                                <Grid ColumnDefinitions="18,Auto,16,*,Auto,Auto" ToolTip.Tip="{Binding Tip}" Background="Transparent">
+                                                    <TextBlock Text="✓" IsVisible="{Binding IsRead}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
+                                                    <Border Grid.Column="1" Width="{Binding Indent}" />
+                                                    <TextBlock Grid.Column="3" Classes="Mono" Classes.Added="{Binding Change.IsAdded}" Classes.Removed="{Binding Change.IsDeleted}" FontSize="12" Text="{Binding Name}"
+                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="4" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.AddedText}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="5" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.RemovedText}" Foreground="{DynamicResource BadBrush}" VerticalAlignment="Center" />
                                                 </Grid>
                                             </DataTemplate>
-                                        </ListBox.ItemTemplate>
+                                        </ListBox.DataTemplates>
                                     </ListBox>
                                 </DockPanel>
                                 <DockPanel Grid.Column="2" IsVisible="{Binding HasFile}">

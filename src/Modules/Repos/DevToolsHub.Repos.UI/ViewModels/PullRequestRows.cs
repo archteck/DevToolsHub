@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DevToolsHub.Repos.Core;
 
@@ -9,13 +10,15 @@ public abstract partial class PullRequestLine : ObservableObject;
 /// <summary>One pull request.</summary>
 public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRead, bool isChanged, Action picked) : PullRequestLine
 {
+    internal const string ByTitle = "title", ByRepository = "repository", ByChecks = "checks", ByReview = "review", BySize = "size", ByDate = "opened", ByUpdate = "update";
+
     public PullRequest PullRequest { get; } = pr;
 
     [ObservableProperty]
     private bool _isPicked;
 
     /// <summary>Every file of this commit was on screen.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanPick), nameof(PickTip), nameof(ReadText), nameof(IsNew), nameof(IsUnreadUpgrade))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanPick), nameof(PickTip), nameof(ReadText), nameof(IsNew), nameof(IsUnreadUpgrade), nameof(IsToRead), nameof(IsToCheck), nameof(IsNeutral), nameof(IsFine))]
     private bool _isRead = isRead;
 
     /// <summary>It was read before, and new commits came.</summary>
@@ -27,11 +30,18 @@ public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRe
     /// <summary>In the list of Dependabot, where the repository says more than "Bump the all group with 12 updates".</summary>
     public bool IsByRepository { get; init; }
 
-    public string Title => IsInGroup || IsByRepository ? PullRequest.Repository : PullRequest.Title;
+    public bool IsTitleRepository => IsInGroup || IsByRepository;
 
-    public string Info => IsInGroup ? $"#{PullRequest.Number} · into {PullRequest.BaseBranch}"
-        : IsByRepository ? $"#{PullRequest.Number} · {(HasPackages ? PackagesText : PullRequest.Title)}"
-        : $"{PullRequest.Repository} #{PullRequest.Number} · {PullRequest.Author}";
+    public string Title => IsTitleRepository ? PullRequest.Repository : PullRequest.Title;
+
+    /// <summary>Under the title: the repository and who opened it, each in its colour, when the title doesn't say them.</summary>
+    public string RepositoryText => IsTitleRepository ? string.Empty : PullRequest.Repository + " ";
+
+    public string NumberText => $"#{PullRequest.Number} · ";
+
+    public string AuthorText => IsTitleRepository ? string.Empty : PullRequest.Author;
+
+    public string RestText => IsInGroup ? "into " + PullRequest.BaseBranch : IsByRepository ? HasPackages ? PackagesText : PullRequest.Title : string.Empty;
 
     public string Tip => $"{PullRequest.Title}\n{PullRequest.HeadBranch} into {PullRequest.BaseBranch}" + (HasPackages ? "\n\n" + PackagesTip : string.Empty);
 
@@ -44,9 +54,13 @@ public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRe
 
     public string Age { get; } = age;
 
+    public string OpenedTip => "Opened on " + PullRequest.CreatedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture);
+
     public string FilesText => SolutionRowViewModel.Plural(PullRequest.ChangedFiles, "file");
 
-    public string LinesText => $"+{PullRequest.Added:N0} −{PullRequest.Removed:N0}";
+    public string AddedText => $"+{PullRequest.Added:N0}";
+
+    public string RemovedText => $" −{PullRequest.Removed:N0}";
 
     public string ChecksText => PullRequest.Checks switch
     {
@@ -91,6 +105,35 @@ public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRe
     public string ReadText => PullRequest.Update is { } update ? SizeOf(update) : IsRead ? "read" : PullRequest.UpgradesTo is { } target ? target + " · not read" : IsChanged ? "new commits" : "not read";
 
     public bool IsNew => NeedsReading && IsChanged;
+
+    /// <summary>It waits for somebody to read it, for the first time.</summary>
+    public bool IsToRead => PullRequest.Update is null && !IsRead && !IsNew;
+
+    public bool IsMinor => PullRequest.Update is { Size: UpdateSize.Minor };
+
+    /// <summary>Wants more care than the others: a major version, or commits that came after it was read.</summary>
+    public bool IsToCheck => IsMajor || IsNew;
+
+    public bool IsNeutral => IsMinor || IsToRead;
+
+    /// <summary>Read, or an update that fixes and doesn't add.</summary>
+    public bool IsFine => PullRequest.Update is { } update ? update.Size == UpdateSize.Patch : IsRead;
+
+    /// <summary>The rules of the repository want a review that isn't there.</summary>
+    public bool IsWaitingForReview => PullRequest is { ReviewDecision: "REVIEW_REQUIRED", IsApprovedByMe: false };
+
+    /// <summary>What it has in a column, what needs somebody first.</summary>
+    internal static IComparable? SortKey(PullRequestRow row, string column) => column switch
+    {
+        ByTitle => row.PullRequest.Title,
+        ByRepository => row.PullRequest.Repository,
+        ByChecks => row.PullRequest.Checks switch { PullRequestChecks.Failed => 0, PullRequestChecks.Running => 1, PullRequestChecks.None => 2, _ => 3 },
+        ByReview => row.IsRefused ? 0 : row.IsWaitingForReview ? 1 : row.IsApproved ? 3 : 2,
+        BySize => row.PullRequest.Added + row.PullRequest.Removed,
+        ByDate => row.PullRequest.CreatedAt,
+        ByUpdate => row.IsToCheck ? 0 : row.IsToRead ? 1 : row.IsMinor ? 2 : row.IsFine ? 4 : 3,
+        _ => null,
+    };
 
     public bool IsMajor => PullRequest.Update is { Size: UpdateSize.Major };
 
@@ -144,9 +187,17 @@ public sealed partial class PullRequestGroup(string title, IReadOnlyList<PullReq
 
     public bool IsMajor => Rows[0].IsMajor;
 
+    public bool IsMinor => Rows[0].IsMinor;
+
+    public bool IsFine => Rows[0].IsFine;
+
     public string ChecksText => string.Join(" · ", new[] { Count(r => r.IsPassed, "✓"), Count(r => r.IsFailed, "✗"), Count(r => r.IsRunning, "running"), Count(r => !r.HasChecks, "no checks") }.OfType<string>());
 
     public bool HasFailed => Rows.Any(r => r.IsFailed);
+
+    public bool HasPassed => Rows.All(r => r.IsPassed);
+
+    public bool IsRunning => !HasFailed && Rows.Any(r => r.IsRunning);
 
     public string ProblemText => Rows.Count(r => r.HasProblem) is > 0 and var n ? $"{n} can't be merged now" : string.Empty;
 
@@ -182,12 +233,50 @@ public sealed partial class PullRequestGroup(string title, IReadOnlyList<PullReq
     private string? Count(Func<PullRequestRow, bool> which, string what) => Rows.Count(which) is > 0 and var n ? $"{n} {what}" : null;
 }
 
+/// <summary>A line of the tree of files: a file, or a folder.</summary>
+public abstract class PullRequestTreeLine(string name, int depth) : ObservableObject
+{
+    private const double Step = 14;
+
+    public string Name { get; } = name;
+
+    public int Depth { get; } = depth;
+
+    public double Indent => Depth * Step;
+}
+
+/// <summary>A folder of the selected pull request, with everything below it.</summary>
+public sealed partial class PullRequestFolderRow(string path, string name, int depth, IReadOnlyList<PullRequestFileRow> files, Action folded) : PullRequestTreeLine(name, depth)
+{
+    public string Path { get; } = path;
+
+    [ObservableProperty]
+    private bool _isExpanded = true;
+
+    public bool IsRead => files.All(f => f.IsRead);
+
+    public string CountText => $"{files.Count(f => f.IsRead)}/{files.Count}";
+
+    public string Tip => $"{Path}\n{files.Count(f => f.IsRead)} of {SolutionRowViewModel.Plural(files.Count, "file")} read";
+
+    public void ReadChanged()
+    {
+        OnPropertyChanged(nameof(IsRead));
+        OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(Tip));
+    }
+
+    partial void OnIsExpandedChanged(bool value) => folded();
+}
+
 /// <summary>A file of the selected pull request.</summary>
-public sealed partial class PullRequestFileRow(PullRequestFile file, bool isRead) : ObservableObject
+public sealed partial class PullRequestFileRow(PullRequestFile file, string name, int depth, bool isRead) : PullRequestTreeLine(name, depth)
 {
     public PullRequestFile File { get; } = file;
 
     public ChangedFileRowViewModel Change { get; } = new(file.File);
+
+    public string Tip => $"{Change.PathText}\n{PullRequestRow.Capital(Change.ChangeText)}";
 
     [ObservableProperty]
     private bool _isRead = isRead;

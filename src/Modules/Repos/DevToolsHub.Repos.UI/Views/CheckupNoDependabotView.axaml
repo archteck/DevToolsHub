@@ -10,10 +10,10 @@
             <DockPanel>
                 <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
                 <hub:TableHeader DockPanel.Dock="Top" Key="CheckupNoDependabot" Pinned="1" Columns="1.6*:220,1.2*:150,auto:100-150,1.2*:150,auto:110-140" List="{Binding #Rows}" Margin="0,0,0,6">
-                    <TextBlock Classes="Section" Text="REPOSITORY" />
-                    <TextBlock Grid.Column="1" Classes="Section" Text="LANGUAGES" />
-                    <TextBlock Grid.Column="2" Classes="Section" Text="LAST PUSH" />
-                    <TextBlock Grid.Column="3" Classes="Section" Text="ON THIS COMPUTER" />
+                    <hub:SortTitle Text="REPOSITORY" Column="repository" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="1" Text="LANGUAGES" Column="languages" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="2" Text="LAST PUSH" Column="pushed" DescendsFirst="True" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="3" Text="ON THIS COMPUTER" Column="here" Sort="{Binding Sort}" />
                     <TextBlock Grid.Column="4" Classes="Section" Text="DEPENDABOT.YML" />
                 </hub:TableHeader>
                 <Panel>
@@ -23,14 +23,14 @@
                             <DataTemplate x:DataType="vm:NoDependabotRow">
                                 <hub:TableRow Margin="0,3">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Repository" Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding LanguagesText}" TextWrapping="Wrap" />
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
                                     <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding PathText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
-                                    <TextBlock Classes="Hint" FontSize="11.5" Text="has the file, not pushed yet" IsVisible="{Binding HasFileHere}" TextWrapping="Wrap" />
+                                    <TextBlock Classes.Hint="{Binding !IsHere}" Text="{Binding PathText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Problem" FontSize="11.5" Text="has the file, not pushed yet" IsVisible="{Binding HasFileHere}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <Button Grid.Column="4" Classes="Small" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding $parent[ListBox].((vm:CheckupNoDependabotViewModel)DataContext).ActCommand}" CommandParameter="{Binding}"
                                             Content="{Binding ActionText}" ToolTip.Tip="{Binding ActionTip}" />

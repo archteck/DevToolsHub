@@ -18,15 +18,6 @@
         </ControlTheme>
     </UserControl.Resources>
     <UserControl.Styles>
-        <!-- A column title that orders the table -->
-        <Style Selector="Button.Order">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style Selector="Button.Order /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
         <Style Selector="Button.Hour">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="1" />

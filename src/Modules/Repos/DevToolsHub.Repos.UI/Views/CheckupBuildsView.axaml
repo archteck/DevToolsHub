@@ -11,11 +11,11 @@
             <DockPanel>
                 <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
                 <hub:TableHeader DockPanel.Dock="Top" Key="CheckupBuilds" Pinned="1" Columns="1.6*:220,auto:96-140,1.4*:170,1.6*:200,auto:90-150" List="{Binding #Rows}" Margin="0,0,0,6">
-                    <TextBlock Classes="Section" Text="REPOSITORY" />
-                    <TextBlock Grid.Column="1" Classes="Section" Text="BUILD" />
-                    <TextBlock Grid.Column="2" Classes="Section" Text="WHAT" />
-                    <TextBlock Grid.Column="3" Classes="Section" Text="LAST COMMIT" />
-                    <TextBlock Grid.Column="4" Classes="Section" Text="WHEN" />
+                    <hub:SortTitle Text="REPOSITORY" Column="repository" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="1" Text="BUILD" Column="build" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="2" Text="WHAT" Column="what" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="3" Text="LAST COMMIT" Column="commit" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="4" Text="WHEN" Column="when" DescendsFirst="True" Sort="{Binding Sort}" />
                 </hub:TableHeader>
                 <Panel>
                     <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
@@ -24,7 +24,7 @@
                             <DataTemplate x:DataType="vm:MainBuildRow">
                                 <hub:TableRow Margin="0,3">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Repository" Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Main.Name}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <Button Grid.Column="1" Classes="Check" Padding="0" Background="Transparent" BorderThickness="0" IsEnabled="{Binding HasBuild}" HorizontalAlignment="Left" VerticalAlignment="Center"
@@ -33,10 +33,10 @@
                                         <TextBlock Text="{Binding StateText}" />
                                         </Border>
                                     </Button>
-                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding WhatText}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="2" Classes.Removed="{Binding IsFailed}" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding WhatText}" TextWrapping="Wrap" />
                                     <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding Main.Title, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
-                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Main.Author}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Person" FontSize="11.5" Text="{Binding Main.Author}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
                                 </hub:TableRow>

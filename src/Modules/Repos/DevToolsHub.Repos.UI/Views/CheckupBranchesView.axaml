@@ -12,12 +12,12 @@
                 <hub:TableHeader DockPanel.Dock="Top" Key="CheckupBranches" Pinned="1" Columns="2*:230,1.4*:180,1.2*:150,auto:90-150,auto:90-140" List="{Binding #Rows}" Margin="0,0,0,6">
                     <StackPanel Orientation="Horizontal">
                         <CheckBox MinWidth="0" MinHeight="0" Margin="4,0,6,0" IsChecked="{Binding IsAllPicked}" ToolTip.Tip="Pick every branch on the list that went into the main one, or none" AutomationProperties.Name="Pick every branch on the list" />
-                    <TextBlock Classes="Section" Text="BRANCH" VerticalAlignment="Center" />
+                    <hub:SortTitle Text="BRANCH" Column="branch" Sort="{Binding Sort}" />
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Classes="Section" Text="REPOSITORY" />
-                    <TextBlock Grid.Column="2" Classes="Section" Text="PULL REQUEST" />
-                    <TextBlock Grid.Column="3" Classes="Section" Text="MERGED" />
-                    <TextBlock Grid.Column="4" Classes="Section" Text="STATE" />
+                    <hub:SortTitle Grid.Column="1" Text="REPOSITORY" Column="repository" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="2" Text="PULL REQUEST" Column="into" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="3" Text="MERGED" Column="merged" DescendsFirst="True" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="4" Text="STATE" Column="state" Sort="{Binding Sort}" />
                 </hub:TableHeader>
                 <Panel>
                     <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
@@ -31,16 +31,16 @@
                                         </Panel>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
-                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Author}" />
+                                        <TextBlock Classes="Person" FontSize="11.5" Text="{Binding Author}" />
                                         </StackPanel>
                                     </Grid>
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" Classes="Repository" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding Title}">
                                     <TextBlock Text="{Binding PullRequestText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
-                                    <Border Grid.Column="4" Classes="Pill" Classes.good="{Binding IsDone}" Classes.warn="{Binding !IsDone}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding PickTip}">
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" ToolTip.Tip="{Binding MergedTip}" />
+                                    <Border Grid.Column="4" Classes="Pill" Classes.good="{Binding IsDone}" Classes.warn="{Binding IsElsewhere}" Classes.info="{Binding !CanPick}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding PickTip}">
                                     <TextBlock Text="{Binding StateText}" />
                                     </Border>
                                 </hub:TableRow>

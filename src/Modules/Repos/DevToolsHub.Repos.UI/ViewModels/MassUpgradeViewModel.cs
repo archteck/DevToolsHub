@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls;
 using DevToolsHub.Packages.Core.Services;
 using DevToolsHub.Repos.Core;
 using DotnetStream = DevToolsHub.DotnetEnv.Core.Services.IDotnetCli;
@@ -18,6 +19,9 @@ public sealed class MassUpgradeSettings
 
     /// <summary>Where the repositories are cloned.</summary>
     public string? WorkFolder { get; set; }
+
+    /// <summary>The column that orders the repositories.</summary>
+    public string? Sort { get; set; }
 
     /// <summary>The folder of the upgrade that was open.</summary>
     public string? RunFolder { get; set; }
@@ -100,6 +104,12 @@ public sealed partial class MassUpgradeViewModel : GitHubToolViewModel, IClosing
         _settings = host.Settings.Load(ToolId, MassUpgradeSettingsJsonContext.Default.MassUpgradeSettings) ?? new MassUpgradeSettings();
         _prefix = _settings.Prefix ?? string.Empty;
         _workFolder = _settings.WorkFolder;
+        Sort = new TableSort(() =>
+        {
+            Save(s => s.Sort = Sort!.Text);
+            Filter();
+        });
+        Sort.Restore(_settings.Sort);
         _targets = Offer([]);
         _target = _targets[0];
     }
@@ -147,6 +157,9 @@ public sealed partial class MassUpgradeViewModel : GitHubToolViewModel, IClosing
 
     [ObservableProperty]
     private CheckupChoice? _selectedChoice;
+
+    /// <summary>The column that orders the repositories.</summary>
+    public TableSort Sort { get; }
 
     [ObservableProperty]
     private string _filterText = string.Empty;
@@ -486,7 +499,7 @@ public sealed partial class MassUpgradeViewModel : GitHubToolViewModel, IClosing
     private void Filter()
     {
         var text = FilterText.Trim();
-        Rows = [.. _allRows.Where(r => r.Kind == SelectedChoice?.Key && r.Name.Contains(text, StringComparison.OrdinalIgnoreCase))];
+        Rows = [.. Sort.Order(_allRows.Where(r => r.Kind == SelectedChoice?.Key && r.Name.Contains(text, StringComparison.OrdinalIgnoreCase)), MassRepositoryRow.SortKey)];
         EmptyText = text.Length > 0 ? "No repository here has that in its name."
             : IsBusy ? "Reading..."
             : SelectedChoice?.Key switch
@@ -498,6 +511,10 @@ public sealed partial class MassUpgradeViewModel : GitHubToolViewModel, IClosing
             };
         RefreshStart();
     }
+
+    /// <summary>The page of a repository, to look at it before upgrading it.</summary>
+    [RelayCommand]
+    private Task OpenRepositoryAsync(MassRepositoryRow? row) => OpenAsync(row?.Url);
 
     private void OnRowPicked(MassRepositoryRow row)
     {
