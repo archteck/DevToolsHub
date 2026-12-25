@@ -29,6 +29,8 @@ They go one at a time, with a second between changes as GitHub asks, so a hundre
 
 **Other pull requests** show their files and what changed in them. Each file has to be opened before the pull request can be picked, and again when new commits arrive.
 
+The exception are the .NET upgrades made with this app: they can be picked without opening them, all at once with **Pick**. The app knows them by a line in their commit, and only when that is the only commit, in a branch of the repository itself, and it changes nothing but project files, pipelines and Dockerfiles. One where somebody fixed code by hand has to be read. Anyone who can write to the repository can write that line, so the question says who opened them, and how many change a pipeline or a Dockerfile.
+
 ## Repository check-up
 
 What needs a look in all your repositories and the ones of your organizations, in four lists. Archived repositories and forks aren't read. It only reads, except for the branches you choose to delete.

@@ -93,6 +93,12 @@ public sealed record PullRequest
     /// <summary>GitHub's MergeStateStatus: CLEAN, BLOCKED, BEHIND, DIRTY, UNKNOWN...</summary>
     public string MergeState { get; init; } = "UNKNOWN";
 
+    /// <summary>"net12.0" when it is only a .NET upgrade that the app made: one commit with its line, in a branch of the repository itself, and nothing but the files of an upgrade.</summary>
+    public string? UpgradesTo { get; init; }
+
+    /// <summary>It changes a pipeline, a workflow or a Dockerfile. Only known for an upgrade.</summary>
+    public bool ChangesBuild { get; init; }
+
     public bool HasConflicts { get; init; }
 
     public bool UsesMergeQueue { get; init; }
@@ -250,6 +256,7 @@ public static partial class PullRequestReader
             defaultBranchRef { name }
           }
           latestOpinionatedReviews(first: 50) { nodes { state author { login } commit { oid } } }
+          files(first: 100) { totalCount nodes { path } }
           commits(last: 1) {
             totalCount
             nodes {
@@ -358,6 +365,7 @@ public static partial class PullRequestReader
         var reviews = Object(node, "latestOpinionatedReviews") is { } list
             ? Nodes(list).Where(r => Text(r, "state") == "APPROVED").Select(r => (Login: Login(r), Commit: Object(r, "commit") is { } c ? Text(c, "oid") : null)).ToList() : [];
         var (checks, checksText, checksUrl) = ReadChecks(last, Text(node, "url") ?? string.Empty);
+        var upgradesTo = ReadUpgrade(node, last);
         List<MergeMethod> methods = [];
         Add("squashMergeAllowed", MergeMethod.Squash);
         Add("mergeCommitAllowed", MergeMethod.Merge);
@@ -372,6 +380,8 @@ public static partial class PullRequestReader
             Update = author is { } a && Text(a, "__typename") == "Bot" && Text(a, "login") is "dependabot" or "dependabot[bot]"
                 && commits.GetProperty("totalCount").GetInt32() == 1 && last is { } commit && IsByDependabot(commit)
                 ? ReadUpdate(title, Text(commit, "messageBody") ?? string.Empty) : null,
+            UpgradesTo = upgradesTo,
+            ChangesBuild = upgradesTo is not null && Files(node).Any(DotnetUpgradeMark.IsBuild),
             IsOpen = Text(node, "state") == "OPEN",
             IsDraft = Flag(node, "isDraft"),
             IsMine = Flag(node, "viewerDidAuthor"),
@@ -407,6 +417,14 @@ public static partial class PullRequestReader
             }
         }
     }
+
+    private static string? ReadUpgrade(JsonElement node, JsonElement? commit) =>
+        commit is { } c && node.GetProperty("commits").GetProperty("totalCount").GetInt32() == 1 && !Flag(node, "isCrossRepository")
+        && Text(node, "headRefName") is { } head && Text(node, "baseRefName") is { } into && head.EndsWith("/" + into, StringComparison.Ordinal)
+        && Files(node) is { Count: > 0 } files && files.Count == Object(node, "files")!.Value.GetProperty("totalCount").GetInt32() && files.All(DotnetUpgradeMark.IsUpgraded)
+            ? DotnetUpgradeMark.Target(Text(c, "messageBody") ?? string.Empty) : null;
+
+    private static List<string> Files(JsonElement node) => Object(node, "files") is { } files ? [.. Nodes(files).Select(f => Text(f, "path")).OfType<string>()] : [];
 
     // Anyone who can write to the repository can push to Dependabot's branch, and the author's name of a commit can be
     // anything: only GitHub's signature says that it is Dependabot's.

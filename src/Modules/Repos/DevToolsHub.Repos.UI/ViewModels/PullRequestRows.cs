@@ -15,7 +15,7 @@ public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRe
     private bool _isPicked;
 
     /// <summary>Every file of this commit was on screen.</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanPick), nameof(PickTip), nameof(ReadText), nameof(IsNew))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanPick), nameof(PickTip), nameof(ReadText), nameof(IsNew), nameof(IsUnreadUpgrade))]
     private bool _isRead = isRead;
 
     /// <summary>It was read before, and new commits came.</summary>
@@ -88,19 +88,24 @@ public sealed partial class PullRequestRow(PullRequest pr, string age, bool isRe
 
     public bool HasProblem => Problem is not null;
 
-    public string ReadText => PullRequest.Update is { } update ? SizeOf(update) : IsRead ? "read" : IsChanged ? "new commits" : "not read";
+    public string ReadText => PullRequest.Update is { } update ? SizeOf(update) : IsRead ? "read" : PullRequest.UpgradesTo is { } target ? target + " · not read" : IsChanged ? "new commits" : "not read";
 
-    public bool IsNew => PullRequest.Update is null && !IsRead && IsChanged;
+    public bool IsNew => NeedsReading && IsChanged;
 
     public bool IsMajor => PullRequest.Update is { Size: UpdateSize.Major };
 
+    /// <summary>Not for what Dependabot or a .NET upgrade of the app did alone.</summary>
+    private bool NeedsReading => PullRequest is { Update: null, UpgradesTo: null } && !IsRead;
+
+    public bool IsUnreadUpgrade => PullRequest.UpgradesTo is not null && !IsRead;
+
     public string? WhyNotPick => PullRequestRules.WhyNotApprove(PullRequest) is { } reason && (HasProblem || !PullRequest.IsMine) ? Capital(reason) + "."
-        : PullRequest.Update is null && !IsRead ? "Look at its files first: select it and go through them below."
+        : NeedsReading ? "Look at its files first: select it and go through them below."
         : null;
 
     public bool CanPick => WhyNotPick is null;
 
-    public string PickTip => WhyNotPick ?? "Pick it, to approve or merge it with others";
+    public string PickTip => WhyNotPick ?? (IsUnreadUpgrade ? $"A .NET upgrade made with this app, by {PullRequest.Author}. " : string.Empty) + "Pick it, to approve or merge it with others";
 
     partial void OnIsPickedChanged(bool value) => picked();
 

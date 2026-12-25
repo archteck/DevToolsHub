@@ -368,6 +368,10 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     [RelayCommand]
     private void PickSound() => Pick(p => PullRequestRules.WhyNotMerge(p) is null && p.Checks is (PullRequestChecks.None or PullRequestChecks.Passed));
 
+    /// <summary>The .NET upgrades that the app made, but none with checks that failed or didn't end.</summary>
+    [RelayCommand]
+    private void PickUpgrades() => Pick(p => p.UpgradesTo is not null && PullRequestRules.WhyNotMerge(p) is null && p.Checks is (PullRequestChecks.None or PullRequestChecks.Passed));
+
     [RelayCommand]
     private void PickAll() => Pick(p => PullRequestRules.WhyNotMerge(p) is null);
 

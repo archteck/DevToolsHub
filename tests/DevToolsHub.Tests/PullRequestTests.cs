@@ -48,6 +48,7 @@ internal sealed class FakeGitHub : IGitHubCli
                 ["nameWithOwner"] = repository, ["viewerPermission"] = "WRITE", ["squashMergeAllowed"] = true, ["mergeCommitAllowed"] = true, ["rebaseMergeAllowed"] = false,
                 ["deleteBranchOnMerge"] = false, ["defaultBranchRef"] = new JsonObject { ["name"] = "main" },
             },
+            ["files"] = new JsonObject { ["totalCount"] = 1, ["nodes"] = new JsonArray(new JsonObject { ["path"] = "src/Shop/Cart.cs" }) },
             ["latestOpinionatedReviews"] = new JsonObject { ["nodes"] = new JsonArray() },
             ["commits"] = new JsonObject
             {
@@ -72,6 +73,16 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public static string Metadata(string size, string name = "Serilog") =>
         $"Bumps {name}.\n\n---\nupdated-dependencies:\n- dependency-name: {name}\n  dependency-type: direct:production\n  update-type: version-update:semver-{size}\n...\n";
+
+    /// <summary>A .NET upgrade as the app makes it.</summary>
+    public JsonObject AddUpgrade(string repository, int number, Action<JsonObject>? change = null, params string[] files) => Add(repository, number, "Upgrade to .NET 12", change: p =>
+    {
+        (p["headRefName"], p["author"]!["login"]) = ("ABC-1/main", "ana");
+        p["commits"]!["nodes"]![0]!["commit"]!["messageBody"] = "Projects and packages.\n\n" + DotnetUpgradeMark.Line("net12.0");
+        files = files.Length > 0 ? files : ["src/Shop/Shop.csproj", "Directory.Packages.props", "global.json"];
+        p["files"] = new JsonObject { ["totalCount"] = files.Length, ["nodes"] = new JsonArray([.. files.Select(f => (JsonNode)new JsonObject { ["path"] = f })]) };
+        change?.Invoke(p);
+    });
 
     public static JsonObject Checks(string state, string name = "Build", string url = "https://dev.azure.com/shop/1") => new()
     {
@@ -160,7 +171,7 @@ internal sealed class FakeGitHub : IGitHubCli
             {
                 var branch = Uri.UnescapeDataString(string.Join('/', parts[6..]));
                 return Branches.Contains($"{parts[1]}/{parts[2]}:{branch}")
-                    ? Ok(new JsonObject { ["object"] = new JsonObject { ["sha"] = (string?)PullRequests.Values.First(p => (string?)p["headRefName"] == branch)["headRefOid"] } })
+                    ? Ok(new JsonObject { ["object"] = new JsonObject { ["sha"] = (string?)PullRequests.Values.First(p => (string?)p["headRefName"] == branch && (string?)p["repository"]!["nameWithOwner"] == $"{parts[1]}/{parts[2]}")["headRefOid"] } })
                     : Http(404, "Not Found");
             }
 
@@ -683,6 +694,42 @@ public sealed class PullRequestTests
         node["headRefOid"] = "later";
         await tool.LoadAsync();
         Assert.Equal((false, "new commits"), (((PullRequestRow)tool.Items[0]).CanPick, ((PullRequestRow)tool.Items[0]).ReadText));
+    });
+
+    [Fact]
+    public async Task Only_a_pull_request_that_is_nothing_but_the_upgrade_is_taken_for_one()
+    {
+        _github.AddUpgrade("shop/a", 1);
+        _github.AddUpgrade("shop/b", 2, null, "azure-pipelines.yml", "src/Shop/Dockerfile", "Shop.csproj");
+        _github.AddUpgrade("shop/c", 3, p => p["commits"]!["totalCount"] = 2);
+        _github.AddUpgrade("shop/d", 4, p => p["isCrossRepository"] = true);
+        _github.AddUpgrade("shop/e", 5, null, "Shop.csproj", "Cart.cs");
+        _github.AddUpgrade("shop/f", 6, p => p["files"]!["totalCount"] = 101);
+        _github.AddUpgrade("shop/g", 7, p => p["headRefName"] = "feature/7");
+        _github.AddUpgrade("shop/h", 8, p => p["commits"]!["nodes"]![0]!["commit"]!["messageBody"] = DotnetUpgradeMark.Line("net12.0") + "\nand more");
+
+        Assert.Equal([("shop/a", "net12.0", false), ("shop/b", "net12.0", true)], (await ReadAsync()).Where(p => p.UpgradesTo is not null).Select(p => (p.Repository, p.UpgradesTo!, p.ChangesBuild)));
+    }
+
+    [Fact]
+    public Task The_upgrades_of_the_app_are_picked_at_once_and_the_question_says_who_opened_them() => SingleThread.RunAsync(async () =>
+    {
+        _github.AddUpgrade("shop/a", 1);
+        _github.AddUpgrade("shop/b", 2, p => p["author"]!["login"] = "rui", "Dockerfile", "Shop.csproj");
+        var pushed = _github.AddUpgrade("shop/c", 3);
+        _github.Add("shop/orders", 4);
+        using var tool = Tool();
+        tool.SelectedList = "Everyone's, except Dependabot's";
+        await tool.StartAsync();
+        Assert.False(tool.HasPicked);
+
+        tool.PickUpgradesCommand.Execute(null);
+        tool.ReviewPickedCommand.Execute(null);
+        Assert.Contains("3 .NET upgrades you didn't read, opened by ana (2), rui (1) · 1 of them changes a pipeline or a Dockerfile", tool.Run!.Warnings, StringComparison.Ordinal);
+
+        pushed["headRefOid"] = "later";
+        await tool.Run.GoCommand.ExecuteAsync(null);
+        Assert.Equal(["merged, branch deleted", "merged, branch deleted", "new commits arrived after you saw it"], tool.Run.Rows.Select(r => r.ResultText));
     });
 
     [Fact]
