@@ -14,15 +14,15 @@ The open pull requests of all your repositories and of your organizations, to ap
 
 ![The Dependabot pull requests of more than a hundred repositories, ready to be merged](images/pull-requests.png)
 
-**Dependabot updates** needs no reading. Each line is a repository, with the packages its pull request brings and their versions, the major ones first; the same single update in several repositories is one line. The patch and minor updates come picked, and the major ones, the ones with checks that failed or are still running, and the ones with conflicts don't. The box over the list picks everything that can be merged, and **Pick** has other choices.
+**Dependabot updates** needs no reading, as long as the only commit is the one that Dependabot made and GitHub signed. One that somebody redid is read as any other. Each line is a repository, with the packages its pull request brings and their versions, the major ones first; the same single update in several repositories is one line. The patch and minor updates come picked, and the major ones, the ones with checks that failed or are still running, and the ones with conflicts don't. The box over the list picks everything that can be merged, and **Pick** has other choices.
 
 **Approve or merge** shows the list and asks first:
 
 - **Approve, as your code review** goes before the merge of each one, so it counts where a repository asks for a review. Leave **Merge** out to only approve, and merge later.
-- **Squash and merge**, a merge commit or rebase. A repository that doesn't allow the one you picked gets one that it does.
-- **Then delete the branch on GitHub**, or keep it. It comes unticked. Branches such as `develop`, `qa` or `release/2.0`, the protected ones, the ones that any pull request ever went into and the ones that were merged before always stay, and so do your local ones.
+- **Squash and merge**, a merge commit or rebase. A repository that doesn't allow the one you picked gets one that it does. From one environment into another, such as `qa` into `main`, it is always a merge commit where the repository allows it: after a squash, the next time would be a conflict.
+- **Then delete the branch on GitHub**, or keep it. It comes unticked. Branches such as `develop`, `qa`, `prod/pt` or `release/2.0`, the protected ones, the ones that any pull request ever went into and the ones that were merged before always stay, and so do your local ones.
 
-They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it, or when it goes into another branch than the one you saw.
+They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it, or when it goes into another branch than the one you saw. A repository can be set to delete every branch that is merged: there, a pull request that comes from an environment isn't merged unless a rule protects the branch, because GitHub would delete it.
 
 **Checks** are whatever your build server tells GitHub: click ✓ or ✗ to open the build. A repository without checks works the same, and says *no checks*. After a merge, the tool shows the builds of the branches that got something, the ones that failed first; *can't tell* means that nothing reports to GitHub there.
 
@@ -53,7 +53,7 @@ What needs a look in all your repositories and the ones of your organizations, i
 - the ones that any pull request ever went into, open or not: that is looked at just before deleting, and the result says so;
 - the ones with commits that came after the merge.
 
-Each branch is looked at again just before it is deleted. Your local branches stay, and GitHub can restore a deleted one from the page of its pull request.
+Each branch is looked at again just before it is deleted, and GitHub only deletes it if it is still at the commit that was seen. Your local branches stay, and GitHub can restore a deleted one from the page of its pull request.
 
 ## Upgrade all repositories
 
@@ -76,7 +76,7 @@ Every branch gets the same package versions, so that taking `qa` to `prod` later
 
 **When a branch fails**, everything stops there and nothing of it is on GitHub. **To fix** has the errors, **Output** what the command wrote and **Changes** what was changed so far. You can:
 
-- correct it in its folder, in your editor, and **Try again**. You don't need to commit: what you change goes in the pull request as a second commit;
+- correct it in its folder, in your editor, and **Try again**. You don't need to commit, but you can: what you change goes in the pull request either way, also when you did the whole upgrade by hand;
 - use the correction you made in another branch of the same repository;
 - ask **Did it fail before?**, which builds the branch without the upgrade;
 - start the branch over, or leave the branch or the repository out;
@@ -84,7 +84,7 @@ Every branch gets the same package versions, so that taking `qa` to `prod` later
 
 At the start you can choose to go on with the others instead and look at the failed ones at the end, and to stop after the first repository, to see how its pull requests look before doing the rest.
 
-It never merges, never overwrites anything with a push and never changes a branch that exists. When a branch gets new commits meanwhile, it starts from them and tests again. The folder of a branch is deleted once its pull request is open, unless it has something that isn't in it. What you change in a folder is never thrown away without asking: if the app was closed while it was writing there, it asks you to start over.
+It never merges, never overwrites anything with a push and never changes a branch that exists. When a branch gets new commits meanwhile, it starts from them and tests again. The folder of a branch is deleted once its pull request is open, unless it has something of yours that isn't in it: a change, a commit, a stash or a file that git ignores. It can't tell an ignored file that you add while it builds from what the build makes. What you change in a folder is never thrown away without asking: if the app was closed while it was writing there, it asks you to start over.
 
 GitHub doesn't let the author of a pull request approve it. Someone else does, in [Pull requests](#pull-requests), which picks these all at once when they only have what the app changed.
 

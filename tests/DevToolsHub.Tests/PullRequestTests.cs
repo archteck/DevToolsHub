@@ -26,6 +26,9 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public Action<string>? After { get; set; }
 
+    /// <summary>Between the last look at a branch and its deletion.</summary>
+    public Action? BeforeDelete { get; set; }
+
     public GitResult? Answer { get; set; }
 
     public bool IsMissing { get; set; }
@@ -62,7 +65,8 @@ internal sealed class FakeGitHub : IGitHubCli
                     {
                         ["messageBody"] = dependabot ?? string.Empty,
                         ["author"] = new JsonObject { ["email"] = dependabot is null ? "rui@shop.test" : "49699333+dependabot[bot]@users.noreply.github.com" },
-                        ["signature"] = new JsonObject { ["isValid"] = true },
+                        ["committer"] = new JsonObject { ["email"] = "noreply@github.com" },
+                        ["signature"] = new JsonObject { ["isValid"] = true, ["wasSignedByGitHub"] = true },
                         ["statusCheckRollup"] = null,
                     },
                 }),
@@ -114,6 +118,28 @@ internal sealed class FakeGitHub : IGitHubCli
         {
             var viewer = new JsonObject { ["login"] = Me, ["organizations"] = new JsonObject { ["nodes"] = new JsonArray(new JsonObject { ["login"] = "shop" }) } };
             var data = new JsonObject { ["viewer"] = viewer };
+            if (Field("seen") is { } seen)
+            {
+                var (repository, name) = (Field("repository")!["id:".Length..], Field("ref")!["refs/heads/".Length..]);
+                BeforeDelete?.Invoke();
+                var tip = (string?)PullRequests.Values.First(p => (string?)p["headRefName"] == name && (string?)p["repository"]!["nameWithOwner"] == repository)["headRefOid"];
+                if (tip != seen)
+                {
+                    return new(1, """{"data":{"updateRefs":null},"errors":[{"message":"The ref is at another commit."}]}""", "gh: The ref is at another commit.");
+                }
+
+                var deletion = $"DELETE repos/{repository}/git/refs/heads/{name}";
+                Changes.Add(deletion);
+                if (Refuse?.Invoke(deletion) is { } no)
+                {
+                    return no;
+                }
+
+                Branches.Remove($"{repository}:{name}");
+                After?.Invoke(deletion);
+                return Ok(new JsonObject { ["data"] = new JsonObject { ["updateRefs"] = new JsonObject { ["clientMutationId"] = null } } });
+            }
+
             if (Field("search") is { } search)
             {
                 Asked.Add(search);
@@ -130,6 +156,7 @@ internal sealed class FakeGitHub : IGitHubCli
                 var ofRepository = PullRequests.Values.Where(p => (string?)p["repository"]!["nameWithOwner"] == $"{Field("owner")}/{Field("name")}").ToList();
                 data["repository"] = new JsonObject
                 {
+                    ["id"] = $"id:{Field("owner")}/{Field("name")}",
                     ["into"] = new JsonObject { ["totalCount"] = ofRepository.Count(p => (string?)p["baseRefName"] == used) },
                     ["merged"] = new JsonObject { ["totalCount"] = ofRepository.Count(p => (string?)p["headRefName"] == used && (string?)p["state"] == "MERGED") },
                     ["ref"] = new JsonObject { ["branchProtectionRule"] = Protected.Contains(used) ? new JsonObject { ["id"] = "x" } : null, ["refUpdateRule"] = null, ["rules"] = new JsonObject { ["nodes"] = new JsonArray() } },
@@ -378,6 +405,10 @@ public sealed class PullRequestTests
     [InlineData("pre-prod", true)]
     [InlineData("qa2", true)]
     [InlineData("prod-pt", true)]
+    [InlineData("prod/pt", true)]
+    [InlineData("qa/lisboa", true)]
+    [InlineData("main/v2", true)]
+    [InlineData("hotfix/login", false)]
     [InlineData("env/customer", true)]
     [InlineData("release-3", true)]
     [InlineData("v2.x", true)]
@@ -420,6 +451,65 @@ public sealed class PullRequestTests
 
         Assert.Equal((PullRequestOutcome.Merged, "merged, branch kept: pull requests went into it, so it looks like a branch that stays"), (result.Outcome, result.Text));
         Assert.DoesNotContain(_github.Changes, c => c.StartsWith("DELETE", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_push_just_before_the_deletion_keeps_the_branch()
+    {
+        _github.Add("shop/orders", 7);
+        _github.BeforeDelete = () => _github.PullRequests["shop/orders#7"]["headRefOid"] = "pushed";
+
+        var result = Assert.Single(await RunAsync(await ReadAsync()));
+
+        Assert.Equal((PullRequestOutcome.Merged, "merged, branch kept: new commits arrived just before it was deleted"), (result.Outcome, result.Text));
+        Assert.Contains("shop/orders:feature/7", _github.Branches);
+    }
+
+    [Theory]
+    [InlineData("rui@shop.test", true)]
+    [InlineData("rui@shop.test", false)]
+    [InlineData("noreply@github.com", false)]
+    public async Task A_commit_of_Dependabot_that_somebody_redid_has_to_be_read(string committer, bool isByGitHub)
+    {
+        _github.Add("shop/orders", 1, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"), p =>
+        {
+            var commit = p["commits"]!["nodes"]![0]!["commit"]!;
+            commit["committer"]!["email"] = committer;
+            commit["signature"]!["wasSignedByGitHub"] = isByGitHub;
+        });
+        var pr = await ReadOneAsync();
+        Assert.Null(pr.Update);
+        Assert.False(PullRequestRules.IsEasy(pr));
+    }
+
+    [Theory]
+    [InlineData("qa", true, "merge")]
+    [InlineData("qa", false, "squash")]
+    [InlineData("test-login", true, "squash")]
+    public async Task Between_environments_it_is_a_merge_commit(string branch, bool isAllowed, string method)
+    {
+        _github.Add("shop/orders", 1, change: p => (p["headRefName"], p["repository"]!["mergeCommitAllowed"]) = (branch, isAllowed));
+        var pr = await ReadOneAsync();
+        var run = new PullRequestRunViewModel([new PullRequestRow(pr, "1 day", false, false, () => { })], new PullRequestMerger(new PullRequestClient(_github), Wait), TestHost.Memory().Notifier, MergeMethod.Squash, false, _ => { });
+        Assert.Equal(method == "merge", run.MethodNote.StartsWith("qa into main always gets a merge commit", StringComparison.Ordinal));
+        await RunAsync([pr]);
+        Assert.Contains($"PUT repos/shop/orders/pulls/1/merge sha=c1 merge_method={method}", _github.Changes);
+    }
+
+    [Theory]
+    [InlineData("qa", false, true)]
+    [InlineData("qa", true, false)]
+    [InlineData("feature/1", false, false)]
+    public async Task An_environment_that_GitHub_would_delete_is_not_merged(string branch, bool isProtected, bool stops)
+    {
+        _github.Add("shop/orders", 1, change: p =>
+        {
+            (p["headRefName"], p["repository"]!["deleteBranchOnMerge"]) = (branch, true);
+            p["headRef"] = new JsonObject { ["branchProtectionRule"] = isProtected ? new JsonObject { ["id"] = "x" } : null };
+        });
+        var result = Assert.Single(await RunAsync(await ReadAsync()));
+        Assert.Equal(stops ? PullRequestOutcome.Skipped : PullRequestOutcome.Merged, result.Outcome);
+        Assert.Equal(stops, result.Text.StartsWith("GitHub would delete qa after the merge", StringComparison.Ordinal));
     }
 
     // ------------------------------------------------------------ approving and merging

@@ -53,7 +53,7 @@ public sealed class UpgradeJob
     /// <summary>The app was changing the files: when this is still true at the start, it was interrupted.</summary>
     public bool IsWriting { get; set; }
 
-    /// <summary>There were changes of the user before the app made its own, so they share the first commit.</summary>
+    /// <summary>There were changes or commits of the user before the app made its own, or instead of them.</summary>
     public bool HasEarlierEdits { get; set; }
 
     /// <summary>The commit with what the app changed. What comes after it are the user's corrections.</summary>
@@ -83,6 +83,12 @@ public sealed class UpgradeJob
 
     /// <summary>New files that a build left behind, with a stamp of each: they aren't the user's.</summary>
     public Dictionary<string, string> Leftovers { get; set; } = [];
+
+    /// <summary>Files that git ignores and that weren't there when the last build ended: the user's, and in no pull request.</summary>
+    public HashSet<string> IgnoredFiles { get; set; } = [];
+
+    /// <summary>The ignored files that a build left behind, with a stamp of each.</summary>
+    public Dictionary<string, string> IgnoredLeftovers { get; set; } = [];
 
     [JsonIgnore]
     public bool IsOver => State is UpgradeJobState.PullRequest or UpgradeJobState.NothingToDo or UpgradeJobState.Skipped;
@@ -323,21 +329,21 @@ public sealed class MassUpgrade
         ArgumentNullException.ThrowIfNull(job);
         const int MostText = 20_000;
         var text = new StringBuilder();
-        text.Append(CultureInfo.InvariantCulture, $"Moves `{job.Branch}` to .NET {Target}.\n\n| What | From | To | Files |\n|---|---|---|---|\n");
+        text.Append(CultureInfo.InvariantCulture, $"Moves `{job.Branch}` to .NET {Target}.\n{(job.Lines.Count > 0 ? "\n| What | From | To | Files |\n|---|---|---|---|\n" : string.Empty)}");
         foreach (var line in job.Lines)
         {
             text.Append(CultureInfo.InvariantCulture, $"| {line.What} | {line.From} | {line.To} | {line.Files} |\n");
         }
 
         text.Append(CultureInfo.InvariantCulture, $"\n**Checked:** it builds in Release. {(job.HasTests ? job.TestsText : "This repository has no tests that ran, so nothing else was checked.")}\n");
-        if (job.HasFix)
+        if (job is { HasFix: true, HasEarlierEdits: false })
         {
             text.Append("\nThe commits after the first one fix what the new version broke.\n");
         }
 
         if (job.HasEarlierEdits)
         {
-            text.Append("\nThe first commit also has changes made by hand.\n");
+            text.Append(CultureInfo.InvariantCulture, $"\nIt {(job.Lines.Count > 0 ? "also has" : "only has")} changes made by hand.\n");
         }
 
         if (job.LeftPackages.Count > 0)
