@@ -12,7 +12,7 @@ public sealed partial class BranchRunRow(MergedBranchRow row) : ObservableObject
 
     public string Title => row.Name;
 
-    public string Info { get; } = $"{row.Repository} · {row.PullRequestText}, merged {row.Age}";
+    public string Info { get; } = $"{row.Repository} · {row.PullRequestText}, merged {row.Age}" + (row.IsDone ? string.Empty : $", and not into the main branch");
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultText), nameof(IsDeleted), nameof(IsKept))]
     private CleanResult? _result;

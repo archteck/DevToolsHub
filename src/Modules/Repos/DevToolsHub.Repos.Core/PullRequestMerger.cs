@@ -89,6 +89,11 @@ public sealed class PullRequestMerger(PullRequestClient client, Func<TimeSpan, C
             return Skip("new commits arrived after you saw it");
         }
 
+        if (now.BaseBranch != seen.BaseBranch)
+        {
+            return Skip(Elsewhere(now));
+        }
+
         // One that Dependabot no longer vouches for has to be read as any other.
         if (seen.Update is not null && now.Update is null)
         {
@@ -141,6 +146,12 @@ public sealed class PullRequestMerger(PullRequestClient client, Func<TimeSpan, C
                 return Skip(prefix + "new commits arrived");
             }
 
+            // GitHub sends a pull request somewhere else when the branch it went into is deleted, as after the merge of the one before.
+            if (now.BaseBranch != seen.BaseBranch)
+            {
+                return Skip(prefix + Elsewhere(now));
+            }
+
             if (PullRequestRules.WhyNotMergeNow(now) is not { } why)
             {
                 break;
@@ -182,6 +193,8 @@ public sealed class PullRequestMerger(PullRequestClient client, Func<TimeSpan, C
 
         await _wait(s_pause, CancellationToken.None).ConfigureAwait(false);
         return (new(seen, PullRequestOutcome.Merged, (await client.DeleteBranchAsync(now).ConfigureAwait(false)).Kept is { } kept ? "merged, branch kept: " + kept : "merged, branch deleted"), null);
+
+        string Elsewhere(PullRequest current) => $"it goes into {current.BaseBranch} now, and you saw it going into {seen.BaseBranch}";
 
         (PullRequestResult, GitHubProblem?) Skip(string text, GitHubProblem? because = null) => (new(seen, PullRequestOutcome.Skipped, text), because);
     }

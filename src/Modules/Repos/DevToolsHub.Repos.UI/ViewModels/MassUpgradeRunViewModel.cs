@@ -266,7 +266,7 @@ public sealed partial class MassUpgradeRunViewModel : ObservableObject, IDisposa
 
     public bool CanLeaveOut => Selected?.Job.State is UpgradeJobState.Failed or UpgradeJobState.Waiting;
 
-    public bool CanStartOver => CanAct && Selected!.Job is { IsPrepared: true, PushedCommit: null };
+    public bool CanStartOver => CanAct && Selected!.Job.PushedCommit is null && (Selected.Job.IsPrepared || HasFolder);
 
     /// <summary>It builds too, so it waits for the others.</summary>
     public bool CanCheckBefore => CanAct && !IsRunning && Selected!.Job.UpgradeCommit is not null;

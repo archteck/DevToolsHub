@@ -53,6 +53,9 @@ public sealed class UpgradeJob
     /// <summary>The app was changing the files: when this is still true at the start, it was interrupted.</summary>
     public bool IsWriting { get; set; }
 
+    /// <summary>There were changes of the user before the app made its own, so they share the first commit.</summary>
+    public bool HasEarlierEdits { get; set; }
+
     /// <summary>The commit with what the app changed. What comes after it are the user's corrections.</summary>
     public string? UpgradeCommit { get; set; }
 
@@ -84,7 +87,7 @@ public sealed class UpgradeJob
     [JsonIgnore]
     public bool IsOver => State is UpgradeJobState.PullRequest or UpgradeJobState.NothingToDo or UpgradeJobState.Skipped;
 
-    /// <summary>The user fixed something in it.</summary>
+    /// <summary>The user fixed something in it, in commits of its own.</summary>
     [JsonIgnore]
     public bool HasFix => UpgradeCommit is not null && CheckedCommit is not null && CheckedCommit != UpgradeCommit;
 }
@@ -311,6 +314,9 @@ public sealed class MassUpgrade
     /// <summary>The message of the commit with what the app changed. By its mark, Pull requests tells the ones that only have that from the others.</summary>
     internal string CommitMessage => $"{Title}\n\n{DotnetUpgradeMark.Line($"net{Target}.0")}";
 
+    /// <summary>Without the mark: with changes of the user in the same commit, somebody has to read it.</summary>
+    internal string CommitMessageWithEdits => Title;
+
     /// <summary>What the pull request says: only what changed in the code and how it was checked.</summary>
     public string Body(UpgradeJob job)
     {
@@ -327,6 +333,11 @@ public sealed class MassUpgrade
         if (job.HasFix)
         {
             text.Append("\nThe commits after the first one fix what the new version broke.\n");
+        }
+
+        if (job.HasEarlierEdits)
+        {
+            text.Append("\nThe first commit also has changes made by hand.\n");
         }
 
         if (job.LeftPackages.Count > 0)

@@ -391,6 +391,26 @@ public sealed class PullRequestTests
         Assert.All(PullRequestRules.Environments, e => Assert.NotNull(PullRequestRules.WhyNotDeleteBranch(new PullRequest { Repository = "shop/a", Number = 1, Title = "x", Url = "x", HeadCommit = "c", HeadBranch = e, BaseBranch = "other" })));
 
     [Fact]
+    public async Task One_that_goes_into_another_branch_than_the_one_seen_is_left()
+    {
+        _github.Add("shop/a", 1);
+        _github.Add("shop/a", 2, change: p => p["baseRefName"] = "feature/1");
+        _github.After = c =>
+        {
+            if (c.Contains("pulls/1/merge", StringComparison.Ordinal))
+            {
+                _github.PullRequests["shop/a#2"]["baseRefName"] = "main";
+            }
+        };
+
+        var results = await RunAsync(await ReadAsync());
+
+        Assert.Equal([PullRequestOutcome.Merged, PullRequestOutcome.Skipped], results.Select(r => r.Outcome));
+        Assert.Equal("it goes into main now, and you saw it going into feature/1", results[1].Text);
+        Assert.DoesNotContain(_github.Changes, c => c.Contains("pulls/2/", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_branch_of_a_merged_one_stays_when_pull_requests_went_into_it()
     {
         _github.Add("shop/orders", 7, change: p => p["headRefName"] = "customers");

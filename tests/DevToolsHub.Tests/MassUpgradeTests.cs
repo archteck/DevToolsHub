@@ -269,7 +269,9 @@ public sealed partial class MassUpgradeRunnerTests : IAsyncLifetime
         var text = _github.Opened[0];
         Assert.Contains("3 tests passed.", text, StringComparison.Ordinal);
         Assert.DoesNotContain(_root, text, StringComparison.Ordinal);
-        Assert.DoesNotContain(_git.Calls, c => c.Contains("--force", StringComparison.Ordinal) && c.Contains("push", StringComparison.Ordinal));
+
+        // The empty lease only lets a new branch in: it can't overwrite one.
+        Assert.All(_git.Calls.Where(c => c.Contains(" push ", StringComparison.Ordinal)), c => Assert.Matches("push --force-with-lease=refs/heads/ABC-123/(qa|main): origin [0-9a-f]+:refs/heads/ABC-123/", c));
     }
 
     [Fact]
@@ -359,7 +361,7 @@ public sealed partial class MassUpgradeRunnerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_write_cut_halfway_is_done_again()
+    public async Task A_write_cut_halfway_is_only_thrown_away_by_the_user()
     {
         NeedsFix("qa");
         var upgrade = Upgrade("qa");
@@ -371,8 +373,131 @@ public sealed partial class MassUpgradeRunnerTests : IAsyncLifetime
         upgrade.Save();
 
         _dotnet.Answer = arguments => arguments[0] == "test" ? (0, Passed) : (0, string.Empty);
-        Assert.Equal(UpgradeEnd.Finished, await Runner().RunAsync(MassUpgrade.Load(upgrade.Root)!, Token));
+        var again = MassUpgrade.Load(upgrade.Root)!;
+        var runner = Runner();
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(again, Token));
+        Assert.Contains("start over", again.Jobs[0].Message, StringComparison.Ordinal);
+        Assert.Equal("<Proj", await File.ReadAllTextAsync(Path.Combine(again.FolderOf(again.Jobs[0]), "Shop.csproj"), Token));
+
+        await runner.StartOverAsync(again, again.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(again, Token));
         Assert.Contains("net12.0", await OnGitHubAsync("Shop.csproj", "ABC-123/qa"), StringComparison.Ordinal);
+    }
+
+    private const string Mine = "class Cart; // mine\n";
+
+    private static Task WriteAsync(MassUpgrade upgrade, string file) => File.WriteAllTextAsync(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), file), Mine, Token);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_the_user_corrects_after_a_failed_or_stopped_write_goes_in_the_pull_request(bool isStopped)
+    {
+        var upgrade = Upgrade("qa");
+        var runner = Runner();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _git.Before = async arguments =>
+        {
+            if (isStopped && arguments[0] == "ls-files" && upgrade.Jobs[0].IsWriting)
+            {
+                await stop.CancelAsync();
+            }
+            else if (!isStopped && arguments[0] == "commit")
+            {
+                throw new IOException("The disk is full.");
+            }
+        };
+        Assert.Equal(isStopped ? UpgradeEnd.Stopped : UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, stop.Token));
+        _git.Before = null;
+        Assert.False(upgrade.Jobs[0].IsWriting);
+        Assert.Empty(await GitAsync(upgrade.FolderOf(upgrade.Jobs[0]), "status", "--porcelain"));
+
+        await WriteAsync(upgrade, "Cart.cs");
+        await WriteAsync(upgrade, "Basket.cs");
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal(Mine.Trim(), await OnGitHubAsync("Cart.cs", "ABC-123/qa"));
+        Assert.Equal(Mine.Trim(), await OnGitHubAsync("Basket.cs", "ABC-123/qa"));
+
+        // What a person wrote has to be read by another.
+        Assert.DoesNotContain("DevToolsHub-Upgrade", await GitAsync(Remote(), "log", "--format=%B", "qa..ABC-123/qa"), StringComparison.Ordinal);
+        Assert.Contains("changes made by hand", _github.Opened[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_folder_that_could_not_be_prepared_goes_at_once_and_one_with_changes_is_never_replaced()
+    {
+        var source = Path.Combine(_root, "source", "shop.orders");
+        await File.WriteAllTextAsync(Path.Combine(source, ".gitmodules"), "[submodule \"x\"]\n\tpath = x\n\turl = /nowhere/x.git\n", Token);
+        await GitAsync(source, "add", ".gitmodules");
+        await GitAsync(source, "update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,x");
+        await GitAsync(source, "commit", "-q", "-m", "A submodule");
+        await GitAsync(source, "push", "-q", "origin", "main:qa");
+        var upgrade = Upgrade("qa");
+        var runner = Runner();
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, Token));
+        Assert.False(Directory.Exists(upgrade.FolderOf(upgrade.Jobs[0])));
+
+        Directory.CreateDirectory(upgrade.FolderOf(upgrade.Jobs[0]));
+        await WriteAsync(upgrade, "Cart.cs");
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, Token));
+        Assert.Contains("start over", upgrade.Jobs[0].Message, StringComparison.Ordinal);
+        Assert.Equal(Mine, await File.ReadAllTextAsync(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), "Cart.cs"), Token));
+    }
+
+    [Theory]
+    [InlineData("Basket.cs", false)]
+    [InlineData("Cart.cs", false)]
+    [InlineData("Basket.cs", true)]
+    [InlineData("Cart.cs", true)]
+    public async Task What_is_written_while_it_builds_is_never_lost(string file, bool isMoved)
+    {
+        var upgrade = Upgrade("qa");
+        var runner = Runner();
+        var builds = 0;
+        _dotnet.Answer = arguments =>
+        {
+            if (arguments[0] == "build" && builds++ == 0)
+            {
+                WriteAsync(upgrade, file).GetAwaiter().GetResult();
+                if (isMoved)
+                {
+                    PushedByOthersAsync("qa", "Stock.cs", "class Stock;\n").GetAwaiter().GetResult();
+                }
+            }
+
+            return arguments[0] == "test" ? (0, Passed) : (0, string.Empty);
+        };
+        var end = await runner.RunAsync(upgrade, Token);
+        Assert.Equal(Mine, await File.ReadAllTextAsync(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), file), Token));
+        if (end == UpgradeEnd.Finished)
+        {
+            Assert.True(file == "Cart.cs" || upgrade.Jobs[0].Message.EndsWith("Its folder stays: Basket.cs isn't in the pull request.", StringComparison.Ordinal));
+            return;
+        }
+
+        Assert.Equal(("Cart.cs", true), (file, isMoved));
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal((Mine.Trim(), "class Stock;"), (await OnGitHubAsync("Cart.cs", "ABC-123/qa"), await OnGitHubAsync("Stock.cs", "ABC-123/qa")));
+    }
+
+    [Fact]
+    public async Task A_branch_created_a_moment_before_the_push_is_not_touched()
+    {
+        var upgrade = Upgrade("qa");
+        _git.Before = async arguments =>
+        {
+            if (arguments.Contains("push"))
+            {
+                _git.Before = null;
+                await GitAsync(Remote(), "branch", "ABC-123/qa", "qa");
+            }
+        };
+        Assert.Equal(UpgradeEnd.NeedsUser, await Runner().RunAsync(upgrade, Token));
+        Assert.Equal(await GitAsync(Remote(), "rev-parse", "qa"), await GitAsync(Remote(), "rev-parse", "ABC-123/qa"));
+        Assert.Empty(_github.Opened);
     }
 
     [Theory]

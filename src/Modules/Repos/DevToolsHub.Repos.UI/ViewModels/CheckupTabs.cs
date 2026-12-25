@@ -468,9 +468,13 @@ public sealed partial class MergedBranchRow(MergedBranch branch, TimeProvider cl
 
     public bool CanPick => !Branch.HasNewCommits;
 
-    public string PickTip => CanPick ? "Pick it, to delete it with others" : "It has commits that came after the merge, so it stays";
+    /// <summary>It went into the main branch, or was made only for the one it went into.</summary>
+    public bool IsDone => CanPick && Branch.OnlyInto is null;
 
-    public string StateText => CanPick ? "merged" : "new commits";
+    public string PickTip => !CanPick ? "It has commits that came after the merge, so it stays"
+        : Branch.OnlyInto is { } into ? $"It only went into {into}. Pick it if it doesn't have to go anywhere else" : "Pick it, to delete it with others";
+
+    public string StateText => !CanPick ? "new commits" : Branch.OnlyInto is { } into ? $"only in {into}" : "merged";
 }
 
 /// <summary>The branches left on GitHub after their pull requests were merged, to delete many at once.</summary>
@@ -534,21 +538,23 @@ public sealed partial class CheckupBranchesViewModel(RepositoryCheckupViewModel 
             var picked = Picked;
             var repositories = picked.Select(r => r.Repository).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             var later = Items.Count(r => !r.CanPick);
+            var elsewhere = Items.Count(r => r is { CanPick: true, IsDone: false });
             return $"{picked.Count:N0} picked in {SolutionRowViewModel.Plural(repositories, "repository", "repositories")}"
-                + (later > 0 ? $" · {later} {(later == 1 ? "has" : "have")} commits that came after the merge and {(later == 1 ? "stays" : "stay")}" : string.Empty);
+                + (later > 0 ? $" · {later} {(later == 1 ? "has" : "have")} commits that came after the merge and {(later == 1 ? "stays" : "stay")}" : string.Empty)
+                + (elsewhere > 0 ? $" · {elsewhere} didn't go into the main branch" : string.Empty);
         }
     }
 
-    /// <summary>The box over the list. Null when only some are picked.</summary>
+    /// <summary>The box over the list. Null when only some are picked. The ones that only went into qa, for one, are picked one by one.</summary>
     public bool? IsAllPicked
     {
-        get => Picked.Count is var n && n == 0 ? false : n == Items.Count(r => r.CanPick) ? true : null;
+        get => Picked.Count is var n && n == 0 ? false : n >= Items.Count(r => r.IsDone) ? true : null;
         set
         {
             _isPicking = true;
-            foreach (var row in Items.Where(r => r.CanPick))
+            foreach (var row in Items)
             {
-                row.IsPicked = value == true;
+                row.IsPicked = value == true && row.IsDone;
             }
 
             _isPicking = false;
