@@ -17,7 +17,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | Pull requests | GitHub, through its own program, `gh` | Your GitHub login, which `gh` keeps and the app never sees; what you search for; and the approvals, merges and branches to delete that you confirmed |
 | Upgrade all repositories | GitHub, through `gh` and `git`; your NuGet feeds | Your GitHub login, which `gh` keeps and lends to `git`; the names of your repositories; the new branches and their pull requests, once you started; and the names of the packages |
 | Repository check-up | GitHub, through `gh` | Your GitHub login, which `gh` keeps and the app never sees; the names of your repositories; and the branches to delete that you confirmed |
-| Who uses a package | GitHub, through `gh` | Your GitHub login, which `gh` keeps and the app never sees; and the names of your repositories. The name of the package you look for stays on your machine |
+| Who uses a package | GitHub, through `gh`; if you tick the estimate, the feeds of your `NuGet.Config` and of the ones in the repositories | Your GitHub login, which `gh` keeps and the app never sees; and the names of your repositories. With the estimate, the names and versions of the packages in your repositories, and your login for a feed over HTTPS, never to a server that only a repository names |
 
 The home page and the solution page connect to nothing: they read the disk, and what the last fetch, the last package check and the last test run found.
 

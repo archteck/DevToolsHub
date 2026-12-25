@@ -107,8 +107,16 @@ It reads the main branch and the ones of environments, such as `qa`, `prod` or `
 
 It says when it can't tell, and never takes that as clean:
 
-- **A package that another one brings** is only known with a `packages.lock.json`. The repositories without one, where no project names the package, are counted in a note over the list, and **Show them** lists them.
+- **A package that another one brings** is only known for sure with a `packages.lock.json`. For the repositories without one, the app can [estimate it](#packages-inside-other-packages). While it hasn't, or when it couldn't, they are counted in a note over the list, and **Show them** lists them.
 - **A version that isn't one**, such as `3.*` or a property that isn't in the files, says *can't tell* unless a lock file has the version that was taken, or everything it can be is solved.
 - **A file or a branch that couldn't be read** says *not read*.
 
 A version under a condition counts whatever the condition is, so a line can be of a version that only some builds use. Archived repositories and forks aren't read, and neither are other branches.
+
+### Packages inside other packages
+
+Many security flaws are in packages that no project names, because another one brings them. **Estimate what comes inside other packages** asks your NuGet feeds what each package needs, and works out what a restore would take: the version that the project, or a project it uses, names; for the others, the lowest one that is enough for everyone; the central ones, where they are pinned; and, from .NET 10 on, without what .NET itself already has. It is off until you tick it, and then it stays on. The first time can take a minute, and nothing is downloaded but the description of each package.
+
+What it finds says *probably*, with the packages that bring it, and is never counted together with what the files say. Only a restore is certain: the estimate doesn't see what a build adds or takes out by code. When every feed answered and none of the packages brings it, the repository is left out of *can't tell*.
+
+It asks the feeds of your own `NuGet.Config` and of the repository's, with the logins you already have, as a restore does, so the names of the packages go to those feeds. When one wants a login first, **Sign in** is over the list. A package that no feed knows is named in *can't tell*.

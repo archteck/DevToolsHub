@@ -36,6 +36,9 @@ internal sealed partial class MsBuildFile
 
     public string Path { get; }
 
+    /// <summary>Microsoft.NET.Sdk.Web, for one; empty in the old kind of project.</summary>
+    public string Sdk { get; private set; } = string.Empty;
+
     public List<ItemDecl> PackageReferences { get; } = [];
 
     /// <summary>PackageReference Update items that carry a version.</summary>
@@ -44,6 +47,9 @@ internal sealed partial class MsBuildFile
     public List<ItemDecl> PackageVersions { get; } = [];
 
     public List<ItemDecl> GlobalPackageReferences { get; } = [];
+
+    /// <summary>The paths of the projects it uses, as written.</summary>
+    public List<string> ProjectReferences { get; } = [];
 
     /// <summary>Properties set without a condition; the last one in the file wins, like MSBuild.</summary>
     public Dictionary<string, ValueDecl> Properties { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -89,6 +95,7 @@ internal sealed partial class MsBuildFile
             return;
         }
 
+        Sdk = Attr(root, "Sdk") ?? string.Empty;
         foreach (var element in root.Descendants())
         {
             // Items and properties inside a target only exist while it runs.
@@ -140,6 +147,13 @@ internal sealed partial class MsBuildFile
                                 PackageReferenceUpdates.Add(item);
                             }
                         }
+                    }
+
+                    break;
+                case "ProjectReference":
+                    if (Attr(element, "Include") is { } projects)
+                    {
+                        ProjectReferences.AddRange(SplitIds(projects));
                     }
 
                     break;

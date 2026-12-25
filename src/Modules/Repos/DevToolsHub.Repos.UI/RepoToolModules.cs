@@ -100,7 +100,7 @@ public sealed class WhoUsesTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } =
         ["package", "nuget", "github", "gh", "version", "vulnerability", "security", "cve", "advisory", "dependency", "transitive", "packages.lock.json", "packagereference", "central packages", "search", "organization"];
 
-    public object CreateViewModel(IToolHost host) => new WhoUsesViewModel(host, new GitHubCli());
+    public object CreateViewModel(IToolHost host) => new WhoUsesViewModel(host, new GitHubCli(), new NuGetClient(credentialProvider: new AzureArtifactsCredentialProvider()));
 }
 
 public sealed class PrCheckTool : IToolModule

@@ -44,7 +44,10 @@ public sealed class WhoUsesRow
 
     private NuGetVersion? SortVersion { get; }
 
-    internal string Key => $"{Repository} {Version} {State is PackageState.Unread or PackageState.Unknown && Version.Length == 0}";
+    /// <summary>By what the feeds say, not by the files.</summary>
+    public bool IsEstimate => State is PackageState.ProbablyBefore or PackageState.ProbablyUses or PackageState.ProbablySolved;
+
+    internal string Key => $"{Repository} {Version} {IsEstimate} {State is PackageState.Unread or PackageState.Unknown && Version.Length == 0}";
 
     public string BranchesText => string.Join(", ", Branches);
 
@@ -53,6 +56,9 @@ public sealed class WhoUsesRow
         PackageState.Before => "before the fix",
         PackageState.Solved => "solved",
         PackageState.Uses => "uses it",
+        PackageState.ProbablyBefore => "probably before",
+        PackageState.ProbablySolved => "probably solved",
+        PackageState.ProbablyUses => "probably",
         PackageState.Unread => "not read",
         _ => "can't tell",
     };
@@ -64,6 +70,11 @@ public sealed class WhoUsesRow
     public bool IsUses => State == PackageState.Uses;
 
     public bool IsUnknown => State is PackageState.Unread or PackageState.Unknown;
+
+    /// <summary>Drawn as something to look at, without being as certain as the others.</summary>
+    public bool IsDoubtful => IsUnknown || State == PackageState.ProbablyBefore;
+
+    public bool IsQuiet => State is PackageState.ProbablyUses or PackageState.ProbablySolved;
 
     public bool IsMissing { get; private init; }
 
@@ -80,17 +91,18 @@ public sealed class WhoUsesRow
     private static readonly NuGetVersion s_none = NuGetVersion.Parse("0.0.0");
 
     /// <summary>One for each version, the branches where it is together.</summary>
-    public static IEnumerable<WhoUsesRow> Of(RepositoryPackages repository, string package, SolvedVersions? solved)
+    public static IEnumerable<WhoUsesRow> Of(RepositoryPackages repository, string package, SolvedVersions? solved, bool withEstimates = false)
     {
         ArgumentNullException.ThrowIfNull(repository);
-        var uses = repository.Branches.SelectMany(b => b.Packages.Find(package).Select(u => (Branch: b.Name, Use: u))).ToList();
-        foreach (var version in uses.GroupBy(u => u.Use.Version, StringComparer.OrdinalIgnoreCase))
+        var uses = repository.Branches.SelectMany(b => b.Packages.Find(package, withEstimates).Select(u => (Branch: b.Name, Use: u))).ToList();
+        foreach (var version in uses.GroupBy(u => (Version: u.Use.Version.ToUpperInvariant(), IsEstimate: u.Use.Kind == PackageUseKind.Estimated)))
         {
+            var text = version.First().Use.Version;
             var branches = version.Select(u => u.Branch).Distinct().ToList();
             var best = version.Min(u => u.Use.Kind);
             var projects = version.Where(u => u.Use.Kind == PackageUseKind.Project).SelectMany(u => u.Use.Places).Where(p => ProjectInventory.IsProjectFile(p.Path)).Select(p => p.Path).Distinct().Count();
             var through = version.SelectMany(u => u.Use.Through).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            yield return new(repository.Name, version.Key, branches, version.Key.Length == 0 ? PackageState.Unknown : solved?.StateOf(version.Key) ?? PackageState.Uses)
+            yield return new(repository.Name, text, branches, StateOf(text, solved, version.Key.IsEstimate))
             {
                 Source = best switch
                 {
@@ -98,10 +110,11 @@ public sealed class WhoUsesRow
                     PackageUseKind.Central => "Only a central version",
                     _ => through.Count == 0 ? "Through another package" : $"Through {through[0]}{(through.Count > 1 ? $" and {through.Count - 1} more" : string.Empty)}",
                 },
-                SourceInfo = version.Key.Length == 0 ? "no version found in the files" : best switch
+                SourceInfo = text.Length == 0 ? "no version found in the files" : best switch
                 {
                     PackageUseKind.Project => projects > 0 ? SolutionRowViewModel.Plural(projects, "project") : Path.GetFileName(version.First(u => u.Use.Kind == best).Use.Places[0].Path),
                     PackageUseKind.Central => "no project names it",
+                    PackageUseKind.Estimated => "an estimate, by NuGet",
                     _ => "from packages.lock.json",
                 },
                 SourceTip = through.Count > 0 ? "Brought by " + string.Join(", ", through) : null,
@@ -120,8 +133,17 @@ public sealed class WhoUsesRow
         }
     }
 
+    private static PackageState StateOf(string version, SolvedVersions? solved, bool isEstimate) =>
+        (version.Length == 0 ? PackageState.Unknown : solved?.StateOf(version) ?? PackageState.Uses) switch
+        {
+            PackageState.Before when isEstimate => PackageState.ProbablyBefore,
+            PackageState.Uses when isEstimate => PackageState.ProbablyUses,
+            PackageState.Solved when isEstimate => PackageState.ProbablySolved,
+            var certain => certain,
+        };
+
     /// <summary>The branches that weren't read, and the ones where another package may bring it without anyone knowing.</summary>
-    public static IEnumerable<WhoUsesRow> Missing(RepositoryPackages repository, string package)
+    public static IEnumerable<WhoUsesRow> Missing(RepositoryPackages repository, string package, bool withEstimates = false)
     {
         ArgumentNullException.ThrowIfNull(repository);
         var unread = repository.Branches.Where(b => b.Packages.IsPartial).ToList();
@@ -141,15 +163,17 @@ public sealed class WhoUsesRow
             };
         }
 
-        var silent = repository.Branches.Where(b => b.Packages is { IsPartial: false, KnowsIndirect: false } && b.Packages.Find(package).Count == 0).Select(b => b.Name).ToList();
+        var silent = repository.Branches.Where(b => b.Packages is { IsPartial: false, KnowsIndirect: false } && !(withEstimates && b.Packages.IsEstimated && b.Packages.Unresolved.Count == 0)
+            && b.Packages.Find(package, withEstimates).Count == 0).ToList();
         if (silent.Count > 0)
         {
-            yield return new(repository.Name, string.Empty, silent, PackageState.Unknown)
+            var unresolved = withEstimates ? silent.SelectMany(b => b.Packages.Unresolved).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList() : [];
+            yield return new(repository.Name, string.Empty, [.. silent.Select(b => b.Name)], PackageState.Unknown)
             {
                 IsMissing = true,
                 Source = "Not in the projects",
-                SourceInfo = "no packages.lock.json",
-                Places = [new PackagePlaceRow("No project names it. Without a packages.lock.json for every project, only a restore says what the other packages bring.", string.Empty, null)],
+                SourceInfo = unresolved.Count > 0 ? $"{SolutionRowViewModel.Plural(unresolved.Count, "package")} the feeds don't have" : "no packages.lock.json",
+                Places = [new PackagePlaceRow(unresolved.Count > 0 ? $"No project names it, and no feed said what these bring: {string.Join(", ", unresolved)}." : "No project names it. Without a packages.lock.json for every project, only a restore says what the other packages bring.", string.Empty, null)],
             };
         }
     }

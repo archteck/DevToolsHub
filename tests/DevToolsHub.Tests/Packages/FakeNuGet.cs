@@ -71,6 +71,31 @@ internal sealed class FakeSource : IPackageSource
         Packages[id] = info with { Versions = info.Versions.Select(v => v.Version == NuGetVersion.Parse(version) ? change(v) : v).ToList() };
     }
 
+    /// <summary>What "Contoso.Http/2.4.1" needs: "Contoso.Json 3.1.0". The version exists even without needing anything.</summary>
+    public Dictionary<string, string[]> Needs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int NeedsAsked { get; private set; }
+
+    public void Brings(string package, params string[] needs)
+    {
+        Needs[package] = needs;
+        var parts = package.Split('/');
+        Add(parts[0], [.. Needs.Keys.Where(k => k.StartsWith(parts[0] + "/", StringComparison.OrdinalIgnoreCase)).Select(k => k.Split('/')[1])]);
+    }
+
+    public Task<DependencyLookup> GetDependenciesAsync(string id, NuGetVersion version, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
+    {
+        lock (FeedsAsked)
+        {
+            NeedsAsked++;
+            FeedsAsked[id] = feeds;
+        }
+
+        return Task.FromResult(Needs.TryGetValue($"{id}/{version}", out var needs) && feeds.Count > 0
+            ? new DependencyLookup([new DependencyGroup(string.Empty, [.. needs.Select(n => n.Split(' ', 2)).Select(n => new PackageDependency(n[0], n[1]))])], [])
+            : new DependencyLookup(null, [.. feeds.Where(f => FailingFeeds.ContainsKey(f.Name)).Select(f => $"{f.Name}: {FailingFeeds[f.Name]}")]));
+    }
+
     public Task<PackageLookup> GetPackageAsync(string id, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
     {
         Calls++;
