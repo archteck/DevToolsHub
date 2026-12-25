@@ -95,6 +95,11 @@ public sealed class PullRequestMerger(PullRequestClient client, Func<TimeSpan, C
             return Skip("it isn't only Dependabot's any more");
         }
 
+        if (seen.UpgradesTo is not null && now.UpgradesTo is null)
+        {
+            return Skip("it isn't only the .NET upgrade any more");
+        }
+
         if ((plan.Merge ? PullRequestRules.WhyNotMerge(now) : PullRequestRules.WhyNotApprove(now)) is { } reason)
         {
             return Skip(reason);

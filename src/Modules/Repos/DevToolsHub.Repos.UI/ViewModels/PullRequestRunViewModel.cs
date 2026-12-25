@@ -23,7 +23,7 @@ public sealed partial class RunRow(PullRequestRow row) : ObservableObject
         row.IsMajor ? row.ReadText : null,
         row.IsFailed ? "checks failed" : row.IsRunning ? "checks running" : row.HasChecks ? null : "no checks",
         row.Problem,
-        row.PullRequest.Update is null && !row.IsRead ? "not every file read" : null,
+        row.IsUnreadUpgrade ? $"{row.PullRequest.UpgradesTo} by {row.PullRequest.Author}, not read" : row.PullRequest.Update is null && !row.IsRead ? "not every file read" : null,
     }.OfType<string>());
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasResult), nameof(ResultText), nameof(IsDone), nameof(IsWaiting), nameof(IsSkipped))]
@@ -91,7 +91,9 @@ public sealed partial class PullRequestRunViewModel : ObservableObject, IDisposa
             Count(r => r.IsRunning, "has checks still running", "have checks still running"),
             Count(r => !r.HasChecks, "has no checks", "have no checks"),
             Count(r => r.HasProblem, "can't be merged now", "can't be merged now"),
-            Count(r => r.PullRequest.Update is null && !r.IsRead, "has files you didn't open", "have files you didn't open"),
+            Upgrades(rows),
+            Count(r => r.IsUnreadUpgrade && r.PullRequest.ChangesBuild, "of them changes a pipeline or a Dockerfile", "of them change a pipeline or a Dockerfile"),
+            Count(r => r.PullRequest is { Update: null, UpgradesTo: null } && !r.IsRead, "has files you didn't open", "have files you didn't open"),
         }.OfType<string>());
 
         string? Count(Func<PullRequestRow, bool> which, string one, string many) => rows.Count(which) switch
@@ -100,6 +102,14 @@ public sealed partial class PullRequestRunViewModel : ObservableObject, IDisposa
             1 => "1 " + one,
             var n => $"{n} {many}",
         };
+    }
+
+    /// <summary>With who opened them: the mark of an upgrade can be written by anyone who can write to the repository.</summary>
+    private static string? Upgrades(IReadOnlyList<PullRequestRow> rows)
+    {
+        var unread = rows.Where(r => r.IsUnreadUpgrade).ToList();
+        var authors = unread.GroupBy(r => r.PullRequest.Author, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} ({g.Count()})");
+        return unread.Count == 0 ? null : $"{SolutionRowViewModel.Plural(unread.Count, ".NET upgrade")} you didn't read, opened by {string.Join(", ", authors)}";
     }
 
     public string Title { get; }

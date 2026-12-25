@@ -50,6 +50,7 @@
                                     <MenuFlyout>
                                         <MenuItem Header="Patch and minor updates that don't fail" Command="{Binding PickEasyCommand}" />
                                         <MenuItem Header="Major ones too, if no check fails" Command="{Binding PickSoundCommand}" />
+                                        <MenuItem Header=".NET upgrades made with this app, if no check fails" Command="{Binding PickUpgradesCommand}" />
                                         <MenuItem Header="Everything here that can be merged" Command="{Binding PickAllCommand}" />
                                         <MenuItem Header="Nothing" Command="{Binding PickNoneCommand}" />
                                     </MenuFlyout>
