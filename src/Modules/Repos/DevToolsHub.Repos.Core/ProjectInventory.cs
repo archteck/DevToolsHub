@@ -131,11 +131,15 @@ public sealed record ProjectInfo(
     string? GlobalJsonSdk,
     string? Error)
 {
-    public bool IsTestProject => Packages.Any(p => p.Id.Equals("Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase)
-                                                   || p.Id.StartsWith("xunit", StringComparison.OrdinalIgnoreCase)
-                                                   || p.Id.Equals("NUnit", StringComparison.OrdinalIgnoreCase)
-                                                   || p.Id.Equals("MSTest", StringComparison.OrdinalIgnoreCase)
-                                                   || p.Id.Equals("MSTest.TestFramework", StringComparison.OrdinalIgnoreCase));
+    public bool IsTestProject => Packages.Any(p => IsTestPackage(p.Id));
+
+    /// <summary>A package that only test projects have.</summary>
+    public static bool IsTestPackage(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return id.StartsWith("xunit", StringComparison.OrdinalIgnoreCase)
+            || new[] { "Microsoft.NET.Test.Sdk", "NUnit", "MSTest", "MSTest.TestFramework" }.Contains(id, StringComparer.OrdinalIgnoreCase);
+    }
 }
 
 public sealed record PackageInfo(string Id, string? Version);

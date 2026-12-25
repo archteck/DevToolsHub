@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.MassUpgradeRunView"
+             x:DataType="vm:MassUpgradeRunViewModel">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Title}" ToolTip.Tip="{Binding Folder}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Hint" Text="{Binding ProgressText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" IsEnabled="{Binding CanStop}" ToolTip.Tip="Stops here. What was done stays, and it goes on from there.">Stop</Button>
+                        <Button Command="{Binding $parent[v:MassUpgradeView].((vm:MassUpgradeViewModel)DataContext).CloseRunCommand}" IsVisible="{Binding CanClose}" ToolTip.Tip="Back to the list of repositories">Close</Button>
+                        <Button Classes.accent="{Binding !HasFailed}" Command="{Binding ContinueCommand}" IsVisible="{Binding CanContinue}" Content="{Binding ContinueText}" ToolTip.Tip="Goes on with the branches that are waiting, and leaves the ones that failed as they are" />
+                    </StackPanel>
+                </Grid>
+                <ProgressBar Height="4" MinHeight="4" Maximum="{Binding Rows.Count}" Value="{Binding DoneCount, Mode=OneWay}" />
+                <TextBlock Text="{Binding Verdict}" IsVisible="{Binding HasVerdict}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+        <Grid ColumnDefinitions="360,12,*">
+            <hub:PaneSplitter Grid.Column="1" Key="MassUpgradeRun" ResizeDirection="Columns" Background="Transparent" />
+            <Border Classes="Card" Padding="8">
+                <ListBox Classes="Plain" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" AutomationProperties.Name="Branches">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UpgradeJobRow">
+                            <StackPanel Margin="2,3">
+                                <TextBlock Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" FontWeight="SemiBold" IsVisible="{Binding IsFirst}" TextWrapping="Wrap" Margin="0,2,0,4" />
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Job.Branch}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BranchText}" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Classes="Pill" VerticalAlignment="Top"
+                                            Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                            Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                            Classes.bad="{Binding StateClass, Converter={x:Static vm:Converters.IsBad}}"
+                                            Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                        <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <Border Grid.Column="2" Classes="Card" Padding="14,12">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Hint" Text="{Binding Selected.BranchText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" ToolTip.Tip="The branch, and the new one with the upgrade that goes into it" />
+                        </StackPanel>
+                        <SelectableTextBlock Text="{Binding Selected.Message}" IsVisible="{Binding Selected.HasMessage}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Mono" FontSize="11" Text="{Binding CurrentLine}" IsVisible="{Binding ShowsLine}" TextTrimming="CharacterEllipsis" />
+                        <WrapPanel ItemSpacing="6" LineSpacing="6">
+                            <Button Classes="accent" Command="{Binding RetryCommand}" IsVisible="{Binding CanAct}" ToolTip.Tip="Builds and tests it again with what you corrected, and goes on when it passes">Try again</Button>
+                            <Button Command="{Binding SignInCommand}" IsVisible="{Binding CanSignIn}">Sign in to the feed</Button>
+                            <Button Command="{Binding ApplyFixCommand}" IsVisible="{Binding CanApplyFix}" Content="{Binding ApplyFixText}" ToolTip.Tip="Brings what you corrected there to this branch, and tries again" />
+                            <Button Command="{Binding OpenFolderCommand}" IsVisible="{Binding HasFolder}" ToolTip.Tip="The files of this branch, to correct them in your editor. You don't need to commit.">Open its folder</Button>
+                            <Button Command="{Binding CheckBeforeCommand}" IsVisible="{Binding CanCheckBefore}" ToolTip.Tip="Builds and tests the branch without the upgrade, to know if it was already broken">Did it fail before?</Button>
+                            <Button Command="{Binding StartOverCommand}" IsVisible="{Binding CanStartOver}" ToolTip.Tip="Throws your corrections away and upgrades it again. Asks first.">Start over...</Button>
+                            <Button Command="{Binding SkipBranchCommand}" IsVisible="{Binding CanLeaveOut}" ToolTip.Tip="No pull request for this branch">Leave the branch out</Button>
+                            <Button Command="{Binding SkipRepositoryCommand}" IsVisible="{Binding CanLeaveOut}" ToolTip.Tip="None for the branches of this repository that aren't done either">Leave the repository out</Button>
+                            <Button Command="{Binding OpenPullRequestCommand}" IsVisible="{Binding HasPullRequest}">Open the pull request</Button>
+                        </WrapPanel>
+                        <Border Classes="Banner" Margin="0" IsVisible="{Binding HasNote}">
+                            <SelectableTextBlock Text="{Binding Note}" TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                    <TabControl Classes="Seg">
+                        <TabItem Header="To fix">
+                            <Panel>
+                                <hub:EmptyState Classes="Pane" Text="{Binding EmptyFindings}" IsVisible="{Binding !HasFindings}" />
+                                <ListBox Classes="Plain" ItemsSource="{Binding Findings}" IsVisible="{Binding HasFindings}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PrFindingViewModel">
+                                            <Grid ColumnDefinitions="*,Auto" Margin="2,4">
+                                                <StackPanel Spacing="2">
+                                                    <SelectableTextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <SelectableTextBlock Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}" />
+                                                    <TextBlock Classes="Mono" FontSize="11.5" Opacity="0.75" Text="{Binding Place}" TextWrapping="Wrap" IsVisible="{Binding HasPlace}" />
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Classes="Small" Margin="10,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HasPlace}" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[v:MassUpgradeRunView].((vm:MassUpgradeRunViewModel)DataContext).OpenFindingCommand}" ToolTip.Tip="Open the file at this line">Open</Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Panel>
+                        </TabItem>
+                        <TabItem Header="Output">
+                            <hub:CodeEditor Margin="0,8,0,4" IsReadOnly="True" WordWrap="True" Text="{Binding Output, Mode=OneWay}" PlaceholderText="What the build or the tests wrote shows here when a branch fails. It isn't kept after the app closes." />
+                        </TabItem>
+                        <TabItem Header="{Binding ChangesTitle}">
+                            <Panel>
+                                <hub:EmptyState Classes="Pane" Text="What the upgrade changed shows here while a branch needs you. The others have it in their pull request." IsVisible="{Binding !HasChanges}" />
+                                <Grid RowDefinitions="Auto,*" Margin="0,8,0,0" IsVisible="{Binding HasChanges}">
+                                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Changes}" SelectedItem="{Binding SelectedChange}" AutomationProperties.Name="File">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FileChangeRowViewModel">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding Name}" />
+                                                    <TextBlock Classes="Hint" Text="{Binding CountsText}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <hub:DiffView Grid.Row="1" Margin="0,10,0,0" Lines="{Binding SelectedChange.ChangedLines}" FileName="{Binding SelectedChange.Change.Path}" />
+                                </Grid>
+                            </Panel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

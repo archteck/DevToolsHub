@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.MassUpgradeView"
+             x:DataType="vm:MassUpgradeViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding FindCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelQuestionCommand}" />
+    </UserControl.KeyBindings>
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <Button Classes="accent" Command="{Binding AskCommand}" IsVisible="{Binding ShowsLists}" IsEnabled="{Binding CanStart}" Content="{Binding StartText}"
+                    ToolTip.Tip="Shows what will be done and asks first" />
+        </hub:ToolHeader>
+        <ContentControl IsVisible="{Binding ShowsRun}" Content="{Binding Run}">
+            <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:MassUpgradeRunViewModel"><v:MassUpgradeRunView /></DataTemplate>
+            </ContentControl.ContentTemplate>
+        </ContentControl>
+        <v:MassUpgradeQuestionView IsVisible="{Binding ShowsQuestion}" />
+        <Panel IsVisible="{Binding ShowsLists}">
+            <v:GitHubSetupView IsVisible="{Binding NeedsSetup}" />
+            <v:MassUpgradeListView IsVisible="{Binding !NeedsSetup}" />
+        </Panel>
+    </Panel>
+</UserControl>

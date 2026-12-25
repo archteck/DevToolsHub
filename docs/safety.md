@@ -15,6 +15,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
 | Pull requests | GitHub, through its own program, `gh` | Your GitHub login, which `gh` keeps and the app never sees; what you search for; and the approvals, merges and branches to delete that you confirmed |
+| Upgrade all repositories | GitHub, through `gh` and `git`; your NuGet feeds | Your GitHub login, which `gh` keeps and lends to `git`; the names of your repositories; the new branches and their pull requests, once you started; and the names of the packages |
 | Repository check-up | GitHub, through `gh` | Your GitHub login, which `gh` keeps and the app never sees; the names of your repositories; and the branches to delete that you confirmed |
 
 The home page and the solution page connect to nothing: they read the disk, and what the last fetch, the last package check and the last test run found.
@@ -28,6 +29,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 - The settings hold folders and choices, never passwords, tokens or connection strings. For the home page and the solution page they also keep how many packages the last check found, the names, versions and projects of the vulnerable ones, and the names and places of the tests that failed in the last run of each solution, never what they said. Feed logins and connection strings stay in memory.
 - Pull requests keeps which list you had open, how you like to merge, the commits whose files you read (their hashes) and the repositories and branches of the last merge, to show their builds. The code of the pull requests stays in memory.
 - Repository check-up keeps which list and which owner you had open. What it read stays in memory.
+- Upgrade all repositories keeps your choices (owner, version, prefix, branches and work folder) in the settings, and in the work folder the clones and a file with the state of each branch, to go on later. What the builds and tests wrote stays in memory.
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - Settings matrix reads the values of your user secrets, hides them until you ask, and keeps them only in memory. Ready for a PR and the solution page only say the names of the settings.
@@ -41,6 +43,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 |---|---|---|
 | Git repositories | Local branches already merged, with `git branch -d`; never a remote one | Asks |
 | Pull requests | On GitHub: approves, merges and, if you ticked it, deletes the merged branch; never a branch that stays, such as `develop` or `release/2.0` | Asks, with the list of all of them |
+| Upgrade all repositories | On GitHub: adds branches with your prefix and opens pull requests; never changes, forces or deletes a branch that is there. On the disk: deletes only the folders it made in the work folder | Asks before it starts, and before it deletes a folder with something that isn't in a pull request |
 | Repository check-up | On GitHub: deletes branches whose pull request was merged; never the main one, a protected one, one that stays, one that an open pull request uses or one with newer commits | Asks, with the list of all of them |
 | Clean bin and obj | `bin` and `obj` next to a project, for good; never one with files git keeps or a repository inside | Asks |
 | .NET SDKs | A version's folder in your own user folder; the rest goes through the system's uninstaller | Asks |
