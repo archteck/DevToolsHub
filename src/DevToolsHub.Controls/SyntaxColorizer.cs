@@ -58,6 +58,12 @@ public sealed class SyntaxColorizer : DocumentColorizingTransformer
         }
     }
 
+    /// <summary>
+    /// How much of one line gets colours. Each colour cuts the line in more pieces, and minified JSON is one line with
+    /// tens of thousands: the window would stop for minutes.
+    /// </summary>
+    private const int MaxColored = 10_000;
+
     protected override void ColorizeLine(DocumentLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -68,7 +74,7 @@ public sealed class SyntaxColorizer : DocumentColorizingTransformer
         }
 
         var lineStart = line.Offset;
-        var lineEnd = line.EndOffset;
+        var lineEnd = Math.Min(line.EndOffset, lineStart + MaxColored);
 
         // The first span that starts at or after the line, then back over earlier spans that still reach into it.
         var lo = 0;

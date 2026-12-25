@@ -16,7 +16,7 @@ Some tools drive the .NET tooling on your machine (the .NET SDK, `dotnet ef`, Ki
 
 ## Tools
 
-58 tools in ten groups. Each page has what every tool does, with screenshots.
+59 tools in ten groups. Each page has what every tool does, with screenshots.
 
 | Group | Tools |
 |---|---|
@@ -27,9 +27,9 @@ Some tools drive the .NET tooling on your machine (the .NET SDK, `dotnet ef`, Ki
 | [Upgrade](docs/upgrade.md) | [.sln to .slnx](docs/upgrade.md#sln-to-slnx), [.NET upgrade](docs/upgrade.md#net-upgrade), [.NET Framework migration](docs/upgrade.md#net-framework-migration) |
 | [HTTP and APIs](docs/http-and-apis.md) | [.http files](docs/http-and-apis.md#http-files), [API client generator](docs/http-and-apis.md#api-client-generator), [Compare APIs](docs/http-and-apis.md#compare-apis), [Endpoint map](docs/http-and-apis.md#endpoint-map), [URL parser](docs/http-and-apis.md#url-parser) |
 | [Data and SQL](docs/data-and-sql.md) | [EF Core migrations](docs/data-and-sql.md#ef-core-migrations), [SQL connection strings](docs/data-and-sql.md#sql-connection-strings), [SQL formatter](docs/data-and-sql.md#sql-formatter), [SQL table to C#](docs/data-and-sql.md#sql-table-to-c) |
-| [Encode and convert](docs/encode-and-convert.md) | [File ↔ Base64](docs/encode-and-convert.md#file--base64), [Text encoder](docs/encode-and-convert.md#text-encoder), [JWT decoder](docs/encode-and-convert.md#jwt-decoder), [Timestamps](docs/encode-and-convert.md#timestamps), [JSON to C# classes](docs/encode-and-convert.md#json-to-c-classes), [Certificates](docs/encode-and-convert.md#certificates), [Number bases](docs/encode-and-convert.md#number-bases), [Colour converter](docs/encode-and-convert.md#colour-converter), [GZip and Brotli](docs/encode-and-convert.md#gzip-and-brotli), [String escaper](docs/encode-and-convert.md#string-escaper) |
+| [Encode and convert](docs/encode-and-convert.md) | [File ↔ Base64](docs/encode-and-convert.md#file--base64), [Text encoder](docs/encode-and-convert.md#text-encoder), [JWT](docs/encode-and-convert.md#jwt), [Timestamps](docs/encode-and-convert.md#timestamps), [JSON to C# classes](docs/encode-and-convert.md#json-to-c-classes), [Certificates](docs/encode-and-convert.md#certificates), [Number bases](docs/encode-and-convert.md#number-bases), [Colour converter](docs/encode-and-convert.md#colour-converter), [GZip and Brotli](docs/encode-and-convert.md#gzip-and-brotli), [String escaper](docs/encode-and-convert.md#string-escaper) |
 | [Generate](docs/generate.md) | [Password generator](docs/generate.md#password-generator), [GUIDs](docs/generate.md#guids), [Hashes and checksums](docs/generate.md#hashes-and-checksums), [Test data and lorem ipsum](docs/generate.md#test-data-and-lorem-ipsum) |
-| [Text](docs/text.md) | [JSON formatter](docs/text.md#json-formatter), [JSON ⇄ YAML](docs/text.md#json--yaml), [Regex tester](docs/text.md#regex-tester), [Compare texts](docs/text.md#compare-texts), [Cron expressions](docs/text.md#cron-expressions), [XML and XPath](docs/text.md#xml-and-xpath), [Text and lists](docs/text.md#text-and-lists) |
+| [Text](docs/text.md) | [JSON formatter](docs/text.md#json-formatter), [JSON ⇄ YAML](docs/text.md#json--yaml), [JSON ⇄ table](docs/text.md#json--table), [Regex tester](docs/text.md#regex-tester), [Compare texts](docs/text.md#compare-texts), [Cron expressions](docs/text.md#cron-expressions), [XML and XPath](docs/text.md#xml-and-xpath), [Text and lists](docs/text.md#text-and-lists) |
 
 [One solution](docs/using-the-app.md#one-solution) puts what eight of them find in a solution on a single page, worst first, and opens each tool at the problem.
 

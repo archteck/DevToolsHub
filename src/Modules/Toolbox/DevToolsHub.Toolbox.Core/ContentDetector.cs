@@ -137,6 +137,11 @@ public static partial class ContentDetector
             found.Add(new("text-encoder", "escaped text"));
         }
 
+        if (!oneLine && JsonTable.Looks(t))
+        {
+            found.Add(new("json-table", "a table"));
+        }
+
         if (!oneLine && LooksLikeYaml(t))
         {
             found.Add(new("json-yaml", "YAML"));
@@ -192,6 +197,8 @@ public static partial class ContentDetector
                 return [new("json-yaml", "YAML"), new("text-diff", "a text file")];
             case ".CLEF" or ".JSONL" or ".NDJSON":
                 return [new("json-logs", "JSON log lines"), new("text-diff", "a text file")];
+            case ".CSV" or ".TSV":
+                return [new("json-table", "a table"), new("text-diff", "a text file")];
             case ".ENV":
                 return [new("appsettings", "flat settings (key=value)"), new("text-diff", "a text file")];
         }
@@ -319,6 +326,11 @@ public static partial class ContentDetector
         }
 
         found.Add(new("json-formatter", "JSON"));
+        if (HasRows(node))
+        {
+            found.Add(new("json-table", "a list of rows"));
+        }
+
         found.Add(new("json-to-csharp", "JSON"));
         found.Add(new("json-yaml", "JSON"));
         found.Add(new("fake-data", "a sample to make test data from"));
@@ -327,6 +339,10 @@ public static partial class ContentDetector
             found.Add(new("appsettings", "JSON"));
         }
     }
+
+    /// <summary>A list of objects, or an object with one in it, as an API answers.</summary>
+    private static bool HasRows(JsonNode? node) =>
+        node is JsonArray { Count: > 0 } list ? list[0] is JsonObject : node is JsonObject obj && obj.Any(p => p.Value is JsonArray { Count: > 0 } a && a[0] is JsonObject);
 
     private static bool LooksLikeAppSettings(JsonObject obj)
     {

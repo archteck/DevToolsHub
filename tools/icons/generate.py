@@ -27,7 +27,7 @@ ICONS = {
     "Base64File": "document_data", "TextEncoder": "translate", "Jwt": "ticket_diagonal", "Timestamps": "clock", "StringEscaper": "text_quote",
     "Certificates": "certificate", "NumberBase": "calculator", "Colors": "color", "Compression": "folder_zip", "JsonToCSharp": "code",
     "Password": "password", "Guids": "fingerprint", "Hashes": "number_symbol", "FakeData": "people",
-    "Json": "braces", "JsonYaml": "document_yml", "Regex": "text_period_asterisk", "TextDiff": "column_double_compare", "Cron": "calendar_clock",
+    "Json": "braces", "JsonYaml": "document_yml", "JsonTable": "document_table", "Regex": "text_period_asterisk", "TextDiff": "column_double_compare", "Cron": "calendar_clock",
     "Xml": "document_chevron_double", "TextTools": "text_change_case",
     # The shell
     "Home": "home", "Search": "search", "Paste": "clipboard_paste", "Folder": "folder", "FolderOpen": "folder_open", "Settings": "settings",

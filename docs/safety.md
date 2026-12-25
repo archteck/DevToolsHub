@@ -27,6 +27,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - Settings matrix reads the values of your user secrets, hides them until you ask, and keeps them only in memory. Ready for a PR and the solution page only say the names of the settings.
+- JWT keeps tokens, secrets and keys only in memory, until you close the tool.
 - The responses of `.http` files, in the history too, are only in memory until the app closes.
 - The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
 
