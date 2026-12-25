@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.BuildListView"
+             x:DataType="vm:PullRequestsViewModel">
+    <!-- How the branches that something was merged into are building -->
+    <ListBox Classes="Plain" ItemsSource="{Binding Builds}">
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:BuildRow">
+                <Grid ColumnDefinitions="100,*,Auto">
+                    <Border Classes="Pill" Classes.good="{Binding IsPassed}" Classes.bad="{Binding IsFailed}" Classes.info="{Binding IsRunning}"
+                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StateText}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding Place}" TextWrapping="Wrap" />
+                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Build.Text}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="Small" VerticalAlignment="Center" IsVisible="{Binding CanOpen}"
+                            Command="{Binding $parent[ListBox].((vm:PullRequestsViewModel)DataContext).OpenBuildCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Open it where it ran">Open</Button>
+                </Grid>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

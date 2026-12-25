@@ -14,16 +14,18 @@ The app has no telemetry, no account and no server of its own. These are all the
 | Compare APIs, when you give an address instead of a file | That address | A request for the description, without any login |
 | SQL connection strings: Test | Your SQL Server | Your login |
 | Git repositories: Fetch or Pull | The remotes of the repository | What `git` sends |
+| Pull requests | GitHub, through its own program, `gh` | Your GitHub login, which `gh` keeps and the app never sees; what you search for; and the approvals, merges and branches to delete that you confirmed |
 
 The home page and the solution page connect to nothing: they read the disk, and what the last fetch, the last package check and the last test run found.
 
 A test fails when any other part of the app gains the means to open a connection.
 
-Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider and `git`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities; **Restore** and **Add the package** ask them for packages; and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
+Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiota, ReportGenerator, the Azure Artifacts credential provider, `git` and `gh`. They get the variables that turn their telemetry off (`DOTNET_CLI_TELEMETRY_OPTOUT`, `TESTINGPLATFORM_TELEMETRY_OPTOUT`, `KIOTA_CLI_TELEMETRY_OPTOUT`, `AVALONIA_TELEMETRY_OPTOUT`, `GH_TELEMETRY`), and so does an editor opened from the app. What they do beyond that is theirs: `dotnet` restores packages and, in Ready for a PR, asks your NuGet feeds for known vulnerabilities; **Restore** and **Add the package** ask them for packages; and Kiota looks for its own updates on GitHub. Test coverage and the API client generator install ReportGenerator and Kiota as global .NET tools when they are missing.
 
 ## What is kept
 
 - The settings hold folders and choices, never passwords, tokens or connection strings. For the home page and the solution page they also keep how many packages the last check found, the names, versions and projects of the vulnerable ones, and the names and places of the tests that failed in the last run of each solution, never what they said. Feed logins and connection strings stay in memory.
+- Pull requests keeps which list you had open, how you like to merge, the commits whose files you read (their hashes) and the repositories and branches of the last merge, to show their builds. The code of the pull requests stays in memory.
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - Settings matrix reads the values of your user secrets, hides them until you ask, and keeps them only in memory. Ready for a PR and the solution page only say the names of the settings.
@@ -36,6 +38,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 | Tool | What | Before it does |
 |---|---|---|
 | Git repositories | Local branches already merged, with `git branch -d`; never a remote one | Asks |
+| Pull requests | On GitHub: approves, merges and, if you ticked it, deletes the merged branch; never a branch that stays, such as `develop` or `release/2.0` | Asks, with the list of all of them |
 | Clean bin and obj | `bin` and `obj` next to a project, for good; never one with files git keeps or a repository inside | Asks |
 | .NET SDKs | A version's folder in your own user folder; the rest goes through the system's uninstaller | Asks |
 | User secrets | A store no scanned project uses | Asks |

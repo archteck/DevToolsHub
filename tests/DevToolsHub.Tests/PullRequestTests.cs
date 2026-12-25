@@ -1,0 +1,657 @@
+using System.Text.Json.Nodes;
+using DevToolsHub.Repos.Core;
+using DevToolsHub.Repos.UI.ViewModels;
+
+namespace DevToolsHub.Tests;
+
+/// <summary>A GitHub of its own behind gh: pull requests that can be read, approved and merged, and everything that was asked.</summary>
+internal sealed class FakeGitHub : IGitHubCli
+{
+    public const string Me = "marta";
+
+    public Dictionary<string, JsonObject> PullRequests { get; } = [];
+
+    public List<string> Asked { get; } = [];
+
+    /// <summary>What was changed: "POST repos/shop/orders/pulls/1/reviews commit_id=... event=APPROVE".</summary>
+    public List<string> Changes { get; } = [];
+
+    public HashSet<string> Branches { get; } = [];
+
+    /// <summary>A change that fails, and what gh writes then.</summary>
+    public Func<string, GitResult?>? Refuse { get; set; }
+
+    public Action<string>? After { get; set; }
+
+    public GitResult? Answer { get; set; }
+
+    public bool IsMissing { get; set; }
+
+    public JsonObject Add(string repository, int number, string title = "Search by author", string? dependabot = null, Action<JsonObject>? change = null)
+    {
+        var node = new JsonObject
+        {
+            ["number"] = number, ["title"] = title, ["url"] = $"https://github.com/{repository}/pull/{number}", ["state"] = "OPEN", ["isDraft"] = false,
+            ["createdAt"] = "2026-12-20T10:00:00Z", ["additions"] = 1, ["deletions"] = 1, ["changedFiles"] = 2, ["viewerDidAuthor"] = false,
+            ["headRefName"] = dependabot is null ? $"feature/{number}" : $"dependabot/nuget/{number}", ["headRefOid"] = $"c{number}", ["baseRefName"] = "main",
+            ["isCrossRepository"] = false, ["mergeable"] = "MERGEABLE", ["mergeStateStatus"] = "CLEAN", ["isMergeQueueEnabled"] = false, ["reviewDecision"] = null,
+            ["author"] = new JsonObject { ["__typename"] = dependabot is null ? "User" : "Bot", ["login"] = dependabot is null ? "rui" : "dependabot" },
+            ["repository"] = new JsonObject
+            {
+                ["nameWithOwner"] = repository, ["viewerPermission"] = "WRITE", ["squashMergeAllowed"] = true, ["mergeCommitAllowed"] = true, ["rebaseMergeAllowed"] = false,
+                ["deleteBranchOnMerge"] = false, ["defaultBranchRef"] = new JsonObject { ["name"] = "main" },
+            },
+            ["latestOpinionatedReviews"] = new JsonObject { ["nodes"] = new JsonArray() },
+            ["commits"] = new JsonObject
+            {
+                ["totalCount"] = 1,
+                ["nodes"] = new JsonArray(new JsonObject
+                {
+                    ["commit"] = new JsonObject
+                    {
+                        ["messageBody"] = dependabot ?? string.Empty,
+                        ["author"] = new JsonObject { ["email"] = dependabot is null ? "rui@shop.test" : "49699333+dependabot[bot]@users.noreply.github.com" },
+                        ["signature"] = new JsonObject { ["isValid"] = true },
+                        ["statusCheckRollup"] = null,
+                    },
+                }),
+            },
+        };
+        change?.Invoke(node);
+        PullRequests[$"{repository}#{number}"] = node;
+        Branches.Add($"{repository}:{node["headRefName"]}");
+        return node;
+    }
+
+    public static string Metadata(string size, string name = "Serilog") =>
+        $"Bumps {name}.\n\n---\nupdated-dependencies:\n- dependency-name: {name}\n  dependency-type: direct:production\n  update-type: version-update:semver-{size}\n...\n";
+
+    public static JsonObject Checks(string state, string name = "Build", string url = "https://dev.azure.com/shop/1") => new()
+    {
+        ["state"] = state,
+        ["contexts"] = new JsonObject { ["nodes"] = new JsonArray(new JsonObject { ["__typename"] = "StatusContext", ["context"] = name, ["state"] = state, ["targetUrl"] = url }) },
+    };
+
+    public static void SetChecks(JsonObject pr, JsonObject? checks) => pr["commits"]!["nodes"]![0]!["commit"]!["statusCheckRollup"] = checks;
+
+    private static GitResult Ok(JsonNode node) => new(0, node.ToJsonString(), string.Empty);
+
+    public static GitResult Http(int status, string message) => new(1, "{\"message\":\"x\"}", $"gh: {message} (HTTP {status})\n");
+
+    public Task<GitResult?> RunAsync(IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(IsMissing ? null : Answer ?? Run(arguments));
+    }
+
+    private GitResult Run(IReadOnlyList<string> arguments)
+    {
+        string? Field(string name) => arguments.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
+        if (arguments[1] == "graphql")
+        {
+            var viewer = new JsonObject { ["login"] = Me, ["organizations"] = new JsonObject { ["nodes"] = new JsonArray(new JsonObject { ["login"] = "shop" }) } };
+            var data = new JsonObject { ["viewer"] = viewer };
+            if (Field("search") is { } search)
+            {
+                Asked.Add(search);
+                var nodes = PullRequests.Values.Where(p => (string?)p["state"] == "OPEN" && (!search.Contains("app/dependabot", StringComparison.Ordinal) || (string?)p["author"]!["login"] == "dependabot"))
+                    .Select(p => (JsonNode?)p.DeepClone()).ToArray();
+                data["search"] = new JsonObject { ["issueCount"] = nodes.Length, ["pageInfo"] = new JsonObject { ["hasNextPage"] = false, ["endCursor"] = null }, ["nodes"] = new JsonArray(nodes) };
+            }
+            else if (Field("number") is { } number)
+            {
+                data["repository"] = new JsonObject { ["pullRequest"] = PullRequests[$"{Field("owner")}/{Field("name")}#{number}"].DeepClone() };
+            }
+            else if (Field("o0") is not null)
+            {
+                for (var i = 0; Field("o" + i) is { } owner; i++)
+                {
+                    var checks = Field("n" + i) switch { "orders" => Checks("FAILURE"), "stock" => null, _ => Checks("SUCCESS") };
+                    data["r" + i] = new JsonObject { ["ref"] = new JsonObject { ["target"] = new JsonObject { ["url"] = $"https://github.com/{owner}/commit", ["statusCheckRollup"] = checks } } };
+                }
+            }
+
+            return Ok(new JsonObject { ["data"] = data });
+        }
+
+        if (arguments[1] != "-X")
+        {
+            Asked.Add(arguments[1]);
+            var parts = arguments[1].Split('/');
+            if (arguments[1].Contains("/files?", StringComparison.Ordinal))
+            {
+                return Ok(new JsonArray(
+                    new JsonObject { ["filename"] = "Cart.cs", ["status"] = "modified", ["additions"] = 1, ["deletions"] = 1, ["patch"] = "@@ -1,2 +1,2 @@\n a\n-b\n+c" },
+                    new JsonObject { ["filename"] = "logo.png", ["status"] = "added", ["additions"] = 0, ["deletions"] = 0 }));
+            }
+
+            if (arguments[1].Contains("/git/ref/heads/", StringComparison.Ordinal))
+            {
+                var branch = Uri.UnescapeDataString(string.Join('/', parts[6..]));
+                return Branches.Contains($"{parts[1]}/{parts[2]}:{branch}")
+                    ? Ok(new JsonObject { ["object"] = new JsonObject { ["sha"] = (string?)PullRequests.Values.First(p => (string?)p["headRefName"] == branch)["headRefOid"] } })
+                    : Http(404, "Not Found");
+            }
+
+            var into = Uri.UnescapeDataString(arguments[1][(arguments[1].IndexOf("base=", StringComparison.Ordinal) + 5)..]);
+            return Ok(new JsonArray([.. PullRequests.Values.Where(p => (string?)p["baseRefName"] == into).Select(_ => (JsonNode)new JsonObject())]));
+        }
+
+        var change = string.Join(' ', arguments.Skip(2).Where(a => a != "-f"));
+        Changes.Add(change);
+        if (Refuse?.Invoke(change) is { } refused)
+        {
+            return refused;
+        }
+
+        var path = arguments[3].Split('/');
+        if (arguments[3].EndsWith("/merge", StringComparison.Ordinal))
+        {
+            PullRequests[$"{path[1]}/{path[2]}#{path[4]}"]["state"] = "MERGED";
+        }
+
+        After?.Invoke(change);
+        return Ok(new JsonObject());
+    }
+}
+
+/// <summary>Pull requests: what is read, what is let through, and what is sent to GitHub.</summary>
+public sealed class PullRequestTests
+{
+    private readonly FakeGitHub _github = new();
+    private readonly List<TimeSpan> _waits = [];
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private Task Wait(TimeSpan time, CancellationToken cancellationToken)
+    {
+        _waits.Add(time);
+        return Task.CompletedTask;
+    }
+
+    private async Task<List<PullRequest>> ReadAsync(PullRequestList list = PullRequestList.WaitingForMe) =>
+        [.. (await new PullRequestClient(_github).ListAsync(list, [], cancellationToken: Token)).Items];
+
+    private async Task<PullRequest> ReadOneAsync() => Assert.Single(await ReadAsync());
+
+    private Task<IReadOnlyList<PullRequestResult>> RunAsync(IEnumerable<PullRequest> items, bool merge = true, bool delete = true, MergeMethod method = MergeMethod.Squash) =>
+        new PullRequestMerger(new PullRequestClient(_github), Wait).RunAsync(items, new MergePlan(true, merge, method, delete), cancellationToken: Token);
+
+    // ------------------------------------------------------------ reading
+
+    [Theory]
+    [InlineData("https://github.com/shop/orders.git", "shop/orders")]
+    [InlineData("git@github.com:shop/orders.git", "shop/orders")]
+    [InlineData("ssh://git@github.com/shop/Orders.Api", "shop/Orders.Api")]
+    [InlineData("https://marta@github.com/shop/orders/", "shop/orders")]
+    [InlineData("https://dev.azure.com/shop/_git/orders", null)]
+    [InlineData("https://github.com.evil.test/shop/orders", null)]
+    [InlineData("", null)]
+    public void The_repository_comes_from_the_origin(string remote, string? expected) => Assert.Equal(expected, PullRequestReader.RepositoryOf(remote));
+
+    [Theory]
+    [InlineData("Bump Serilog from 4.3.0 to 4.3.1", "patch", "Serilog 4.3.0 → 4.3.1", UpdateSize.Patch)]
+    [InlineData("chore(deps): bump Serilog from 4.3.0 to 5.0.0 in /src", "major", "Serilog 4.3.0 → 5.0.0", UpdateSize.Major)]
+    [InlineData("Bump Serilog from 4.3.0 to 4.4.0", null, "Serilog 4.3.0 → 4.4.0", UpdateSize.Minor)]
+    [InlineData("Bump Serilog from 4.3.0 to 5.0.0", null, "Serilog 4.3.0 → 5.0.0", UpdateSize.Major)]
+    [InlineData("Bump actions/checkout from 6 to 7", null, "actions/checkout 6 → 7", UpdateSize.Unknown)]
+    [InlineData("Bump the all group with 3 updates", null, "", UpdateSize.Unknown)]
+    public void An_update_has_a_name_and_a_size(string title, string? size, string expected, UpdateSize expectedSize)
+    {
+        var update = PullRequestReader.ReadUpdate(title, size is null ? string.Empty : FakeGitHub.Metadata(size));
+
+        Assert.Equal((expected, expectedSize), (string.Join(", ", update.Packages), update.Size));
+    }
+
+    [Fact]
+    public void A_group_says_every_package_with_its_versions_and_the_major_ones_first()
+    {
+        const string Message = """
+            Bumps the all group with 4 updates: [Dapper](https://github.com/x/Dapper), [Serilog](https://github.com/x/serilog) and others.
+
+            Updates `Dapper` from 2.1.66 to 2.1.72
+            - [Release notes](https://github.com/x/Dapper/releases)
+
+            Updated [Serilog](https://github.com/x/serilog) from 4.3.0 to 5.0.0.
+
+            ---
+            updated-dependencies:
+            - dependency-name: Dapper
+              dependency-version: 2.1.72
+              dependency-type: direct:production
+              update-type: version-update:semver-patch
+              dependency-group: all
+            - dependency-name: Serilog
+              dependency-version: 5.0.0
+              update-type: version-update:semver-major
+            - dependency-name: "Swashbuckle.AspNetCore"
+              dependency-version: 10.1.0
+              update-type: version-update:semver-minor
+            - dependency-name: Serilog
+              dependency-version: 5.0.0
+              update-type: version-update:semver-major
+            ...
+            """;
+
+        var update = PullRequestReader.ReadUpdate("Bump the all group with 4 updates", Message);
+
+        Assert.Equal(["Serilog 4.3.0 → 5.0.0", "Swashbuckle.AspNetCore 10.1.0", "Dapper 2.1.66 → 2.1.72"], update.Packages.Select(p => p.ToString()));
+        Assert.Equal((UpdateSize.Major, 1), (update.Size, update.Majors));
+        Assert.Equal(update.Packages, PullRequestReader.ReadUpdate("Bump the all group with 4 updates", Message.ReplaceLineEndings("\r\n")).Packages);
+    }
+
+    [Fact]
+    public void A_group_is_as_big_as_its_biggest_update_and_unknown_when_one_does_not_say()
+    {
+        var both = FakeGitHub.Metadata("patch") + FakeGitHub.Metadata("major", "Dapper");
+        var one = FakeGitHub.Metadata("patch") + "- dependency-name: Dapper\n";
+
+        Assert.Equal(UpdateSize.Major, PullRequestReader.ReadUpdate("Bump the all group with 2 updates", both).Size);
+        Assert.Equal(UpdateSize.Unknown, PullRequestReader.ReadUpdate("Bump the all group with 2 updates", one).Size);
+    }
+
+    [Fact]
+    public async Task Only_a_single_signed_commit_of_Dependabot_counts_as_its_update()
+    {
+        const string Title = "Bump Serilog from 4.3.0 to 4.3.1";
+        var metadata = FakeGitHub.Metadata("patch");
+        _github.Add("shop/a", 1, Title, metadata);
+        _github.Add("shop/b", 2, Title, metadata, p => p["commits"]!["totalCount"] = 2);
+        _github.Add("shop/c", 3, Title, metadata, p => p["commits"]!["nodes"]![0]!["commit"]!["signature"] = null);
+        _github.Add("shop/d", 4, Title, metadata, p => p["commits"]!["nodes"]![0]!["commit"]!["author"]!["email"] = "rui@shop.test");
+        _github.Add("shop/e", 5, Title, metadata, p => p["author"]!["__typename"] = "User");
+
+        Assert.Equal(["shop/a"], (await ReadAsync()).Where(p => p.Update is not null).Select(p => p.Repository));
+    }
+
+    [Fact]
+    public async Task Dependabot_is_looked_for_in_your_repositories_and_in_your_organizations()
+    {
+        await new PullRequestClient(_github).ListAsync(PullRequestList.Dependabot, ["club/site"], cancellationToken: Token);
+
+        Assert.Equal("is:pr is:open archived:false author:app/dependabot user:marta user:shop user:club sort:created-desc", Assert.Single(_github.Asked));
+    }
+
+    [Fact]
+    public async Task The_check_that_failed_gives_its_name_and_the_page_where_it_ran()
+    {
+        FakeGitHub.SetChecks(_github.Add("shop/orders", 1), FakeGitHub.Checks("FAILURE"));
+        var failed = await ReadOneAsync();
+        Assert.Equal((PullRequestChecks.Failed, "Build", "https://dev.azure.com/shop/1"), (failed.Checks, failed.ChecksText, failed.ChecksUrl));
+
+        FakeGitHub.SetChecks(_github.PullRequests["shop/orders#1"], FakeGitHub.Checks("SUCCESS", url: "file:///c:/x.exe"));
+        Assert.Equal("https://github.com/shop/orders/pull/1/checks", (await ReadOneAsync()).ChecksUrl);
+    }
+
+    [Theory]
+    [InlineData(4, "To get started with GitHub CLI, please run:  gh auth login", GitHubProblemKind.NotSignedIn)]
+    [InlineData(1, "gh: Bad credentials (HTTP 401)", GitHubProblemKind.NotSignedIn)]
+    [InlineData(1, "gh: You have exceeded a secondary rate limit. (HTTP 403)", GitHubProblemKind.RateLimited)]
+    [InlineData(1, "error connecting to api.github.com", GitHubProblemKind.NoAnswer)]
+    [InlineData(1, "gh: Not Found (HTTP 404)", GitHubProblemKind.Refused)]
+    public void What_gh_says_is_told_apart(int exitCode, string error, GitHubProblemKind expected) =>
+        Assert.Equal(expected, GitHubProblem.Of(new GitResult(exitCode, string.Empty, error)).Kind);
+
+    [Fact]
+    public void Gh_never_asks_anything_and_sends_no_usage_data()
+    {
+        var environment = GitHubCli.StartInfo(["api"]).Environment;
+
+        Assert.Equal(("1", "0"), (environment["GH_PROMPT_DISABLED"], environment["GH_TELEMETRY"]));
+        Assert.False(environment.ContainsKey("GH_DEBUG"));
+    }
+
+    // ------------------------------------------------------------ approving and merging
+
+    [Fact]
+    public async Task Approving_and_merging_name_the_commit_that_was_seen()
+    {
+        _github.Add("shop/orders", 7);
+
+        var result = Assert.Single(await RunAsync(await ReadAsync()));
+
+        Assert.Equal((PullRequestOutcome.Merged, "merged, branch deleted"), (result.Outcome, result.Text));
+        Assert.Equal(
+        [
+            "POST repos/shop/orders/pulls/7/reviews commit_id=c7 event=APPROVE",
+            "PUT repos/shop/orders/pulls/7/merge sha=c7 merge_method=squash",
+            "DELETE repos/shop/orders/git/refs/heads/feature/7",
+        ], _github.Changes);
+    }
+
+    [Fact]
+    public async Task Only_approving_merges_nothing_and_merging_later_does_not_approve_again()
+    {
+        var node = _github.Add("shop/orders", 7);
+        Assert.Equal(PullRequestOutcome.Approved, Assert.Single(await RunAsync(await ReadAsync(), merge: false)).Outcome);
+        Assert.Single(_github.Changes);
+
+        node["latestOpinionatedReviews"]!["nodes"] = JsonNode.Parse("""[{"state":"APPROVED","author":{"login":"Marta"},"commit":{"oid":"c7"}}]""");
+        _github.Changes.Clear();
+        await RunAsync(await ReadAsync(), delete: false);
+
+        Assert.Equal(["PUT repos/shop/orders/pulls/7/merge sha=c7 merge_method=squash"], _github.Changes);
+    }
+
+    [Fact]
+    public async Task No_checks_or_checks_that_fail_do_not_stop_a_merge_that_GitHub_allows()
+    {
+        _github.Add("shop/a", 1);
+        FakeGitHub.SetChecks(_github.Add("shop/b", 2, change: p => p["mergeStateStatus"] = "UNSTABLE"), FakeGitHub.Checks("FAILURE"));
+
+        Assert.All(await RunAsync(await ReadAsync()), r => Assert.Equal(PullRequestOutcome.Merged, r.Outcome));
+    }
+
+    [Fact]
+    public async Task Nothing_is_sent_when_it_changed_after_it_was_seen()
+    {
+        var pushed = _github.Add("shop/a", 1);
+        var broken = _github.Add("shop/b", 2);
+        var touched = _github.Add("shop/c", 3, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"));
+        var seen = await ReadAsync();
+        pushed["headRefOid"] = "other";
+        FakeGitHub.SetChecks(broken, FakeGitHub.Checks("FAILURE"));
+        touched["commits"]!["totalCount"] = 2;
+
+        Assert.Equal(["new commits arrived after you saw it", "a check failed after you saw it", "it isn't only Dependabot's any more"], (await RunAsync(seen)).Select(r => r.Text));
+        Assert.Empty(_github.Changes);
+    }
+
+    /// <summary>GitHub's API lets an administrator merge what the rules block: the app doesn't.</summary>
+    [Fact]
+    public async Task What_the_rules_of_the_repository_block_is_not_merged()
+    {
+        _github.Add("shop/a", 1, change: p =>
+        {
+            p["mergeStateStatus"] = "BLOCKED";
+            p["repository"]!["viewerPermission"] = "ADMIN";
+        });
+
+        var result = Assert.Single(await RunAsync(await ReadAsync()));
+
+        Assert.Equal(PullRequestOutcome.Skipped, result.Outcome);
+        Assert.StartsWith("approved, not merged: the rules of the repository block it", result.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_github.Changes, c => c.Contains("/merge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_approval_that_unblocks_it_is_waited_for()
+    {
+        var node = _github.Add("shop/a", 1, change: p => p["mergeStateStatus"] = "BLOCKED");
+        var seen = await ReadAsync();
+        _github.After = c =>
+        {
+            if (c.Contains("APPROVE", StringComparison.Ordinal))
+            {
+                node["mergeStateStatus"] = "CLEAN";
+            }
+        };
+
+        Assert.Equal(PullRequestOutcome.Merged, Assert.Single(await RunAsync(seen)).Outcome);
+    }
+
+    [Fact]
+    public async Task One_that_needs_somebody_else_too_stays_approved_and_the_others_go_on()
+    {
+        _github.Add("shop/a", 1, change: p => (p["mergeStateStatus"], p["reviewDecision"]) = ("BLOCKED", "REVIEW_REQUIRED"));
+        _github.Add("shop/b", 2);
+
+        var results = await RunAsync(await ReadAsync());
+
+        Assert.Equal([PullRequestOutcome.Waiting, PullRequestOutcome.Merged], results.Select(r => r.Outcome));
+        Assert.Equal("approved by you, waiting for a review by someone else", results[0].Text);
+        Assert.Contains(_github.Changes, c => c.Contains("shop/a/pulls/1/reviews", StringComparison.Ordinal));
+        Assert.DoesNotContain(_github.Changes, c => c.Contains("shop/a/pulls/1/merge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_merge_without_the_review_approves_nothing()
+    {
+        _github.Add("shop/a", 1, change: p => (p["mergeStateStatus"], p["reviewDecision"]) = ("BLOCKED", "REVIEW_REQUIRED"));
+        _github.Add("shop/b", 2);
+
+        var results = await new PullRequestMerger(new PullRequestClient(_github), Wait).RunAsync(await ReadAsync(), new MergePlan(false, true, MergeMethod.Squash, false), cancellationToken: Token);
+
+        Assert.Equal([PullRequestOutcome.Skipped, PullRequestOutcome.Merged], results.Select(r => r.Outcome));
+        Assert.DoesNotContain(_github.Changes, c => c.Contains("APPROVE", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task One_that_fails_does_not_stop_the_others()
+    {
+        _github.Add("shop/a", 1);
+        _github.Add("shop/a", 2);
+        _github.Add("shop/b", 3);
+        _github.Refuse = c => c.Contains("shop/a/pulls/1/merge", StringComparison.Ordinal) ? FakeGitHub.Http(405, "Pull Request is not mergeable") : null;
+
+        var results = await RunAsync(await ReadAsync());
+
+        // One of each repository first, so GitHub has time to work out the others of the same one.
+        Assert.Equal(["shop/a#1", "shop/b#3", "shop/a#2"], results.Select(r => r.PullRequest.Key));
+        Assert.Equal([PullRequestOutcome.Skipped, PullRequestOutcome.Merged, PullRequestOutcome.Merged], results.Select(r => r.Outcome));
+        Assert.Equal("approved, not merged: Pull Request is not mergeable", results[0].Text);
+    }
+
+    [Fact]
+    public async Task Without_a_login_or_a_network_the_others_are_not_tried()
+    {
+        _github.Add("shop/a", 1);
+        _github.Add("shop/b", 2);
+        var seen = await ReadAsync();
+        _github.Answer = new GitResult(4, string.Empty, "gh auth login");
+
+        var results = await RunAsync(seen);
+
+        Assert.Equal([PullRequestOutcome.Skipped, PullRequestOutcome.NotDone], results.Select(r => r.Outcome));
+    }
+
+    [Fact]
+    public async Task Asked_to_slow_down_it_waits_a_minute_and_goes_on()
+    {
+        _github.Add("shop/a", 1);
+        var refused = 0;
+        _github.Refuse = _ => refused++ == 0 ? FakeGitHub.Http(403, "You have exceeded a secondary rate limit") : null;
+
+        Assert.Equal(PullRequestOutcome.Merged, Assert.Single(await RunAsync(await ReadAsync())).Outcome);
+        Assert.Contains(_waits, w => w > TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task A_merge_without_an_answer_is_looked_up_and_never_sent_again()
+    {
+        var node = _github.Add("shop/a", 1);
+        _github.Refuse = c =>
+        {
+            if (!c.Contains("/merge", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            node["state"] = "MERGED";
+            return new GitResult(-1, string.Empty, "GitHub didn't answer in 60 s.");
+        };
+
+        Assert.Equal(PullRequestOutcome.Merged, Assert.Single(await RunAsync(await ReadAsync())).Outcome);
+        Assert.Single(_github.Changes, c => c.Contains("/merge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Where_the_way_to_merge_is_off_the_repository_gets_one_it_allows()
+    {
+        _github.Add("shop/a", 1, change: p => p["repository"]!["squashMergeAllowed"] = false);
+
+        await RunAsync(await ReadAsync(), method: MergeMethod.Squash);
+
+        Assert.Contains(_github.Changes, c => c.EndsWith("merge_method=merge", StringComparison.Ordinal));
+    }
+
+    // ------------------------------------------------------------ branches
+
+    [Theory]
+    [InlineData("develop")]
+    [InlineData("release/2.4")]
+    [InlineData("release-2.4")]
+    [InlineData("staging")]
+    [InlineData("main")]
+    public async Task A_branch_that_stays_is_never_deleted(string branch)
+    {
+        _github.Add("shop/a", 1, change: p => p["headRefName"] = branch);
+
+        Assert.Contains("branch kept", Assert.Single(await RunAsync(await ReadAsync())).Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(_github.Changes, c => c.StartsWith("DELETE", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_branch_with_another_pull_request_into_it_or_with_newer_commits_stays()
+    {
+        _github.Add("shop/a", 1);
+        _github.Add("shop/a", 2, change: p => p["baseRefName"] = "feature/1");
+        var pushed = _github.Add("shop/b", 3);
+        var seen = (await ReadAsync()).Where(p => p.Number != 2).ToList();
+        _github.After = c =>
+        {
+            if (c.Contains("shop/b/pulls/3/merge", StringComparison.Ordinal))
+            {
+                pushed["headRefOid"] = "later";
+            }
+        };
+
+        Assert.Equal(["merged, branch kept: another pull request goes into it", "merged, branch kept: it has commits that weren't merged"], (await RunAsync(seen)).Select(r => r.Text));
+    }
+
+    [Fact]
+    public async Task The_branch_stays_when_asked_to_and_when_it_is_in_a_fork()
+    {
+        _github.Add("shop/a", 1);
+        await RunAsync(await ReadAsync(), delete: false);
+        _github.Add("shop/b", 2, change: p => p["isCrossRepository"] = true);
+        await RunAsync(await ReadAsync());
+
+        Assert.DoesNotContain(_github.Changes, c => c.StartsWith("DELETE", StringComparison.Ordinal));
+    }
+
+    // ------------------------------------------------------------ the tool
+
+    private PullRequestsViewModel Tool(TimeProvider? time = null) => new(TestHost.Memory(), _github, new FakeGit(), time, Wait);
+
+    private void AddUpdates()
+    {
+        _github.Add("shop/a", 1, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"));
+        _github.Add("marta/b", 2, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"));
+        FakeGitHub.SetChecks(_github.Add("shop/c", 3, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch")), FakeGitHub.Checks("FAILURE"));
+        _github.Add("shop/a", 4, "Bump the all group with 2 updates", FakeGitHub.Metadata("major", "Dapper") + "- dependency-name: Polly\n  update-type: version-update:semver-minor\n");
+        _github.Add("shop/b", 5, "Bump the all group with 2 updates", FakeGitHub.Metadata("minor", "Dapper") + "- dependency-name: Polly\n  update-type: version-update:semver-minor\n");
+    }
+
+    [Fact]
+    public Task The_same_update_is_one_line_and_only_the_easy_ones_are_picked() => SingleThread.RunAsync(async () =>
+    {
+        AddUpdates();
+        using var tool = Tool();
+        await tool.StartAsync();
+
+        // The same package in three repositories is one line; each group of packages is its repository's own.
+        var group = Assert.IsType<PullRequestGroup>(tool.Items[0]);
+        var rows = tool.Items.Skip(1).Cast<PullRequestRow>().ToList();
+        Assert.Equal(("Serilog 4.3.0 → 4.3.1", null), (group.Title, group.IsPicked));
+        Assert.Equal([("shop/b", "minor · 2 packages", true), ("shop/a", "1 major of 2", false)], rows.Select(r => (r.Title, r.ReadText, r.IsPicked)));
+        Assert.Equal((3, null), (tool.Picked.Count, tool.IsAllPicked));
+
+        group.IsPicked = true;
+        Assert.Equal("Approve or merge 4...", tool.ReviewText);
+        group.IsExpanded = true;
+        Assert.Equal(6, tool.Items.Count);
+
+        // One click takes the major ones too, and another one drops them all.
+        tool.IsAllPicked = true;
+        Assert.Equal((5, true), (tool.Picked.Count, tool.IsAllPicked));
+        tool.IsAllPicked = false;
+        Assert.False(tool.HasPicked);
+        tool.PickSoundCommand.Execute(null);
+        Assert.Equal(["marta/b", "shop/a", "shop/a", "shop/b"], tool.Picked.Select(r => r.PullRequest.Repository).Order());
+    });
+
+    [Fact]
+    public Task What_a_filter_hides_is_not_merged() => SingleThread.RunAsync(async () =>
+    {
+        AddUpdates();
+        using var tool = Tool();
+        await tool.StartAsync();
+        Assert.Equal(["Every owner (5)", "marta, yours (1)", "shop (4)"], tool.Owners.Select(o => o.Text));
+
+        tool.SelectedOwner = tool.Owners[1];
+        tool.ReviewPickedCommand.Execute(null);
+
+        Assert.Equal(["marta/b #2"], tool.Run!.Rows.Select(r => r.Title));
+        Assert.Empty(_github.Changes);
+    });
+
+    [Fact]
+    public Task After_the_merge_the_builds_that_failed_come_first_and_what_is_not_known_says_so() => SingleThread.RunAsync(async () =>
+    {
+        foreach (var (repository, number) in new[] { ("shop/web", 1), ("shop/stock", 2), ("shop/orders", 3) })
+        {
+            _github.Add(repository, number, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"));
+        }
+
+        using var tool = Tool();
+        await tool.StartAsync();
+        tool.ReviewPickedCommand.Execute(null);
+        Assert.Equal("Approve and merge 3", tool.Run!.GoText);
+        (tool.Run.IsApproving, tool.Run.IsMerging) = (false, false);
+        Assert.False(tool.Run.GoCommand.CanExecute(null));
+        tool.Run.IsApproving = true;
+        Assert.Equal("Approve 3", tool.Run.GoText);
+        tool.Run.IsMerging = true;
+        await tool.Run.GoCommand.ExecuteAsync(null);
+
+        Assert.True(tool.Run.IsFinished);
+        Assert.Equal(["✗ failed", "can't tell", "✓ passed"], tool.Builds.Select(b => b.StateText));
+        Assert.Equal("https://dev.azure.com/shop/1", tool.Builds[0].Build.Url);
+
+        await tool.CloseRunCommand.ExecuteAsync(null);
+        Assert.Empty(tool.Items);
+        Assert.True(tool.HasMerged);
+    });
+
+    [Fact]
+    public Task Any_other_pull_request_is_picked_once_its_files_were_read_and_again_after_new_commits() => SingleThread.RunAsync(async () =>
+    {
+        var node = _github.Add("shop/orders", 1);
+        using var tool = Tool();
+        tool.SelectedList = "Waiting for my review";
+        await tool.StartAsync();
+        var row = Assert.IsType<PullRequestRow>(Assert.Single(tool.Items));
+        Assert.False(row.CanPick);
+
+        tool.Selected = row;
+        Assert.Equal(["Cart.cs", "logo.png"], tool.Files.Select(f => f.File.File.Path));
+        Assert.Equal(3, tool.Files[0].File.Patch.Lines.Count);
+        Assert.False(row.CanPick);
+        tool.SelectedFile = tool.Files[1];
+        Assert.True(row.CanPick);
+
+        await tool.LoadAsync();
+        Assert.True(Assert.IsType<PullRequestRow>(tool.Items[0]).IsRead);
+        node["headRefOid"] = "later";
+        await tool.LoadAsync();
+        Assert.Equal((false, "new commits"), (((PullRequestRow)tool.Items[0]).CanPick, ((PullRequestRow)tool.Items[0]).ReadText));
+    });
+
+    [Fact]
+    public Task Without_gh_or_its_login_the_tool_says_what_to_do() => SingleThread.RunAsync(async () =>
+    {
+        _github.IsMissing = true;
+        using var tool = Tool();
+        await tool.StartAsync();
+        Assert.Equal((true, "Install the GitHub CLI"), (tool.NeedsSetup, tool.SetupTitle));
+
+        (_github.IsMissing, _github.Answer) = (false, new GitResult(4, string.Empty, "gh auth login"));
+        await tool.LoadAsync();
+        Assert.Equal((true, "gh auth login"), (tool.NeedsSetup, tool.SetupCommand));
+
+        _github.Answer = null;
+        await tool.LoadAsync();
+        Assert.False(tool.NeedsSetup);
+    });
+}

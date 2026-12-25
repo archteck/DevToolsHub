@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.PullRequestRunView"
+             x:DataType="vm:PullRequestRunViewModel">
+    <Border Classes="Card" Padding="18,16">
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                <StackPanel Spacing="4" Margin="0,0,12,0">
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                    <TextBlock Classes="Hint" IsVisible="{Binding IsAsking}" TextWrapping="Wrap"
+                               Text="Nothing was sent yet. Merging can't be undone from here. They go one at a time; one that fails doesn't stop the others." />
+                    <TextBlock IsVisible="{Binding !IsAsking}" Text="{Binding ProgressText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                    <Button Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" IsEnabled="{Binding !IsStopping}" ToolTip.Tip="Stops after the one in progress">Stop</Button>
+                    <Button Command="{Binding $parent[v:PullRequestsView].((vm:PullRequestsViewModel)DataContext).CloseRunCommand}" IsVisible="{Binding IsAsking}" ToolTip.Tip="Back to the list (Esc)">Cancel</Button>
+                    <Button Classes="accent" Command="{Binding GoCommand}" IsVisible="{Binding IsAsking}" Content="{Binding GoText}" />
+                    <Button Classes="accent" Command="{Binding $parent[v:PullRequestsView].((vm:PullRequestsViewModel)DataContext).CloseRunCommand}" IsVisible="{Binding IsFinished}" ToolTip.Tip="Back to the list (Esc)">Done</Button>
+                </StackPanel>
+            </Grid>
+            <ProgressBar DockPanel.Dock="Top" Margin="0,0,0,12" Height="4" MinHeight="4" Maximum="{Binding Rows.Count}" Value="{Binding DoneCount}" IsVisible="{Binding IsRunning}" />
+            <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,12" IsVisible="{Binding IsAsking}">
+                <Border Classes="Banner Warning" IsVisible="{Binding HasWarnings}">
+                    <TextBlock Text="{Binding Warnings}" TextWrapping="Wrap" />
+                </Border>
+                <StackPanel Spacing="2">
+                    <CheckBox IsChecked="{Binding IsApproving}" IsEnabled="{Binding CanApprove}"
+                              ToolTip.Tip="A review of yours on each one, before its merge. The ones you had approved aren't approved again.">Approve, as your code review</CheckBox>
+                    <CheckBox IsChecked="{Binding IsMerging}" IsEnabled="{Binding CanMerge}"
+                              ToolTip.Tip="Leave it out to only approve, and merge later">Merge</CheckBox>
+                    <StackPanel Margin="28,0,0,0" Spacing="2" IsEnabled="{Binding IsMerging}">
+                        <WrapPanel>
+                            <RadioButton GroupName="Method" Margin="0,0,16,0" IsChecked="{Binding IsSquash}">Squash and merge</RadioButton>
+                            <RadioButton GroupName="Method" Margin="0,0,16,0" IsChecked="{Binding IsMerge}">Merge commit</RadioButton>
+                            <RadioButton GroupName="Method" IsChecked="{Binding IsRebase}">Rebase and merge</RadioButton>
+                        </WrapPanel>
+                        <TextBlock Classes="Hint" Text="{Binding MethodNote}" IsVisible="{Binding HasMethodNote}" TextWrapping="Wrap" />
+                        <CheckBox IsChecked="{Binding DeleteBranch}" ToolTip.Tip="Your local branches aren't touched. A branch such as develop, or one that another pull request goes into, always stays. Where the repository deletes branches by itself, it still does.">Then delete the branch on GitHub</CheckBox>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+            <Grid RowDefinitions="3*,Auto">
+                <ListBox Classes="Plain" ItemsSource="{Binding Rows}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RunRow">
+                            <Grid ColumnDefinitions="3*,2*">
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Info}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
+                                </StackPanel>
+                                <Panel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="Hint" Text="{Binding Note}" IsVisible="{Binding !HasResult}" TextWrapping="Wrap" />
+                                    <Grid ColumnDefinitions="22,*" IsVisible="{Binding HasResult}">
+                                        <TextBlock Text="✓" Foreground="{DynamicResource GoodBrush}" IsVisible="{Binding IsDone}" />
+                                        <TextBlock Text="…" Foreground="{DynamicResource WarningForegroundBrush}" IsVisible="{Binding IsWaiting}" />
+                                        <TextBlock Text="✗" Foreground="{DynamicResource BadBrush}" IsVisible="{Binding IsSkipped}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding ResultText}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </Panel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0" IsVisible="{Binding HasMerged}">
+                    <DockPanel DataContext="{Binding $parent[v:PullRequestsView].((vm:PullRequestsViewModel)DataContext)}">
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <StackPanel>
+                                <TextBlock Classes="Label" Text="Builds after the merge" />
+                                <TextBlock Classes="Hint" Text="{Binding BuildsText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="Small" VerticalAlignment="Center" Command="{Binding ReadBuildsCommand}" ToolTip.Tip="Ask GitHub again (F5). A build takes a while to start.">Refresh</Button>
+                        </Grid>
+                        <v:BuildListView MaxHeight="220" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+    </Border>
+</UserControl>

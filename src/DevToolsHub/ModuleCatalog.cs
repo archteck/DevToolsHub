@@ -35,6 +35,7 @@ internal static class ModuleCatalog
     public static string GroupTitle(ToolGroup group) => group switch
     {
         ToolGroup.Repositories => "Repositories",
+        ToolGroup.GitHub => "GitHub",
         ToolGroup.PackagesAndSdks => "Packages and SDKs",
         ToolGroup.Configuration => "Configuration",
         ToolGroup.BuildAndDiagnose => "Build and diagnose",
