@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
 
 namespace DevToolsHub.Repos.Core;
@@ -15,8 +13,6 @@ public sealed record OpenedPullRequest(int Number, string Url);
 /// <summary>Finds which branches of which repositories are on an older .NET, without cloning them, and opens the pull requests.</summary>
 public sealed class MassUpgradeClient(IGitHubCli gh)
 {
-    private const int FilesAtOnce = 40;
-    private const int RequestsAtOnce = 6;
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(60);
 
     /// <summary>The repositories of $login with their branches. Archived ones and forks stay out.</summary>
@@ -44,19 +40,6 @@ public sealed class MassUpgradeClient(IGitHubCli gh)
           }
         }
         """;
-
-    /// <summary>The texts of files by their id, as b0, b1... The ids are checked to be only hexadecimal.</summary>
-    public static string FilesQuery(IReadOnlyList<string> ids)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-        var query = new StringBuilder("query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {");
-        for (var i = 0; i < ids.Count; i++)
-        {
-            query.Append(CultureInfo.InvariantCulture, $" b{i}: object(oid: \"{ids[i]}\") {{ ... on Blob {{ text isTruncated }} }}");
-        }
-
-        return query.Append(" } }").ToString();
-    }
 
     private readonly GitHubGraph _graph = new(gh);
 
@@ -115,110 +98,16 @@ public sealed class MassUpgradeClient(IGitHubCli gh)
 
     private static List<RemoteBranch> Branches(JsonElement refs) =>
         [.. PullRequestReader.Nodes(refs).Select(n => (Name: PullRequestReader.Text(n, "name"), Commit: PullRequestReader.Object(n, "target") is { } t ? PullRequestReader.Text(t, "oid") : null))
-            .Where(b => b.Name is not null && IsId(b.Commit)).Select(b => new RemoteBranch(b.Name!, b.Commit!))];
+            .Where(b => b.Name is not null && RemoteFiles.IsId(b.Commit)).Select(b => new RemoteBranch(b.Name!, b.Commit!))];
 
     private static string? Next(JsonElement connection) =>
         PullRequestReader.Object(connection, "pageInfo") is { } page && PullRequestReader.Flag(page, "hasNextPage") ? PullRequestReader.Text(page, "endCursor") : null;
 
-    private static bool IsId(string? id) => id is { Length: >= 40 } && id.All(char.IsAsciiHexDigit);
-
-    /// <summary>
-    /// The .NET of each commit, by repository. Environment branches share most of their files, so each text is asked once.
-    /// A commit GitHub gave nothing about comes back as unread, never as up to date.
-    /// </summary>
-    public async Task<(IReadOnlyDictionary<string, RemoteFrameworks> ByCommit, GitHubProblem? Problem)> FrameworksAsync(
-        IReadOnlyList<(string Repository, IReadOnlyList<string> Commits)> wanted, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(wanted);
-        var found = new Dictionary<string, RemoteFrameworks>(StringComparer.Ordinal);
-        GitHubProblem? stopped = null;
-        var done = 0;
-        using var slots = new SemaphoreSlim(RequestsAtOnce);
-        await Task.WhenAll(wanted.Select(async w =>
-        {
-            await slots.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                if (Volatile.Read(ref stopped) is not null)
-                {
-                    return;
-                }
-
-                var (read, problem) = await OneAsync(w.Repository, [.. w.Commits.Distinct(StringComparer.Ordinal).Where(IsId)], cancellationToken).ConfigureAwait(false);
-                if (problem is { StopsEverything: true })
-                {
-                    Volatile.Write(ref stopped, problem);
-                }
-
-                lock (found)
-                {
-                    foreach (var (commit, frameworks) in read)
-                    {
-                        found[commit] = frameworks;
-                    }
-
-                    progress?.Report(++done);
-                }
-            }
-            finally
-            {
-                slots.Release();
-            }
-        })).ConfigureAwait(false);
-        return (found, stopped);
-    }
-
-    private async Task<(Dictionary<string, RemoteFrameworks> Read, GitHubProblem? Problem)> OneAsync(string repository, List<string> commits, CancellationToken cancellationToken)
-    {
-        var read = commits.ToDictionary(c => c, _ => RemoteFrameworks.Unread, StringComparer.Ordinal);
-        var trees = new Dictionary<string, (List<(string Path, string Id)> Files, bool IsPartial)>(StringComparer.Ordinal);
-        foreach (var commit in commits)
-        {
-            var result = await gh.RunAsync(["api", $"repos/{repository}/git/trees/{commit}?recursive=1"], s_timeout, cancellationToken).ConfigureAwait(false);
-            if (result is not { Success: true } || GitHubGraph.Parse(result.Output) is not { ValueKind: JsonValueKind.Object } tree || !tree.TryGetProperty("tree", out var entries))
-            {
-                var problem = GitHubProblem.Of(result);
-                if (problem.StopsEverything)
-                {
-                    return (read, problem);
-                }
-
-                continue;
-            }
-
-            var files = entries.EnumerateArray().Where(e => PullRequestReader.Text(e, "type") == "blob")
-                .Select(e => (Path: PullRequestReader.Text(e, "path") ?? string.Empty, Id: PullRequestReader.Text(e, "sha") ?? string.Empty))
-                .Where(f => IsId(f.Id) && RemoteFrameworks.IsWanted(f.Path)).ToList();
-            trees[commit] = (files, PullRequestReader.Flag(tree, "truncated"));
-        }
-
-        var texts = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var chunk in trees.Values.SelectMany(t => t.Files).Select(f => f.Id).Distinct(StringComparer.Ordinal).Chunk(FilesAtOnce))
-        {
-            var (data, _, problem) = await _graph.QueryAsync(FilesQuery(chunk), ["-f", "owner=" + repository.Split('/')[0], "-f", "name=" + repository.Split('/')[1]], cancellationToken).ConfigureAwait(false);
-            if (data is not { } answer || PullRequestReader.Object(answer, "repository") is not { } holder)
-            {
-                if (problem is { StopsEverything: true })
-                {
-                    return (read, problem);
-                }
-
-                continue;
-            }
-
-            for (var i = 0; i < chunk.Length; i++)
-            {
-                texts[chunk[i]] = PullRequestReader.Object(holder, $"b{i}") is { } file && !PullRequestReader.Flag(file, "isTruncated") ? PullRequestReader.Text(file, "text") : null;
-            }
-        }
-
-        foreach (var (commit, (files, isPartial)) in trees)
-        {
-            read[commit] = RemoteFrameworks.Read(files.ToDictionary(f => f.Path, f => texts.GetValueOrDefault(f.Id), StringComparer.Ordinal), isPartial);
-        }
-
-        return (read, null);
-    }
+    /// <summary>The .NET of each commit, by repository. One that GitHub gave nothing about comes back as unread, never as up to date.</summary>
+    public Task<(IReadOnlyDictionary<string, RemoteFrameworks> ByCommit, GitHubProblem? Problem)> FrameworksAsync(
+        IReadOnlyList<(string Repository, IReadOnlyList<string> Commits)> wanted, IProgress<int>? progress = null, CancellationToken cancellationToken = default) =>
+        new RemoteFiles(gh).ReadAsync(wanted, RemoteFrameworks.IsWanted, RemoteFrameworks.Unread,
+            (files, isPartial) => RemoteFrameworks.Read(files.ToDictionary(f => f.Path, f => f.Text, StringComparer.Ordinal), isPartial), progress, cancellationToken);
 
     /// <summary>The open pull request from a branch into another, or null when there is none.</summary>
     public async Task<(OpenedPullRequest? PullRequest, GitHubProblem? Problem)> FindPullRequestAsync(string repository, string head, string into, CancellationToken cancellationToken = default)

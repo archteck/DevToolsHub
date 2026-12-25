@@ -189,6 +189,11 @@ public sealed class AlertRow(PackageAlerts package, IReadOnlyList<VulnerableRepo
 
     public string Name => Package.Name;
 
+    public bool IsNuGet => Package.Ecosystem.Equals("NUGET", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The versions without any of the alerts; null while one of them has none.</summary>
+    public string? SolvedIn { get; } = package.Alerts.Any(a => a.FixedIn is null) ? null : string.Join(", ", package.Alerts.Select(a => a.FixedIn).Distinct());
+
     public string Summary { get; } = package.Alerts[0].Summary + (package.Alerts.Select(a => a.Summary).Distinct().Count() - 1 is > 0 and var n ? $", and {n} more" : string.Empty);
 
     public string SummaryTip { get; } = string.Join('\n', package.Alerts.Select(a => $"{SeverityOf(a.Severity)}: {a.Summary}").Distinct());
@@ -307,6 +312,11 @@ public sealed partial class CheckupAlertsViewModel(RepositoryCheckupViewModel to
 
     [RelayCommand]
     private Task OpenRepositoryAsync(VulnerableRepositoryRow? row) => Tool.OpenPageAsync(row?.Url);
+
+    /// <summary>To the tool that finds a NuGet package in every branch, with the versions that solve the alerts.</summary>
+    [RelayCommand]
+    private Task ShowUsesAsync() => Selected is { IsNuGet: true } row
+        ? Tool.ShowInAsync(new ToolTarget(WhoUsesViewModel.ToolId, string.Empty, row.Name, row.SolvedIn)) : Task.CompletedTask;
 
     /// <summary>To the tool that approves and merges them.</summary>
     [RelayCommand]

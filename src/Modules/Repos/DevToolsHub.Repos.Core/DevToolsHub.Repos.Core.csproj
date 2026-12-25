@@ -11,6 +11,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
   <ItemGroup>
+    <!-- What the project files say about packages, and how versions compare. -->
+    <ProjectReference Include="..\..\Packages\DevToolsHub.Packages.Core\DevToolsHub.Packages.Core.csproj" />
     <!-- The YAML reader and the cron expressions, for dependabot.yml and azure-pipelines.yml. -->
     <ProjectReference Include="..\..\Toolbox\DevToolsHub.Toolbox.Core\DevToolsHub.Toolbox.Core.csproj" />
     <!-- dotnet with its output line by line, to check a repository before a pull request. -->

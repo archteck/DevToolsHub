@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new RepositoryCheckupTool(), new MassUpgradeTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new RepositoryCheckupTool(), new MassUpgradeTool(), new WhoUsesTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new TranslationsTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
@@ -83,6 +83,24 @@ public sealed class MassUpgradeTool : IToolModule
 
     public object CreateViewModel(IToolHost host) =>
         new MassUpgradeViewModel(host, new GitHubCli(), new GitRunner(), new DevToolsHub.DotnetEnv.Core.Services.DotnetCli(), new NuGetClient(credentialProvider: new AzureArtifactsCredentialProvider()));
+}
+
+public sealed class WhoUsesTool : IToolModule
+{
+    public string Id => WhoUsesViewModel.ToolId;
+
+    public string Title => "Who uses a package";
+
+    public string Description => "Which of your repositories on GitHub have a NuGet package, at which version and in which branches, and which ones still need the fix";
+
+    public ToolGroup Group => ToolGroup.GitHub;
+
+    public string Icon => "WhoUses";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["package", "nuget", "github", "gh", "version", "vulnerability", "security", "cve", "advisory", "dependency", "transitive", "packages.lock.json", "packagereference", "central packages", "search", "organization"];
+
+    public object CreateViewModel(IToolHost host) => new WhoUsesViewModel(host, new GitHubCli());
 }
 
 public sealed class PrCheckTool : IToolModule
