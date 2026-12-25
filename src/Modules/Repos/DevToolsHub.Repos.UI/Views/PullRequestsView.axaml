@@ -1,0 +1,209 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.PullRequestsView"
+             x:DataType="vm:PullRequestsViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CloseRunCommand}" />
+    </UserControl.KeyBindings>
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowsList}">
+                <Button Command="{Binding ShowBuildsCommand}" IsVisible="{Binding HasMerged}"
+                        ToolTip.Tip="How the builds went in the repositories of your last merges">Last builds</Button>
+                <Button Command="{Binding LoadCommand}" ToolTip.Tip="Ask GitHub again (F5)">Refresh</Button>
+                <Button Classes="accent" Command="{Binding ReviewPickedCommand}" IsEnabled="{Binding HasPicked}" Content="{Binding ReviewText}"
+                        ToolTip.Tip="Shows what will happen and asks first" />
+            </StackPanel>
+        </hub:ToolHeader>
+        <ContentControl Content="{Binding Run}" IsVisible="{Binding Run, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Border Classes="Card" Padding="14,12" IsVisible="{Binding ShowsBuilds}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                    <Button Command="{Binding CloseRunCommand}" ToolTip.Tip="Back to the pull requests (Esc)">← Back</Button>
+                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="Builds after your last merges" />
+                        <TextBlock Classes="Hint" Text="{Binding BuildsText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Command="{Binding ReadBuildsCommand}" ToolTip.Tip="Ask GitHub again (F5)">Refresh</Button>
+                </Grid>
+                <v:BuildListView />
+            </DockPanel>
+        </Border>
+        <Panel IsVisible="{Binding ShowsList}">
+            <Border Classes="Card" Padding="24" IsVisible="{Binding NeedsSetup}">
+                <hub:EmptyState Title="{Binding SetupTitle}" Text="{Binding SetupText}">
+                    <StackPanel Spacing="12">
+                        <Border Classes="CodeBox" HorizontalAlignment="Center">
+                            <SelectableTextBlock Classes="Mono" Text="{Binding SetupCommand}" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button Classes="accent" Command="{Binding CopySetupCommand}">Copy the command</Button>
+                            <Button Command="{Binding OpenSetupCommand}">Open cli.github.com</Button>
+                            <Button Command="{Binding LoadCommand}">Check again</Button>
+                        </StackPanel>
+                    </StackPanel>
+                </hub:EmptyState>
+            </Border>
+            <Grid RowDefinitions="3*,12,2*" IsVisible="{Binding !NeedsSetup}">
+                <hub:PaneSplitter Grid.Row="1" Key="PullRequests" ResizeDirection="Rows" Background="Transparent" />
+                <Border Classes="Card" Padding="8">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="8,6,8,8">
+                            <ComboBox MinWidth="200" ItemsSource="{Binding Source={x:Static vm:PullRequestsViewModel.Lists}}" SelectedItem="{Binding SelectedList}"
+                                      ToolTip.Tip="Which pull requests to show" AutomationProperties.Name="Which pull requests" />
+                            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Owners}" SelectedItem="{Binding SelectedOwner}"
+                                      ToolTip.Tip="Your own repositories, or the ones of an organization" AutomationProperties.Name="Owner of the repositories" />
+                            <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding FilterText}" PlaceholderText="Filter by title, package, repository, author or branch" />
+                            <DropDownButton Grid.Column="3" Margin="8,0,0,0" Content="Pick">
+                                <DropDownButton.Flyout>
+                                    <MenuFlyout>
+                                        <MenuItem Header="Patch and minor updates that don't fail" Command="{Binding PickEasyCommand}" />
+                                        <MenuItem Header="Major ones too, if no check fails" Command="{Binding PickSoundCommand}" />
+                                        <MenuItem Header="Everything here that can be merged" Command="{Binding PickAllCommand}" />
+                                        <MenuItem Header="Nothing" Command="{Binding PickNoneCommand}" />
+                                    </MenuFlyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                        </Grid>
+                        <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="8,0,8,8" IsVisible="{Binding HasWarning}">
+                            <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+                        </Border>
+                        <hub:TableHeader DockPanel.Dock="Top" Key="PullRequests" Pinned="1" Columns="2.4*:260,auto:96-220,auto:100-180,auto:80-160,auto:90-150,auto:90-160" List="{Binding #PullRequestList}" Margin="0,0,0,6">
+                            <StackPanel Orientation="Horizontal">
+                                <CheckBox MinWidth="0" MinHeight="0" Margin="4,0,6,0" IsChecked="{Binding IsAllPicked}" ToolTip.Tip="Pick everything on the list that can be merged, major versions too, or nothing"
+                                          AutomationProperties.Name="Pick everything on the list" />
+                                <TextBlock Classes="Section" Text="PULL REQUEST" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Classes="Section" Text="CHECKS" />
+                            <TextBlock Grid.Column="2" Classes="Section" Text="REVIEW" />
+                            <TextBlock Grid.Column="3" Classes="Section" Text="SIZE" />
+                            <TextBlock Grid.Column="4" Classes="Section" Text="OPENED" />
+                            <TextBlock Grid.Column="5" Classes="Section" Text="UPDATE OR READ" />
+                        </hub:TableHeader>
+                        <Panel>
+                            <hub:EmptyState Classes="Pane" IsVisible="{Binding ShowsEmpty}" Text="No open pull request here. Pick another list above, or refresh." />
+                            <ListBox Name="PullRequestList" Classes="Plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsVisible="{Binding HasItems}">
+                                <ListBox.DataTemplates>
+                                    <DataTemplate x:DataType="vm:PullRequestGroup">
+                                        <hub:TableRow Margin="0,3">
+                                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,8,0">
+                                                <CheckBox MinWidth="0" Margin="4,0,6,0" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}"
+                                                          ToolTip.Tip="Pick this update in every repository of the list" AutomationProperties.Name="{Binding Title}" />
+                                                <ToggleButton Grid.Column="1" Classes="Fold" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                              Padding="4" Background="Transparent" BorderThickness="0" ToolTip.Tip="Show or hide its pull requests" AutomationProperties.Name="Show its pull requests">
+                                                    <Panel>
+                                                        <hub:Icon Kind="ChevronRight" IsVisible="{Binding !IsExpanded}" />
+                                                        <hub:Icon Kind="ChevronDown" IsVisible="{Binding IsExpanded}" />
+                                                    </Panel>
+                                                </ToggleButton>
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title, Converter={x:Static hub:Breaks.AfterSeparators}}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding CountText}" />
+                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding ProblemText}"
+                                                               IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding HasFailed}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ChecksText}" />
+                                            </Border>
+                                            <Border Grid.Column="5" Classes="Pill" Classes.warn="{Binding IsMajor}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SizeText}" />
+                                            </Border>
+                                        </hub:TableRow>
+                                    </DataTemplate>
+                                    <DataTemplate x:DataType="vm:PullRequestRow">
+                                        <hub:TableRow Margin="0,3">
+                                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="0,0,8,0">
+                                                <Border Width="28" IsVisible="{Binding IsInGroup}" />
+                                                <Panel Grid.Column="1" ToolTip.Tip="{Binding PickTip}" Background="Transparent">
+                                                    <CheckBox MinWidth="0" Margin="4,0,6,0" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" AutomationProperties.Name="{Binding Title}" />
+                                                </Panel>
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" ToolTip.Tip="{Binding Tip}" />
+                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Info}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
+                                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Problem, StringFormat='Can\'t be merged now: {0}'}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <Button Grid.Column="1" Classes="Check" Padding="0" Background="Transparent" BorderThickness="0" IsEnabled="{Binding HasChecks}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Command="{Binding $parent[ListBox].((vm:PullRequestsViewModel)DataContext).OpenChecksCommand}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{Binding ChecksTip}" ToolTip.ShowOnDisabled="True">
+                                                <Border Classes="Pill" Classes.good="{Binding IsPassed}" Classes.bad="{Binding IsFailed}" Classes.info="{Binding IsRunning}">
+                                                    <TextBlock Text="{Binding ChecksText}" />
+                                                </Border>
+                                            </Button>
+                                            <Border Grid.Column="2" Classes="Pill" Classes.good="{Binding IsApproved}" Classes.bad="{Binding IsRefused}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    ToolTip.Tip="{Binding ReviewTip}">
+                                                <TextBlock Text="{Binding ReviewText}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding FilesText}" />
+                                                <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding LinesText}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding Age}" />
+                                            <Border Grid.Column="5" Classes="Pill" Classes.warn="{Binding IsNew}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ReadText}" />
+                                            </Border>
+                                        </hub:TableRow>
+                                    </DataTemplate>
+                                </ListBox.DataTemplates>
+                            </ListBox>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2" Classes="Card" Padding="14,12">
+                    <Panel>
+                        <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}" Text="Select a pull request to see its files and what changed in them." />
+                        <DockPanel IsVisible="{Binding HasSelection}">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding SelectedPullRequest.PullRequest.Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding SelectedInfo}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Margin="0,4,0,0" FontSize="12" Text="{Binding SelectedPullRequest.PackagesText}" IsVisible="{Binding SelectedPullRequest.HasPackages}" TextWrapping="Wrap" MaxLines="3"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedPullRequest.PackagesTip}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button Command="{Binding OpenOnGitHubCommand}">Open on GitHub</Button>
+                                    <Button Command="{Binding ReviewSelectedCommand}" ToolTip.Tip="Only this one. Shows what will happen and asks first">Approve or merge...</Button>
+                                </StackPanel>
+                            </Grid>
+                            <Grid ColumnDefinitions="2*,12,5*">
+                                <hub:PaneSplitter Grid.Column="1" Key="PullRequestFiles" ResizeDirection="Columns" Background="Transparent" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding FilesText}" TextWrapping="Wrap" />
+                                    <ListBox Classes="Plain" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                                        <ListBox.Styles>
+                                            <Style Selector="ListBox.Plain > ListBoxItem">
+                                                <Setter Property="Padding" Value="8,4" />
+                                                <Setter Property="MinHeight" Value="0" />
+                                            </Style>
+                                        </ListBox.Styles>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:PullRequestFileRow">
+                                                <Grid ColumnDefinitions="18,*,Auto,Auto">
+                                                    <TextBlock Text="✓" IsVisible="{Binding IsRead}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" ToolTip.Tip="Read" />
+                                                    <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Change.PathText}" TextTrimming="PrefixCharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Change.PathText}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.AddedText}" Foreground="{DynamicResource GoodBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="3" Classes="Mono" FontSize="12" Margin="8,0,0,0" Text="{Binding Change.RemovedText}" Foreground="{DynamicResource BadBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                                <DockPanel Grid.Column="2" IsVisible="{Binding HasFile}">
+                                    <TextBlock DockPanel.Dock="Top" Classes="Hint" Margin="0,0,0,6" Text="{Binding SelectedFile.File.Patch.Note}" TextWrapping="Wrap"
+                                               IsVisible="{Binding SelectedFile.File.Patch.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <hub:DiffView Lines="{Binding SelectedFile.File.Patch.Lines}" FileName="{Binding SelectedFile.File.File.Path}" />
+                                </DockPanel>
+                            </Grid>
+                        </DockPanel>
+                    </Panel>
+                </Border>
+            </Grid>
+        </Panel>
+    </Panel>
+</UserControl>

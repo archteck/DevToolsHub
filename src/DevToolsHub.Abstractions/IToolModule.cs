@@ -4,6 +4,7 @@ namespace DevToolsHub.Abstractions;
 public enum ToolGroup
 {
     Repositories,
+    GitHub,
     PackagesAndSdks,
     Configuration,
     BuildAndDiagnose,

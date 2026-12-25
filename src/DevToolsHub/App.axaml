@@ -90,6 +90,7 @@
                     <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#FF9AA3B0" />
                     <!-- Tool icons, by group -->
                     <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF475569" />
+                    <SolidColorBrush x:Key="GroupGitHubBrush" Color="#FF1F2328" />
                     <SolidColorBrush x:Key="GroupPackagesAndSdksBrush" Color="#FF7C3AED" />
                     <SolidColorBrush x:Key="GroupConfigurationBrush" Color="#FFC2410C" />
                     <SolidColorBrush x:Key="GroupBuildAndDiagnoseBrush" Color="#FFDB2777" />
@@ -171,6 +172,7 @@
                     <SolidColorBrush x:Key="AccentButtonBorderBrushDisabled" Color="#FF2A2E38" />
                     <SolidColorBrush x:Key="AccentButtonForegroundDisabled" Color="#FF667085" />
                     <SolidColorBrush x:Key="GroupRepositoriesBrush" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="GroupGitHubBrush" Color="#FFE6EDF3" />
                     <SolidColorBrush x:Key="GroupPackagesAndSdksBrush" Color="#FFA78BFA" />
                     <SolidColorBrush x:Key="GroupConfigurationBrush" Color="#FFFB923C" />
                     <SolidColorBrush x:Key="GroupBuildAndDiagnoseBrush" Color="#FFF472B6" />

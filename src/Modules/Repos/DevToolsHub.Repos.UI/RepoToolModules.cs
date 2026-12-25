@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new TranslationsTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
@@ -28,6 +28,24 @@ public sealed class GitReposTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["git", "repository", "repo", "branch", "pull", "fetch", "status", "changes", "commit", "history", "log", "diff"];
 
     public object CreateViewModel(IToolHost host) => new GitReposViewModel(host, new GitRepositories(new GitRunner()));
+}
+
+public sealed class PullRequestsTool : IToolModule
+{
+    public string Id => PullRequestsViewModel.ToolId;
+
+    public string Title => "Pull requests";
+
+    public string Description => "Approve and merge pull requests on GitHub, one or a hundred at a time: Dependabot's grouped by package, and the others with their diff";
+
+    public ToolGroup Group => ToolGroup.GitHub;
+
+    public string Icon => "PullRequests";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["pull request", "pr", "github", "gh", "approve", "review", "merge", "squash", "dependabot", "bulk", "delete branch", "code review", "checks"];
+
+    public object CreateViewModel(IToolHost host) => new PullRequestsViewModel(host, new GitHubCli(), new GitRunner());
 }
 
 public sealed class PrCheckTool : IToolModule
