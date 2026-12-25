@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
 using DevToolsHub.Packages.Core.Models;
 
 namespace DevToolsHub.Packages.Core.Services;
@@ -50,6 +52,9 @@ public interface IPackageSource
     /// <summary>Looks the package up on each feed and merges what they say.</summary>
     Task<PackageLookup> GetPackageAsync(string id, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default);
 
+    /// <summary>What a version of a package asks for, in the first feed that has it.</summary>
+    Task<DependencyLookup> GetDependenciesAsync(string id, NuGetVersion version, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default) => Task.FromResult(DependencyLookup.NotFound);
+
     /// <summary>The lists of vulnerable packages that the feeds publish. A source without them says that it has none.</summary>
     Task<KnownVulnerabilities> GetVulnerabilitiesAsync(IReadOnlyList<FeedSource> feeds, CancellationToken ct = default) => Task.FromResult(KnownVulnerabilities.None);
 
@@ -78,11 +83,14 @@ public sealed class NuGetClient : IPackageSource, IDisposable
 
     public const string NuGetOrgVulnerabilities = "https://api.nuget.org/v3/vulnerabilities/index.json";
 
+    public const string NuGetOrgFlatContainer = "https://api.nuget.org/v3-flatcontainer/";
+
     private static readonly string[] RegistrationTypes =
         ["RegistrationsBaseUrl/3.6.0", "RegistrationsBaseUrl/3.4.0", "RegistrationsBaseUrl/Versioned", "RegistrationsBaseUrl"];
 
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, Task<PackageInfo?>> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Task<IReadOnlyList<DependencyGroup>?>> _dependencies = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Lazy<Task<FeedEndpoints>>> _endpoints = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Task<List<(string, NuGetVersionRange, VulnerabilityInfo)>?>> _vulnerabilities = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _gate = new(6);
@@ -129,6 +137,65 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         {
             NeedsSignIn = results.Where(r => r.SignIn).Select(r => r.feed).ToList(),
         };
+    }
+
+    public async Task<DependencyLookup> GetDependenciesAsync(string id, NuGetVersion version, IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(feeds);
+        var errors = new List<string>();
+        var needsSignIn = new List<FeedSource>();
+        foreach (var feed in feeds)
+        {
+            var key = $"{feed.Key}|{id}/{version}";
+            var task = _dependencies.GetOrAdd(key, _ => FetchDependenciesAsync(id, version, feed));
+            try
+            {
+                if (await task.WaitAsync(ct) is { } groups)
+                {
+                    return new(groups, []);
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException or FeedException or UnauthorizedAccessException)
+            {
+                // Don't keep a failure: ask again.
+                ct.ThrowIfCancellationRequested();
+                _dependencies.TryRemove(new(key, task));
+                errors.Add($"{feed.Name}: {ex.Message}");
+                if (ex is FeedException { NeedsSignIn: true })
+                {
+                    needsSignIn.Add(feed);
+                }
+            }
+        }
+
+        return new(null, errors) { NeedsSignIn = needsSignIn };
+    }
+
+    private async Task<IReadOnlyList<DependencyGroup>?> FetchDependenciesAsync(string id, NuGetVersion version, FeedSource feed)
+    {
+        if (feed.CredentialProblem is { } problem)
+        {
+            throw new FeedException(problem);
+        }
+
+        if (feed.IsLocal)
+        {
+            throw new FeedException("a folder doesn't say what its packages bring.");
+        }
+
+        var flat = feed.IsNuGetOrg ? NuGetOrgFlatContainer : (await GetEndpointsAsync(feed)).FlatContainer ?? throw new FeedException("it doesn't say what its packages bring.");
+        var name = Uri.EscapeDataString(id.ToLowerInvariant());
+        try
+        {
+            var nuspec = await GetAsync(new Uri($"{flat}{name}/{version.ToString().ToLowerInvariant()}/{name}.nuspec"), feed, s => XDocument.LoadAsync(s, LoadOptions.None, _stopping));
+            return nuspec is null ? null : PackageDependencies.Read(nuspec);
+        }
+        catch (Exception ex) when (ex is XmlException or UriFormatException)
+        {
+            throw new InvalidDataException($"the feed sent data for {id} that couldn't be read: {ex.Message}", ex);
+        }
     }
 
     public async Task<KnownVulnerabilities> GetVulnerabilitiesAsync(IReadOnlyList<FeedSource> feeds, CancellationToken ct = default)
@@ -182,6 +249,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
     public void ClearCache()
     {
         _cache.Clear();
+        _dependencies.Clear();
         _endpoints.Clear();
         _vulnerabilities.Clear();
         _providerRetries.Clear();
@@ -207,6 +275,12 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         foreach (var key in _cache.Keys.Where(k => k.StartsWith(feed.Key + "|", StringComparison.OrdinalIgnoreCase)))
         {
             _cache.TryRemove(key, out _);
+        }
+
+        // Before the login, a package may have looked like one that the feed doesn't have.
+        foreach (var key in _dependencies.Keys.Where(k => k.StartsWith(feed.Key + "|", StringComparison.OrdinalIgnoreCase)))
+        {
+            _dependencies.TryRemove(key, out _);
         }
 
         return true;
@@ -458,7 +532,11 @@ public sealed class NuGetClient : IPackageSource, IDisposable
         return name;
     }
 
-    private async Task<JsonDocument?> GetJsonAsync(Uri url, FeedSource feed)
+    private Task<JsonDocument?> GetJsonAsync(Uri url, FeedSource feed) => GetAsync(url, feed, s => JsonDocument.ParseAsync(s));
+
+    /// <summary>One file of the feed, with a login when it asks for one. Null when it isn't there.</summary>
+    private async Task<T?> GetAsync<T>(Uri url, FeedSource feed, Func<Stream, Task<T>> read)
+        where T : class
     {
         var credentials = feed.Credentials;
         var fromProvider = false;
@@ -468,7 +546,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
             fromProvider = credentials is not null;
         }
 
-        var status = await SendAsync(url, feed, credentials);
+        var status = await SendAsync(url, feed, credentials, read);
         if (status.Doc is not null || status.Code == HttpStatusCode.NotFound)
         {
             return status.Doc;
@@ -483,7 +561,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
                     _ => new Lazy<Task<FeedCredentials?>>(() => _provider!.GetAsync(feedUrl, isRetry: false))).Value;
                 if (credentials is not null)
                 {
-                    status = await SendAsync(url, feed, credentials);
+                    status = await SendAsync(url, feed, credentials, read);
                     if (status.Doc is not null || status.Code == HttpStatusCode.NotFound)
                     {
                         return status.Doc;
@@ -496,7 +574,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
             if (credentials is not null)
             {
                 _providerLogins[feed.Url] = new Lazy<Task<FeedCredentials?>>(Task.FromResult<FeedCredentials?>(credentials));
-                status = await SendAsync(url, feed, credentials);
+                status = await SendAsync(url, feed, credentials, read);
                 if (status.Doc is not null || status.Code == HttpStatusCode.NotFound)
                 {
                     return status.Doc;
@@ -518,8 +596,9 @@ public sealed class NuGetClient : IPackageSource, IDisposable
                 : $"the feed needs a login ({(int)status.Code}). Add a username and PAT for it under packageSourceCredentials in NuGet.Config.");
     }
 
-    /// <summary>One GET. Returns the JSON, or the status when it was 401/403/404.</summary>
-    private async Task<(JsonDocument? Doc, HttpStatusCode Code)> SendAsync(Uri url, FeedSource feed, FeedCredentials? credentials)
+    /// <summary>One GET. Returns what was read, or the status when it was 401/403/404.</summary>
+    private async Task<(T? Doc, HttpStatusCode Code)> SendAsync<T>(Uri url, FeedSource feed, FeedCredentials? credentials, Func<Stream, Task<T>> read)
+        where T : class
     {
         await _gate.WaitAsync(_stopping);
         try
@@ -541,7 +620,7 @@ public sealed class NuGetClient : IPackageSource, IDisposable
 
             response.EnsureSuccessStatusCode();
             await using var stream = await response.Content.ReadAsStreamAsync();
-            return (await JsonDocument.ParseAsync(stream), response.StatusCode);
+            return (await read(stream), response.StatusCode);
         }
         finally
         {

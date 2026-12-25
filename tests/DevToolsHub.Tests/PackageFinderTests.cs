@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Packages.Core.Services;
 using DevToolsHub.Repos.Core;
 using DevToolsHub.Repos.UI.ViewModels;
+using DevToolsHub.Tests.Packages;
 
 namespace DevToolsHub.Tests;
 
@@ -194,7 +196,7 @@ public sealed class PackageFinderTests
     public Task The_list_has_a_line_for_each_repository_and_version() => SingleThread.RunAsync(async () =>
     {
         AddShop();
-        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github);
+        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github, new FakeSource(), NoConfig);
         await tool.StartAsync();
         Assert.Contains("Write the name", tool.EmptyText, StringComparison.Ordinal);
         Assert.Equal(["Contoso.Http", "Contoso.Json", "Polly"], tool.Names);
@@ -243,7 +245,7 @@ public sealed class PackageFinderTests
         AddShop();
         _github.Add("shop/a", "main", ("A.csproj", Project(Uses("Contoso.Json", "3.10.0"))));
         var host = TestHost.Memory();
-        using (var tool = new WhoUsesViewModel(host, _github) { Package = "Contoso.Json" })
+        using (var tool = new WhoUsesViewModel(host, _github, new FakeSource(), NoConfig) { Package = "Contoso.Json" })
         {
             await tool.StartAsync();
             tool.Selected = tool.Items[0];
@@ -255,7 +257,7 @@ public sealed class PackageFinderTests
             await tool.CopyListCommand.ExecuteAsync(null);
         }
 
-        using var again = new WhoUsesViewModel(host, _github) { Package = "Contoso.Json" };
+        using var again = new WhoUsesViewModel(host, _github, new FakeSource(), NoConfig) { Package = "Contoso.Json" };
         await again.StartAsync();
         Assert.Equal("marta/blog", again.Items[0].Repository);
         Assert.StartsWith("Repository\tContoso.Json\tBranches", ((TestHost.MemoryClipboard)host.Clipboard).Text, StringComparison.Ordinal);
@@ -266,7 +268,7 @@ public sealed class PackageFinderTests
     {
         _github.Add("shop/orders", "main", ("src/C# old/Orders.csproj", Project(Uses("Contoso.Json", "3.1.0"))));
         _github.Add("shop/orders", "prod/pt", ("src/C# old/Orders.csproj", Project(Uses("Contoso.Json", "3.1.0"))));
-        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github) { Package = "Contoso.Json" };
+        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github, new FakeSource(), NoConfig) { Package = "Contoso.Json" };
         await tool.StartAsync();
 
         var row = Assert.Single(tool.Items);
@@ -279,7 +281,7 @@ public sealed class PackageFinderTests
     {
         _github.Add("shop/orders", "main", ("Orders.csproj", "<Project"));
         _github.Add("shop/site", "main", ("index.html", "<p>Hello</p>"));
-        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github) { Package = "Contoso.Json" };
+        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github, new FakeSource(), NoConfig) { Package = "Contoso.Json" };
         await tool.StartAsync();
 
         Assert.Empty(tool.Items);
@@ -293,7 +295,7 @@ public sealed class PackageFinderTests
     public Task An_alert_opens_it_before_or_after_it_was_read() => SingleThread.RunAsync(async () =>
     {
         AddShop();
-        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github);
+        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github, new FakeSource(), NoConfig);
         await tool.ShowAsync(new ToolTarget(WhoUsesViewModel.ToolId, string.Empty, "Contoso.Json", "3.1.4"));
         Assert.Equal("2 repositories before 3.1.4", tool.Answer);
 
@@ -304,6 +306,82 @@ public sealed class PackageFinderTests
         Assert.Equal(["shop/stock 8.0.0 main uses it"], Rows(tool));
         Assert.Equal((string.Empty, 7), (tool.SolvedIn, _github.Trees));
     });
+
+    [Fact]
+    public Task The_feeds_are_only_asked_when_the_user_wants_it() => SingleThread.RunAsync(async () =>
+    {
+        _github.Add("shop/orders", "main", ("Orders.csproj", Project(Uses("Contoso.Json", "3.1.0"))));
+        _github.Add("shop/carts", "main", ("Carts.csproj", Project(Uses("Contoso.Http", "2.0.0"))));
+        _github.Add("shop/stock", "main", ("Stock.csproj", Project(Uses("Polly", "8.0.0"))));
+        _github.Add("shop/emails", "main", ("Emails.csproj", Project(Uses("Shop.Mail", "1.0.0"))));
+        var feed = new FakeSource();
+        feed.Brings("Contoso.Http/2.0.0", "Contoso.Json 3.0.1");
+        feed.Brings("Contoso.Json/3.0.1");
+        feed.Brings("Contoso.Json/3.1.0");
+        feed.Brings("Polly/8.0.0");
+        var host = TestHost.Memory();
+        using (var tool = new WhoUsesViewModel(host, _github, feed, NoConfig) { Package = "Contoso.Json", SolvedIn = "3.1.4" })
+        {
+            await tool.StartAsync();
+            Assert.Equal("1 repository before 3.1.4", tool.Answer);
+            Assert.True(tool.CanAskFeeds);
+            Assert.StartsWith("In 3 repositories", tool.Note, StringComparison.Ordinal);
+            Assert.Equal((0, 0), (feed.Calls, feed.NeedsAsked));
+
+            tool.AskFeedsCommand.Execute(null);
+            await WaitAsync(tool);
+            Assert.Equal("1 repository before 3.1.4, and probably 1 more", tool.Answer);
+            Assert.Equal(["shop/orders 3.1.0 main before the fix", "shop/carts 3.0.1 main probably before"], Rows(tool));
+            Assert.Equal(("Through Contoso.Http", "an estimate, by NuGet"), (tool.Items[1].Source, tool.Items[1].SourceInfo));
+            Assert.False(tool.CanAskFeeds);
+            Assert.Equal(["Every use (2)", "Before the fix (1)", "Probably before (1)", "Solved (0)", "Can't tell (1)"], tool.States.Select(s => s.Text));
+
+            // What no feed knows is still not clean, and what they know is.
+            Assert.StartsWith("In 1 repository", tool.Note, StringComparison.Ordinal);
+            tool.ToggleMissingCommand.Execute(null);
+            Assert.Equal(["shop/emails ? main can't tell"], Rows(tool));
+            Assert.Contains("Shop.Mail", tool.Items[0].Places[0].Title, StringComparison.Ordinal);
+            tool.ToggleMissingCommand.Execute(null);
+        }
+
+        // It is remembered, and turning it off hides the estimates.
+        using var again = new WhoUsesViewModel(host, _github, feed, NoConfig) { Package = "Contoso.Json" };
+        await again.StartAsync();
+        Assert.Equal("1 repository of 4, and probably 1 more", again.Answer);
+        again.AsksFeeds = false;
+        Assert.Equal(["shop/orders 3.1.0 main uses it"], Rows(again));
+        Assert.True(again.CanAskFeeds);
+    });
+
+    [Fact]
+    public Task A_feed_that_fails_is_said() => SingleThread.RunAsync(async () =>
+    {
+        _github.Add("shop/carts", "main", ("Carts.csproj", Project(Uses("Contoso.Http", "2.0.0"))));
+        var feed = new FakeSource();
+        feed.FailingFeeds["nuget.org"] = "no answer";
+        using var tool = new WhoUsesViewModel(TestHost.Memory(), _github, feed, NoConfig) { Package = "Contoso.Json", AsksFeeds = true };
+        await tool.StartAsync();
+
+        Assert.Contains("nuget.org: no answer", tool.FeedWarning, StringComparison.Ordinal);
+        Assert.StartsWith("In 1 repository", tool.Note, StringComparison.Ordinal);
+
+        feed.FailingFeeds.Clear();
+        feed.Brings("Contoso.Http/2.0.0", "Contoso.Json 3.0.1");
+        feed.Brings("Contoso.Json/3.0.1");
+        await tool.LoadAsync();
+        Assert.False(tool.HasFeedWarning);
+        Assert.Equal(["shop/carts 3.0.1 main probably"], Rows(tool));
+    });
+
+    private static NuGetConfigReader NoConfig => new(Path.Combine(Path.GetTempPath(), "devtoolshub-no-such.config"));
+
+    private static async Task WaitAsync(WhoUsesViewModel tool)
+    {
+        while (tool.IsBusy)
+        {
+            await Task.Delay(10, Token);
+        }
+    }
 
     /// <summary>Repositories in memory, the way gh describes them.</summary>
     private sealed class GitHub : IGitHubCli

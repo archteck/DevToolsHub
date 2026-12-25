@@ -16,6 +16,9 @@ public enum PackageState
     /// <summary>Older than the version that solves it.</summary>
     Before,
 
+    /// <summary>The version that another package probably brings is older.</summary>
+    ProbablyBefore,
+
     /// <summary>GitHub didn't give the branch, or some file of it.</summary>
     Unread,
 
@@ -25,7 +28,12 @@ public enum PackageState
     /// <summary>It is there, and nobody asked about a version.</summary>
     Uses,
 
+    /// <summary>Another package probably brings it.</summary>
+    ProbablyUses,
+
     Solved,
+
+    ProbablySolved,
 }
 
 /// <summary>

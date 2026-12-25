@@ -17,6 +17,9 @@ public enum PackageUseKind
     /// <summary>Another package brings it, by packages.lock.json.</summary>
     Indirect,
 
+    /// <summary>Another package probably brings it, by what the feeds say that each one needs.</summary>
+    Estimated,
+
     /// <summary>It only has a central version, and no project names it.</summary>
     Central,
 }
@@ -37,12 +40,14 @@ public sealed record PackageUse(PackageUseKind Kind, string Version, IReadOnlyLi
 public sealed class RemotePackages
 {
     private const string PackagesConfig = "packages.config";
+    private const string FeedsConfig = "nuget.config";
     private const string UsesIt = "uses it";
 
     private readonly Dictionary<string, MsBuildFile> _projects = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, MsBuildFile> _shared = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ListedPackages> _configs = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ListedPackages> _locks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _feeds = new(StringComparer.OrdinalIgnoreCase);
 
     private RemotePackages(bool isListPartial) => IsListPartial = isListPartial;
 
@@ -61,6 +66,17 @@ public sealed class RemotePackages
     /// <summary>Whether the packages that others bring are known too: every project has a packages.lock.json or a packages.config, which list them all.</summary>
     public bool KnowsIndirect { get; private init; }
 
+    /// <summary>What comes with the packages of each project without a list, once the feeds were asked.</summary>
+    internal IReadOnlyList<(string Path, BroughtByProject Packages)>? Brought { get; set; }
+
+    /// <summary>The feeds can say more, or didn't answer to everything the last time.</summary>
+    internal bool NeedsEstimate => !KnowsIndirect && Brought?.All(b => b.Packages.Unresolved.Count == 0) != true;
+
+    public bool IsEstimated => Brought is not null;
+
+    /// <summary>The packages that no feed knew: what they bring isn't known.</summary>
+    public IReadOnlyList<string> Unresolved => Brought is null ? [] : [.. Brought.SelectMany(b => b.Packages.Unresolved).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>The project files, the props and targets that they may take, and the two kinds of file with every package.</summary>
     public static bool IsWanted(string path)
     {
@@ -73,7 +89,7 @@ public sealed class RemotePackages
         }
 
         // The props in the packages folder of an old repository are the packages' own.
-        return ProjectInventory.IsProjectFile(path) || IsLock(parts[^1]) || parts[^1].Equals(PackagesConfig, StringComparison.OrdinalIgnoreCase)
+        return ProjectInventory.IsProjectFile(path) || IsLock(parts[^1]) || parts[^1].Equals(PackagesConfig, StringComparison.OrdinalIgnoreCase) || parts[^1].Equals(FeedsConfig, StringComparison.OrdinalIgnoreCase)
             || (IsShared(parts[^1]) && !folders.Contains("packages", StringComparer.OrdinalIgnoreCase));
     }
 
@@ -90,9 +106,16 @@ public sealed class RemotePackages
         var (projects, shared, configs, locks) = (new Dictionary<string, MsBuildFile>(StringComparer.Ordinal), new Dictionary<string, MsBuildFile>(StringComparer.Ordinal),
             new Dictionary<string, ListedPackages>(StringComparer.Ordinal), new Dictionary<string, ListedPackages>(StringComparer.Ordinal));
         var projectPaths = new List<string>();
+        var feeds = new List<RemoteFile>();
         foreach (var file in files)
         {
             var name = NameOf(file.Path);
+            if (name.Equals(FeedsConfig, StringComparison.OrdinalIgnoreCase) && file.Text is not null)
+            {
+                feeds.Add(file);
+                continue;
+            }
+
             var isProject = ProjectInventory.IsProjectFile(file.Path);
             var isLock = !isProject && IsLock(name);
             var isConfig = !isProject && name.Equals(PackagesConfig, StringComparison.OrdinalIgnoreCase);
@@ -120,12 +143,13 @@ public sealed class RemotePackages
         var result = new RemotePackages(isPartial)
         {
             UnreadFiles = unread,
-            KnowsIndirect = bringsNothing || projectPaths.TrueForAll(p => ListOf(p, locks.Keys, projectPaths) is not null || configs.Keys.Any(c => FolderOf(c).Equals(FolderOf(p), StringComparison.OrdinalIgnoreCase))),
+            KnowsIndirect = bringsNothing || projectPaths.TrueForAll(p => IsListed(p, locks.Keys, configs.Keys, projectPaths)),
         };
         Copy(projects, result._projects);
         Copy(shared, result._shared);
         Copy(configs, result._configs);
         Copy(locks, result._locks);
+        feeds.ForEach(f => result._feeds[f.Path] = f.Text!.TrimStart('\uFEFF'));
         return result;
 
         static void Copy<T>(Dictionary<string, T> from, Dictionary<string, T> to)
@@ -136,6 +160,70 @@ public sealed class RemotePackages
             }
         }
     }
+
+    /// <summary>A file has every package of the project, the ones that others bring too.</summary>
+    private static bool IsListed(string project, IEnumerable<string> locks, IEnumerable<string> configs, IReadOnlyCollection<string> projects) =>
+        ListOf(project, locks, projects) is not null || configs.Any(c => FolderOf(c).Equals(FolderOf(project), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>What to ask the feeds about: the projects without a list of all their packages.</summary>
+    internal IReadOnlyList<PackageRequest> Requests() =>
+        [.. _projects.Where(p => !IsListed(p.Key, _locks.Keys, _configs.Keys, _projects.Keys)).OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase).Select(p =>
+        {
+            var own = PackagesOf(p.Key).ToList();
+            var isPinned = Values("$(CentralPackageTransitivePinningEnabled)", p.Key).Exists(v => v.Equals("true", StringComparison.OrdinalIgnoreCase));
+            return new PackageRequest(p.Key, p.Value.Sdk.StartsWith("Microsoft.NET.Sdk.Web", StringComparison.OrdinalIgnoreCase),
+                !Values("$(RestoreEnablePackagePruning)", p.Key).Exists(v => v.Equals("false", StringComparison.OrdinalIgnoreCase)), FrameworksOf(p.Key), own, [.. ProjectsOf(p.Key).SelectMany(PackagesOf).Distinct()],
+                isPinned ? [.. Nearest(p.Key, f => f.PackageVersions).SelectMany(v => Values(v.Item.Version?.Value, v.Path).Select(value => new PackageDependency(v.Item.Id, value)))] : [],
+                [.. _feeds.Where(f => IsAbove(FolderOf(f.Key), p.Key)).OrderBy(f => FolderOf(f.Key).Length).Select(f => (f.Key, f.Value))]);
+        })];
+
+    /// <summary>The packages of a project file, and the ones that the shared files above it add.</summary>
+    private IEnumerable<PackageDependency> PackagesOf(string project) =>
+        _projects[project].PackageReferences.Select(r => (Path: project, Item: r))
+            .Concat(_shared.Where(f => IsAbove(FolderOf(f.Key), project)).SelectMany(f => f.Value.PackageReferences.Concat(f.Value.GlobalPackageReferences).Select(r => (Path: f.Key, Item: r))))
+            .SelectMany(r => Uses(r.Item.Id, r.Item, r.Path).Select(u => new PackageDependency(r.Item.Id, u.Version))).Distinct();
+
+    /// <summary>The projects that it uses, and the ones that those use.</summary>
+    private HashSet<string> ProjectsOf(string project)
+    {
+        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var next = new Queue<string>([project]);
+        while (next.TryDequeue(out var path))
+        {
+            foreach (var reference in _projects[path].ProjectReferences)
+            {
+                var parts = new List<string>(FolderOf(path).Split('/', StringSplitOptions.RemoveEmptyEntries));
+                foreach (var part in reference.Replace('\\', '/').Split('/').Where(p => p.Length > 0 && p != "."))
+                {
+                    if (part != "..")
+                    {
+                        parts.Add(part);
+                    }
+                    else if (parts.Count > 0)
+                    {
+                        parts.RemoveAt(parts.Count - 1);
+                    }
+                }
+
+                var other = string.Join('/', parts);
+                if (_projects.ContainsKey(other) && !other.Equals(project, StringComparison.OrdinalIgnoreCase) && found.Add(other))
+                {
+                    next.Enqueue(other);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    private List<string?> FrameworksOf(string project)
+    {
+        var found = Values("$(TargetFrameworks)", project).Concat(Values("$(TargetFramework)", project)).SelectMany(v => v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .SelectMany(v => Values(v, project)).Where(v => !v.Contains('$', StringComparison.Ordinal)).Distinct(StringComparer.OrdinalIgnoreCase).ToList<string?>();
+        return found.Count > 0 ? found : [null];
+    }
+
+    private static bool IsAbove(string folder, string path) => folder.Length == 0 || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
 
     private static object? Parse(string text, bool isLock, bool isConfig)
     {
@@ -152,10 +240,12 @@ public sealed class RemotePackages
     /// <summary>Every package that a file names.</summary>
     public IEnumerable<string> Names =>
         _projects.Values.Concat(_shared.Values).SelectMany(f => f.PackageReferences.Concat(f.GlobalPackageReferences).Concat(f.PackageVersions)).Select(i => i.Id)
-            .Concat(_configs.Values.Concat(_locks.Values).SelectMany(l => l.Names)).Distinct(StringComparer.OrdinalIgnoreCase);
+            .Concat(_configs.Values.Concat(_locks.Values).SelectMany(l => l.Names))
+            .Concat(Brought?.SelectMany(b => b.Packages.Packages.Keys) ?? []).Distinct(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Where the package with this exact name is, one for each place that names it.</summary>
-    public IReadOnlyList<PackageUse> Find(string id)
+    /// <param name="withEstimates">Also where another package probably brings it, when the feeds were asked.</param>
+    public IReadOnlyList<PackageUse> Find(string id, bool withEstimates = true)
     {
         ArgumentNullException.ThrowIfNull(id);
         var uses = new List<PackageUse>();
@@ -193,6 +283,12 @@ public sealed class RemotePackages
                     uses.Add(new(entry.IsIndirect ? PackageUseKind.Indirect : PackageUseKind.Project, version, [new(path, null, "the version it was restored with")], entry.Through));
                 }
             }
+        }
+
+        foreach (var (path, brought) in withEstimates ? Brought ?? [] : [])
+        {
+            uses.AddRange((brought.Packages.GetValueOrDefault(id) ?? []).Where(b => !uses.Exists(u => u.Kind != PackageUseKind.Estimated && u.Version == b.Version))
+                .Select(b => new PackageUse(PackageUseKind.Estimated, b.Version, [new(path, null, "probably gets it")], b.Through)));
         }
 
         if (uses.Count == 0)

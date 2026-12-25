@@ -20,6 +20,9 @@ public sealed class FeedCredentials(string username, string password)
 /// <summary>A package source from NuGet.Config.</summary>
 public sealed record FeedSource(string Name, string Url, FeedCredentials? Credentials, string? CredentialProblem = null)
 {
+    /// <summary>The user's own NuGet.Config names it.</summary>
+    internal bool IsOwn { get; init; }
+
     public bool IsNuGetOrg => Uri.TryCreate(Url, UriKind.Absolute, out var u)
                               && string.Equals(u.Host, "api.nuget.org", StringComparison.OrdinalIgnoreCase);
 
@@ -154,6 +157,23 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
         }
     }
 
+    /// <summary>
+    /// The feeds of a repository that isn't on this machine, from the text of its NuGet.Config files, the closest one last.
+    /// A folder that only it names isn't opened.
+    /// </summary>
+    public FeedSet ForRepository(IReadOnlyList<(string Path, string Text)> configs)
+    {
+        ArgumentNullException.ThrowIfNull(configs);
+        var texts = configs.ToDictionary(c => c.Path, c => c.Text, StringComparer.Ordinal);
+        var set = Read([.. File.Exists(_userConfigPath) ? (string[])[_userConfigPath] : [], .. configs.Select(c => c.Path)], texts);
+        return new FeedSet
+        {
+            Sources = [.. set.Sources.Select(s => s.IsLocal && !s.IsOwn ? s with { CredentialProblem = "it is a folder, and the repository isn't on this machine." } : s)],
+            Mapping = set.Mapping,
+            ConfigFiles = set.ConfigFiles,
+        };
+    }
+
     private static string? FindConfig(string dir)
     {
         foreach (var name in FileNames)
@@ -168,7 +188,7 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
         return null;
     }
 
-    private FeedSet Read(List<string> files)
+    private FeedSet Read(List<string> files, Dictionary<string, string>? texts = null)
     {
         // Every source declared, in order; a <clear/> in a later (closer) file forgets the earlier ones.
         var sources = new List<(string Name, string Url, string File)>();
@@ -187,7 +207,7 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
             XDocument doc;
             try
             {
-                doc = XDocument.Load(file);
+                doc = texts?.GetValueOrDefault(file) is { } text ? XDocument.Parse(text) : XDocument.Load(file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
             {
@@ -292,7 +312,7 @@ public sealed class NuGetConfigReader(string? userConfigPath = null, Func<string
                 continue;
             }
 
-            feeds.Add(new FeedSource(name, location, creds, problem));
+            feeds.Add(new FeedSource(name, location, creds, problem) { IsOwn = file == _userConfigPath });
         }
 
         return new FeedSet

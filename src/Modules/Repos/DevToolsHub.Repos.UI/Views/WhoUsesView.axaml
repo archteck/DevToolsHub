@@ -18,7 +18,7 @@
         <v:GitHubSetupView IsVisible="{Binding NeedsSetup}" />
         <DockPanel IsVisible="{Binding !NeedsSetup}">
             <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
-                <Grid ColumnDefinitions="1.4*,12,*,16,1.4*" RowDefinitions="Auto,4,Auto">
+                <Grid ColumnDefinitions="1.4*,12,*,16,1.4*" RowDefinitions="Auto,4,Auto,Auto">
                     <TextBlock Classes="Label" Text="Package" />
                     <TextBlock Grid.Column="2" Classes="Label" Text="Solved in version (optional)" TextTrimming="CharacterEllipsis" />
                     <AutoCompleteBox Grid.Row="2" Text="{Binding Package}" ItemsSource="{Binding Names}" MinimumPrefixLength="2" FilterMode="Contains" PlaceholderText="Newtonsoft.Json"
@@ -26,10 +26,20 @@
                     <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding SolvedIn}" PlaceholderText="13.0.1" AutomationProperties.Name="Solved in version"
                              ToolTip.Tip="Older ones show in red. With a fix for each line, write them all: 8.0.5, 9.0.3" />
                     <TextBlock Grid.Row="2" Grid.Column="4" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Answer}" TextWrapping="Wrap" />
+                    <CheckBox Grid.Row="3" Grid.ColumnSpan="5" Margin="0,8,0,0" IsChecked="{Binding AsksFeeds}"
+                              ToolTip.Tip="For the repositories without a packages.lock.json. The names and versions of their packages go to the feeds of your NuGet.Config and of theirs, as in a restore">
+                        <TextBlock Text="Estimate what comes inside other packages, by asking the NuGet feeds" TextWrapping="Wrap" />
+                    </CheckBox>
                 </Grid>
             </Border>
             <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasWarning}">
                 <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+            </Border>
+            <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasFeedWarning}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding FeedWarning}" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Classes="Small" Margin="12,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanSignIn}" Command="{Binding SignInCommand}" ToolTip.Tip="In the browser, as in a restore">Sign in</Button>
+                </Grid>
             </Border>
             <Grid RowDefinitions="3*,12,*">
                 <hub:PaneSplitter Grid.Row="1" Key="WhoUses" ResizeDirection="Rows" Background="Transparent" />
@@ -45,7 +55,10 @@
                         <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="8,0,8,8" IsVisible="{Binding HasNote}">
                             <Grid ColumnDefinitions="*,Auto">
                                 <TextBlock VerticalAlignment="Center" Text="{Binding Note}" TextWrapping="Wrap" />
-                                <Button Grid.Column="1" Classes="Small" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ToggleMissingCommand}" Content="{Binding NoteAction}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <Button Classes="Small" IsVisible="{Binding CanAskFeeds}" Command="{Binding AskFeedsCommand}" ToolTip.Tip="An estimate of what comes inside other packages">Ask the feeds</Button>
+                                    <Button Classes="Small" Command="{Binding ToggleMissingCommand}" Content="{Binding NoteAction}" />
+                                </StackPanel>
                             </Grid>
                         </Border>
                         <hub:TableHeader DockPanel.Dock="Top" Key="WhoUses" Pinned="1" Columns="1.6*:200,auto:100-200,*:130,1.4*:180,auto:100-150" List="{Binding #Rows}" Margin="0,0,0,6">
@@ -80,7 +93,7 @@
                                                 <TextBlock Text="{Binding Source, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                                 <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding SourceInfo}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
-                                            <Border Grid.Column="4" Classes="Pill" Classes.bad="{Binding IsBefore}" Classes.good="{Binding IsSolved}" Classes.warn="{Binding IsUnknown}" Classes.info="{Binding IsUses}">
+                                            <Border Grid.Column="4" Classes="Pill" Classes.bad="{Binding IsBefore}" Classes.good="{Binding IsSolved}" Classes.warn="{Binding IsDoubtful}" Classes.info="{Binding IsUses}" Classes.muted="{Binding IsQuiet}">
                                                 <TextBlock Text="{Binding StateText}" />
                                             </Border>
                                         </hub:TableRow>
