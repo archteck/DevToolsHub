@@ -6,6 +6,7 @@ What is on GitHub, in all your repositories at once. It uses [GitHub CLI](https:
 
 - [Pull requests](#pull-requests)
 - [Repository check-up](#repository-check-up)
+- [Upgrade all repositories](#upgrade-all-repositories)
 
 ## Pull requests
 
@@ -51,3 +52,38 @@ What needs a look in all your repositories and the ones of your organizations, i
 - the ones with commits that came after the merge.
 
 Each branch is looked at again just before it is deleted. Your local branches stay, and GitHub can restore a deleted one from the page of its pull request.
+
+## Upgrade all repositories
+
+Moves the repositories of an organization, or your own, to a newer .NET, with a pull request for each branch: `main`, `qa`, `prod` and whatever others you have.
+
+![An upgrade that stopped at a branch whose build has an error, with what to do about it](images/mass-upgrade.png)
+
+Choose the owner, the .NET to go to, a prefix for the new branches and a work folder, and press **Find repositories**. It reads the project files on GitHub, without cloning anything, and lists the repositories with a branch behind. Branches of environments come picked, and you can pick others. The list over the table also shows what was left out and why: no permission to push, a branch with that name already there, .NET Framework, or a version that couldn't be read. Archived repositories and forks aren't read.
+
+The .NET versions are the supported ones and any newer one you have the SDK of. To start, the SDK of the one you choose has to be installed.
+
+**Upgrade** shows what will be done and asks first. Then, one branch at a time, the ones of test environments before production:
+
+1. it clones the repository into a folder of its own inside the work folder, so the clones you work on aren't touched, and makes the new branch: `ABC-123/main` for `main`;
+2. it changes what [.NET upgrade](upgrade.md) changes: the target framework, `global.json`, the packages that belong to .NET, `dotnet-ef`, the pipelines and the Dockerfiles. Other packages stay, for [Dependabot](repositories.md#dependabot) or for you;
+3. it builds in Release and runs the tests;
+4. when that passes, it sends the branch to GitHub and opens the pull request into the branch it came from, without a reviewer. Its text says what changed, how it was checked and what to look at before the merge.
+
+Every branch gets the same package versions, so that taking `qa` to `prod` later isn't a conflict.
+
+**When a branch fails**, everything stops there and nothing of it is on GitHub. **To fix** has the errors, **Output** what the command wrote and **Changes** what was changed so far. You can:
+
+- correct it in its folder, in your editor, and **Try again**. You don't need to commit: what you change goes in the pull request as a second commit;
+- use the correction you made in another branch of the same repository;
+- ask **Did it fail before?**, which builds the branch without the upgrade;
+- start the branch over, or leave the branch or the repository out;
+- stop, and go on another day: it goes on from there, also after closing the app.
+
+At the start you can choose to go on with the others instead and look at the failed ones at the end, and to stop after the first repository, to see how its pull requests look before doing the rest.
+
+It never merges, never forces a push and never changes a branch that exists. When a branch gets new commits meanwhile, it starts from them and tests again. The folder of a branch is deleted once its pull request is open.
+
+GitHub doesn't let the author of a pull request approve it. Someone else does, in [Pull requests](#pull-requests), which picks these all at once when they only have what the app changed.
+
+A repository without tests says *no tests*, in the list and in its pull request: there, only the build says that it works. A build runs what the projects say, so only upgrade repositories you trust.

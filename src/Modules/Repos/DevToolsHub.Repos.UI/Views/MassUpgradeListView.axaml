@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.MassUpgradeListView"
+             x:DataType="vm:MassUpgradeViewModel">
+    <!-- What to upgrade: the organization, the .NET, the branches and the repositories that are behind -->
+    <DockPanel>
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Unfinished}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:UnfinishedUpgrade">
+                    <Border Classes="Banner">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock VerticalAlignment="Center" Text="An upgrade in the work folder isn't finished." TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Classes="Small" Margin="8,0,0,0" Content="{Binding Text}" CommandParameter="{Binding}"
+                                    Command="{Binding $parent[v:MassUpgradeListView].((vm:MassUpgradeViewModel)DataContext).ResumeCommand}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border DockPanel.Dock="Top" Classes="Card" Padding="14,12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="1.2*,12,*,12,*,12,1.6*,12,Auto" RowDefinitions="Auto,4,Auto">
+                    <TextBlock Classes="Label" Text="Repositories of" />
+                    <TextBlock Grid.Column="2" Classes="Label" Text="Upgrade to" />
+                    <TextBlock Grid.Column="4" Classes="Label" Text="Prefix of the new branches" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="6" Classes="Label" Text="Work folder" />
+                    <ComboBox Grid.Row="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Owners}" SelectedItem="{Binding SelectedOwner}" PlaceholderText="Nobody yet"
+                              ToolTip.Tip="You, or one of your organizations" AutomationProperties.Name="Owner of the repositories" />
+                    <ComboBox Grid.Row="2" Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" ToolTip.Tip="{Binding Target.Tip}" AutomationProperties.Name="Upgrade to" />
+                    <TextBox Grid.Row="2" Grid.Column="4" Text="{Binding Prefix}" PlaceholderText="ABC-123" AutomationProperties.Name="Prefix of the new branches"
+                             ToolTip.Tip="ABC-123 makes the branch ABC-123/main for the branch main" />
+                    <Grid Grid.Row="2" Grid.Column="6" ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding WorkFolder}" PlaceholderText="Where they are cloned" AutomationProperties.Name="Work folder"
+                                 ToolTip.Tip="The repositories are cloned here, in a folder of their own: the clones you work on aren't touched. A short path avoids names that are too long for Windows." />
+                        <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="Pick the folder">...</Button>
+                    </Grid>
+                    <Button Grid.Row="2" Grid.Column="8" Classes="accent" Command="{Binding FindCommand}" IsVisible="{Binding !HasRepositories}" IsEnabled="{Binding !IsBusy}"
+                            ToolTip.Tip="Reads the .NET of every branch from GitHub, without cloning (F5)">Find repositories</Button>
+                    <Button Grid.Row="2" Grid.Column="8" Command="{Binding FindCommand}" IsVisible="{Binding HasRepositories}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Ask GitHub again (F5)">Refresh</Button>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasRepositories}">
+                    <TextBlock Classes="Label" Text="Branches" Margin="0,6,12,0" />
+                    <ScrollViewer Grid.Column="1" MaxHeight="68">
+                        <ItemsControl ItemsSource="{Binding Branches}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BranchChoiceViewModel">
+                                    <ToggleButton Classes="Small" Padding="8,3" IsChecked="{Binding IsPicked}" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Count}" Opacity="0.7" />
+                                        </StackPanel>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+                <TextBlock Classes="Hint" Text="{Binding StartHint}" TextWrapping="Wrap" IsVisible="{Binding HasRepositories}" />
+            </StackPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" Classes="Banner Warning" IsVisible="{Binding HasWarning}">
+            <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+        </Border>
+        <Panel>
+            <Border Classes="Card" Padding="24" IsVisible="{Binding !HasRepositories}">
+                <hub:EmptyState Title="Every repository on the new .NET"
+                                Text="It finds the branches that are behind, without cloning them. Then it goes through them one by one: new branch, new version, build, tests, and a pull request when all of it works. Where it doesn't, it stops and you decide." />
+            </Border>
+            <Border Classes="Card" Padding="8" IsVisible="{Binding HasRepositories}">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="8,6,8,8">
+                        <ComboBox MinWidth="200" ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}" ToolTip.Tip="Which ones to show" AutomationProperties.Name="Which ones to show" />
+                        <TextBox Grid.Column="1" Margin="8,0,0,0" Text="{Binding FilterText}" PlaceholderText="Filter by name" AutomationProperties.Name="Filter" />
+                    </Grid>
+                    <hub:TableHeader DockPanel.Dock="Top" Key="MassUpgrade" Pinned="1" Columns="*:240,1.6*:260" List="{Binding #Rows}" Margin="0,0,0,6">
+                        <StackPanel Orientation="Horizontal">
+                            <CheckBox MinWidth="0" MinHeight="0" Margin="4,0,6,0" IsChecked="{Binding IsAllPicked}" ToolTip.Tip="Pick every repository on the list, or none" AutomationProperties.Name="Pick every repository on the list" />
+                            <TextBlock Classes="Section" Text="REPOSITORY" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Classes="Section" Text="BRANCHES, WITH THE .NET THEY ARE ON" />
+                    </hub:TableHeader>
+                    <Panel>
+                        <hub:EmptyState Classes="Pane" IsVisible="{Binding !Rows.Count}" Text="{Binding EmptyText}" />
+                        <ListBox Name="Rows" Classes="Plain" ItemsSource="{Binding Rows}" IsVisible="{Binding Rows.Count}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MassRepositoryRow">
+                                    <hub:TableRow Margin="0,3">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,8,0">
+                                            <CheckBox MinWidth="0" Margin="4,0,6,0" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" AutomationProperties.Name="{Binding Name}" />
+                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                            <Border Grid.Column="2" Classes="Pill warn" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding HasNoTests}" ToolTip.Tip="No test project: only the build will say whether it still works">
+                                                <TextBlock Text="no tests" />
+                                            </Border>
+                                        </Grid>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                            <ItemsControl ItemsSource="{Binding Branches}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="4" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:BranchPill">
+                                                        <Border Classes="Pill" ToolTip.Tip="{Binding Tip}"
+                                                                Classes.good="{Binding StateClass, Converter={x:Static vm:Converters.IsGood}}"
+                                                                Classes.warn="{Binding StateClass, Converter={x:Static vm:Converters.IsWarn}}"
+                                                                Classes.info="{Binding StateClass, Converter={x:Static vm:Converters.IsInfo}}">
+                                                            <TextBlock Text="{Binding Text}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </hub:TableRow>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Panel>
+                </DockPanel>
+            </Border>
+        </Panel>
+    </DockPanel>
+</UserControl>

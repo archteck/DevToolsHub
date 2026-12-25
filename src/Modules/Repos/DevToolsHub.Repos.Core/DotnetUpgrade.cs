@@ -45,6 +45,9 @@ public sealed record UpgradeOptions(int Target)
 
     /// <summary>The newest version of each package, when the feeds were asked; 11.0.0 for the others.</summary>
     public IReadOnlyDictionary<string, string> PackageVersions { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Packages that stay as they are: no feed has a version of them for the target.</summary>
+    public IReadOnlySet<string> LeftAlone { get; init; } = new HashSet<string>();
 }
 
 public sealed record UpgradePlan(IReadOnlyList<UpgradeEdit> Edits, IReadOnlyList<FileChange> Changes, IReadOnlyList<UpgradeTask> Tasks);
@@ -236,6 +239,13 @@ public static partial class DotnetUpgrade
         return [.. packages.Select(p => new UpgradePackage(p.Key, p.Value))];
     }
 
+    /// <summary>The repository has a dotnet-ef in its tools that is behind <paramref name="target"/>.</summary>
+    public static bool HasOldEfTool(UpgradeRepository repository, int target)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        return repository.Files.Any(f => f.Kind == UpgradeFileKind.ToolManifest && EfTool().Match(f.Text) is { Success: true } m && IsBehind(m.Groups[2].Value, target));
+    }
+
     private static bool IsAligned(string id) =>
         s_aligned.Contains(id) || (s_alignedPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase)) && !s_ownVersion.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase)));
 
@@ -351,7 +361,7 @@ public static partial class DotnetUpgrade
             {
                 properties.Add($"{id} takes its version from {version.Value.Trim()}");
             }
-            else if (options.Areas.Contains(UpgradeArea.Packages) && IsBehind(version.Value, options.Target))
+            else if (options.Areas.Contains(UpgradeArea.Packages) && !options.LeftAlone.Contains(id) && IsBehind(version.Value, options.Target))
             {
                 var to = options.PackageVersions.GetValueOrDefault(id) ?? $"{options.Target}.0.0";
                 edits.Add(new(UpgradeArea.Packages, path, id, version.Value.Trim(), to));
@@ -428,7 +438,7 @@ public static partial class DotnetUpgrade
     private static string Tools(string path, string text, UpgradeOptions options, List<UpgradeEdit> edits) =>
         !options.Areas.Contains(UpgradeArea.Tools) ? text : EfTool().Replace(text, m =>
         {
-            if (!IsBehind(m.Groups[2].Value, options.Target))
+            if (options.LeftAlone.Contains("dotnet-ef") || !IsBehind(m.Groups[2].Value, options.Target))
             {
                 return m.Value;
             }

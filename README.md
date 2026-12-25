@@ -16,12 +16,12 @@ Some tools drive the .NET tooling on your machine (the .NET SDK, `dotnet ef`, Ki
 
 ## Tools
 
-62 tools in eleven groups. Each page has what every tool does, with screenshots.
+63 tools in eleven groups. Each page has what every tool does, with screenshots.
 
 | Group | Tools |
 |---|---|
 | [Repositories](docs/repositories.md) | [Git repositories](docs/repositories.md#git-repositories), [Ready for a PR](docs/repositories.md#ready-for-a-pr), [Forgotten secrets](docs/repositories.md#forgotten-secrets), [Project inventory](docs/repositories.md#project-inventory), [.gitignore](docs/repositories.md#gitignore), [Dependabot](docs/repositories.md#dependabot) |
-| [GitHub](docs/github.md) | [Pull requests](docs/github.md#pull-requests), [Repository check-up](docs/github.md#repository-check-up) |
+| [GitHub](docs/github.md) | [Pull requests](docs/github.md#pull-requests), [Repository check-up](docs/github.md#repository-check-up), [Upgrade all repositories](docs/github.md#upgrade-all-repositories) |
 | [Packages and SDKs](docs/packages-and-sdks.md) | [NuGet packages](docs/packages-and-sdks.md#nuget-packages), [.NET SDKs and runtimes](docs/packages-and-sdks.md#net-sdks-and-runtimes), [.NET tools and templates](docs/packages-and-sdks.md#net-tools-and-templates), [Central package versions](docs/packages-and-sdks.md#central-package-versions), [nuget.config](docs/packages-and-sdks.md#nugetconfig) |
 | [Configuration](docs/configuration.md) | [User secrets](docs/configuration.md#user-secrets), [Launch settings](docs/configuration.md#launch-settings), [.editorconfig](docs/configuration.md#editorconfig), [Settings matrix](docs/configuration.md#settings-matrix), [Translations](docs/configuration.md#translations), [appsettings ↔ flat keys](docs/configuration.md#appsettings--flat-keys), [web.config transforms](docs/configuration.md#webconfig-transforms), [IIS machine key](docs/configuration.md#iis-machine-key) |
 | [Build and diagnose](docs/build-and-diagnose.md) | [Test coverage](docs/build-and-diagnose.md#test-coverage), [Stack trace](docs/build-and-diagnose.md#stack-trace), [Clean bin and obj](docs/build-and-diagnose.md#clean-bin-and-obj), [Azure Pipelines](docs/build-and-diagnose.md#azure-pipelines), [Dependency injection](docs/build-and-diagnose.md#dependency-injection), [.NET assembly info](docs/build-and-diagnose.md#net-assembly-info), [Log viewer](docs/build-and-diagnose.md#log-viewer) |

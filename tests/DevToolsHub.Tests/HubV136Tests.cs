@@ -22,7 +22,7 @@ public sealed class HubV136Tests : IDisposable
     {
         Assert.All(ModuleCatalog.All, m => Assert.True(Icon.Exists(m.Icon), $"{m.Id}: {m.Icon}"));
         Assert.Equal(ModuleCatalog.All.Count, ModuleCatalog.All.Select(m => m.Icon).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(ModuleCatalog.All.GroupBy(m => m.Group), g => Assert.InRange(g.Count(), g.Key == ToolGroup.GitHub ? 2 : 3, 10)); // GitHub has two, and room for more
+        Assert.All(ModuleCatalog.All.GroupBy(m => m.Group), g => Assert.InRange(g.Count(), 3, 10));
         Assert.Equal(Enum.GetValues<ToolGroup>().Order(), ModuleCatalog.All.Select(m => m.Group).Distinct().Order());
     }
 

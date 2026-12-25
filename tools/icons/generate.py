@@ -14,7 +14,7 @@ import sys
 # The name used in the app -> the Fluent icon (20 px, regular unless it says filled).
 ICONS = {
     # Tools
-    "GitRepos": "branch", "PrCheck": "branch_request", "PullRequests": "merge", "RepositoryCheckup": "stethoscope", "SecretScan": "shield_keyhole", "ProjectInventory": "text_bullet_list_square",
+    "GitRepos": "branch", "PrCheck": "branch_request", "PullRequests": "merge", "RepositoryCheckup": "stethoscope", "MassUpgrade": "stack_arrow_forward", "SecretScan": "shield_keyhole", "ProjectInventory": "text_bullet_list_square",
     "GitIgnore": "eye_off", "Dependabot": "bot", "CleanOutput": "broom",
     "Packages": "box", "CentralPackages": "box_multiple", "NuGetConfig": "cloud_arrow_down", "Sdks": "layer", "DotnetTools": "wrench_screwdriver",
     "SettingsMatrix": "table_settings", "Translations": "translate", "UserSecrets": "key", "AppSettings": "braces_variable", "LaunchSettings": "play_settings",

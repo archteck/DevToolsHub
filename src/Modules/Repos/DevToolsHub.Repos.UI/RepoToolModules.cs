@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new RepositoryCheckupTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new RepositoryCheckupTool(), new MassUpgradeTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new TranslationsTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
@@ -64,6 +64,25 @@ public sealed class RepositoryCheckupTool : IToolModule
         ["github", "gh", "security", "alerts", "vulnerabilities", "vulnerable", "dependabot", "build", "failing", "ci", "pipeline", "delete branch", "merged branches", "stale", "health", "organization"];
 
     public object CreateViewModel(IToolHost host) => new RepositoryCheckupViewModel(host, new GitHubCli(), new GitRunner());
+}
+
+public sealed class MassUpgradeTool : IToolModule
+{
+    public string Id => MassUpgradeViewModel.ToolId;
+
+    public string Title => "Upgrade all repositories";
+
+    public string Description => "Moves the branches of every repository of an organization to a newer .NET: clones, upgrades, builds, tests and opens the pull requests";
+
+    public ToolGroup Group => ToolGroup.GitHub;
+
+    public string Icon => "MassUpgrade";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["upgrade", "github", "gh", "bulk", "mass", "organization", "net11", "net12", "target framework", "global.json", "nuget", "pull request", "branches", "all repositories", "version"];
+
+    public object CreateViewModel(IToolHost host) =>
+        new MassUpgradeViewModel(host, new GitHubCli(), new GitRunner(), new DevToolsHub.DotnetEnv.Core.Services.DotnetCli(), new NuGetClient(credentialProvider: new AzureArtifactsCredentialProvider()));
 }
 
 public sealed class PrCheckTool : IToolModule

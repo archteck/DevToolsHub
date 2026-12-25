@@ -84,6 +84,9 @@ public sealed record PrCheckReport(IReadOnlyList<PrCheckResult> Results, IReadOn
 /// </summary>
 public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
 {
+    /// <summary>The summary of test projects without a single test.</summary>
+    internal const string NoTestsRan = "No tests ran.";
+
     private const int MaxLines = 200_000;
     private const int ShownLines = 5_000;
     private const int MaxFindings = 500;
@@ -441,7 +444,7 @@ public sealed class PrChecker(IGitRunner git, DotnetStream dotnet)
             var summary = PrCheckOutput.Tests(test.Lines, platform);
             if (summary.Total == 0 && (test.Success || test.Lines.Any(l => l.Contains("Zero tests ran", StringComparison.OrdinalIgnoreCase))))
             {
-                return new PrCheckResult(PrCheckKind.Tests, PrCheckState.NotRun, "No tests ran.") { Output = test.Shown };
+                return new PrCheckResult(PrCheckKind.Tests, PrCheckState.NotRun, NoTestsRan) { Output = test.Shown };
             }
 
             var skipped = summary.Skipped > 0 ? $", {summary.Skipped} skipped" : string.Empty;

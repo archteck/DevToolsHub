@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.MassUpgradeQuestionView"
+             x:DataType="vm:MassUpgradeViewModel">
+    <!-- Before anything is cloned: what will happen, and how it should stop -->
+    <Border Classes="Card" Padding="18,16" VerticalAlignment="Top">
+        <ScrollViewer>
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Question.Title}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+                        <Button Command="{Binding CancelQuestionCommand}" ToolTip.Tip="Back to the list (Esc)">Cancel</Button>
+                        <Button Classes="accent" Command="{Binding GoCommand}">Start</Button>
+                    </StackPanel>
+                </Grid>
+                <Border Classes="Banner Warning" Margin="0" IsVisible="{Binding Question.HasWarnings}">
+                    <TextBlock Text="{Binding Question.Warnings}" TextWrapping="Wrap" />
+                </Border>
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="Label" Text="For each branch, one after the other" />
+                    <TextBlock TextWrapping="Wrap" Text="1. Clones the repository into the work folder, and starts the new branch from the branch on GitHub." />
+                    <TextBlock TextWrapping="Wrap" Text="2. Changes the .NET version, global.json, the packages that belong to .NET, pipelines and Dockerfiles. Other packages stay as they are." />
+                    <TextBlock TextWrapping="Wrap" Text="3. Builds and runs the tests. Only when they pass, the new branch goes to GitHub with a pull request into the branch it came from, without a reviewer." />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <CheckBox IsChecked="{Binding Question.StopsAfterFirst}">Stop after the first repository, to look at its pull requests</CheckBox>
+                    <CheckBox IsChecked="{Binding Question.GoesOnAfterErrors}" ToolTip.Tip="Without it, the first branch that fails stops everything until you decide">When a branch fails, go on with the others and leave it for the end</CheckBox>
+                    <CheckBox IsChecked="{Binding Question.KeepsOlder}" ToolTip.Tip="A library for net10.0 and net11.0 gets the new one too, instead of losing the older">Projects with several frameworks keep the older ones too</CheckBox>
+                </StackPanel>
+                <TextBlock Classes="Hint" TextWrapping="Wrap"
+                           Text="A build runs what the projects say and the tests run their code, on this computer and with your user: only upgrade repositories you trust. Nothing is merged, no branch that exists is changed, and you can stop at any time and go on later. The pull requests are opened with your name, and GitHub doesn't let their author approve them." />
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>
