@@ -11,11 +11,11 @@
             <DockPanel>
                 <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
                 <hub:TableHeader DockPanel.Dock="Top" Key="CheckupAlerts" Pinned="1" Columns="2.4*:260,auto:90-130,auto:110-180,1.2*:170,auto:90-150" List="{Binding #Rows}" Margin="0,0,0,6">
-                    <TextBlock Classes="Section" Text="PACKAGE" />
-                    <TextBlock Grid.Column="1" Classes="Section" Text="SEVERITY" />
-                    <TextBlock Grid.Column="2" Classes="Section" Text="REPOSITORIES" />
-                    <TextBlock Grid.Column="3" Classes="Section" Text="FIXED IN" />
-                    <TextBlock Grid.Column="4" Classes="Section" Text="OLDEST ALERT" />
+                    <hub:SortTitle Text="PACKAGE" Column="package" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="1" Text="SEVERITY" Column="severity" DescendsFirst="True" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="2" Text="REPOSITORIES" Column="repositories" DescendsFirst="True" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="3" Text="FIXED IN" Column="fix" Sort="{Binding Sort}" />
+                    <hub:SortTitle Grid.Column="4" Text="OLDEST ALERT" Column="oldest" Sort="{Binding Sort}" />
                 </hub:TableHeader>
                 <Panel>
                     <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
@@ -27,13 +27,13 @@
                                     <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsModerate}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsModerate}" Classes.info="{Binding IsLow}" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SeverityText}" />
                                     </Border>
                                 <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding RepositoriesText}" TextWrapping="Wrap" />
                                     <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding FixText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
-                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding FixInfo}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes.Problem="{Binding HasNoFix}" Text="{Binding FixText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" Classes.Added="{Binding HasFixes}" FontSize="11.5" Text="{Binding FixInfo}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
                                 </hub:TableRow>
@@ -62,7 +62,7 @@
                             <DataTemplate x:DataType="vm:VulnerableRepositoryRow">
                                 <Grid ColumnDefinitions="3*,2*,140">
                                     <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Repository" Text="{Binding Title}" TextWrapping="Wrap" />
                                     <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Files}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 <TextBlock Grid.Column="1" Text="{Binding FixText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />

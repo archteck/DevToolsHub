@@ -903,6 +903,7 @@ public sealed partial class MassUpgradeRunnerTests
         Assert.Equal([("main", true), ("prod", true), ("qa", true)], tool.Branches.Select(b => (b.Name, b.IsPicked)));
         Assert.Equal("shop/orders", Assert.Single(tool.Rows).Name);
         Assert.Equal(["qa · 11", "prod · 11", "main · 11"], tool.Rows[0].Branches.Select(b => b.Text));
+        Assert.Equal(("https://github.com/shop/orders", 11), (tool.Rows[0].Url, tool.Rows[0].Oldest));
         tool.SelectedChoice = tool.Choices.Single(c => c.Key == MassRepositoryRow.Blocked);
         Assert.Equal(["It already has a branch ABC-123/main.", "You can't push to this repository."], tool.Rows.Select(r => r.Note));
 

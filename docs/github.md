@@ -8,6 +8,8 @@ What is on GitHub, in all your repositories at once. It uses [GitHub CLI](https:
 - [Repository check-up](#repository-check-up)
 - [Upgrade all repositories](#upgrade-all-repositories)
 
+In the tables of the three tools, click the title of a column to order by it, again for the other way round, and a third time for the usual order. The arrow says which one it is, and the app remembers it.
+
 ## Pull requests
 
 The open pull requests of all your repositories and of your organizations, to approve and merge many at a time: the ones of Dependabot, everyone else's, the ones waiting for your review, and your own.
@@ -28,7 +30,9 @@ They go one at a time, with a second between changes as GitHub asks, so a hundre
 
 **Everyone's, except Dependabot's** has what anybody opened in your repositories and your organizations, with a reviewer or without, drafts too. Type a name in the filter to see only the ones of that person. For an owner that isn't yours, it only looks in the repositories of your workspace folder.
 
-**Other pull requests** show their files and what changed in them. Each file has to be opened before the pull request can be picked, and again when new commits arrive.
+The second and third lists over the table show only one owner, or only one state: ready to merge, needing a review, with checks that failed or are running, or that can't be merged now. What a filter hides is never approved or merged, even if it was picked.
+
+**Other pull requests** show their files by folder, with how many were read in each, and what changed in them. Click a folder to close it, or use the left and right arrows. Each file has to be opened before the pull request can be picked, and again when new commits arrive.
 
 The exception are the .NET upgrades made with this app: they can be picked without opening them, all at once with **Pick**. The app knows them by a line in their commit, and only when that is the only commit, in a branch of the repository itself, and it changes nothing but project files, pipelines and Dockerfiles. One where somebody fixed code by hand has to be read. Anyone who can write to the repository can write that line, so the question says who opened them, and how many change a pipeline or a Dockerfile.
 
@@ -44,7 +48,7 @@ What needs a look in all your repositories and the ones of your organizations, i
 
 **Without Dependabot** are the repositories without a `dependabot.yml`. For one that is in your workspace folder, **Create** opens the [Dependabot](repositories.md#dependabot) tool there, which finds what it uses and writes the file. The commit and the push are yours.
 
-**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. None comes picked. One that only went into `qa`, for example, says *only in qa*, because it may still have to go to `main`: the box over the list leaves those out, and you can pick them one by one. Pick the ones to delete, and **Delete branches** shows the list and asks first. These always stay, and only the last two show on the list:
+**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. Order them by repository, date of the merge or state, or show only one state. None comes picked. One that only went into `qa`, for example, says *only in qa*, because it may still have to go to `main`: the box over the list leaves those out, and you can pick them one by one. Pick the ones to delete, and **Delete branches** shows the list and asks first. These always stay, and only the last two show on the list:
 
 - the main branch, and others that live long, such as `develop`, `qa`, `prd` or `release/2.0`;
 - the ones that were merged more than once;
@@ -61,7 +65,7 @@ Moves the repositories of an organization, or your own, to a newer .NET, with a 
 
 ![An upgrade that stopped at a branch whose build has an error, with what to do about it](images/mass-upgrade.png)
 
-Choose the owner, the .NET to go to, a prefix for the new branches and a work folder, and press **Find repositories**. It reads the project files on GitHub, without cloning anything, and lists the repositories with a branch behind. Branches of environments come picked, and you can pick others. The list over the table also shows what was left out and why: no permission to push, a branch with that name already there, .NET Framework, or a version that couldn't be read. Archived repositories and forks aren't read.
+Choose the owner, the .NET to go to, a prefix for the new branches and a work folder, and press **Find repositories**. It reads the project files on GitHub, without cloning anything, and lists the repositories with a branch behind. Branches of environments come picked, and you can pick others. The list over the table also shows what was left out and why: no permission to push, a branch with that name already there, .NET Framework, or a version that couldn't be read. Archived repositories and forks aren't read. **On GitHub** opens the page of a repository, to look at it first.
 
 The .NET versions are the supported ones and any newer one you have the SDK of. To start, the SDK of the one you choose has to be installed.
 

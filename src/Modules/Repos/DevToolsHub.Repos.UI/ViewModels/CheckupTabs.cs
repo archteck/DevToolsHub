@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls;
 using DevToolsHub.Repos.Core;
 
 namespace DevToolsHub.Repos.UI.ViewModels;
@@ -14,15 +15,32 @@ public sealed record CheckupChoice(string Key, string Text)
 }
 
 /// <summary>One question about every repository: its list, what filters it and what shows below for the selected line.</summary>
-public abstract partial class CheckupTabViewModel(RepositoryCheckupViewModel tool, string title, string placeholder) : ObservableObject
+public abstract partial class CheckupTabViewModel : ObservableObject
 {
+    internal const string ByRepository = "repository";
+
     private bool _isFilling;
 
-    public RepositoryCheckupViewModel Tool { get; } = tool;
+    protected CheckupTabViewModel(RepositoryCheckupViewModel tool, string title, string placeholder)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        (Tool, Title, Placeholder) = (tool, title, placeholder);
+        Sort = new TableSort(() =>
+        {
+            Tool.KeepSort(this);
+            Show();
+        });
+        Sort.Restore(tool.SortOf(title));
+    }
 
-    public string Title { get; } = title;
+    public RepositoryCheckupViewModel Tool { get; }
 
-    public string Placeholder { get; } = placeholder;
+    public string Title { get; }
+
+    public string Placeholder { get; }
+
+    /// <summary>The column that orders the list.</summary>
+    public TableSort Sort { get; }
 
     /// <summary>How many there are in all, whatever the filters show; empty until it is known.</summary>
     [ObservableProperty]
@@ -33,6 +51,15 @@ public abstract partial class CheckupTabViewModel(RepositoryCheckupViewModel too
 
     [ObservableProperty]
     private CheckupChoice? _selectedChoice;
+
+    /// <summary>A second choice, for a list whose first one is about something else than the state.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasStates))]
+    private IReadOnlyList<CheckupChoice> _states = [];
+
+    [ObservableProperty]
+    private CheckupChoice? _selectedState;
+
+    public bool HasStates => States.Count > 0;
 
     [ObservableProperty]
     private string _filterText = string.Empty;
@@ -64,6 +91,14 @@ public abstract partial class CheckupTabViewModel(RepositoryCheckupViewModel too
         }
     }
 
+    partial void OnSelectedStateChanged(CheckupChoice? value)
+    {
+        if (!_isFilling && value is not null)
+        {
+            Show();
+        }
+    }
+
     partial void OnFilterTextChanged(string value) => Show();
 
     /// <summary>Lists what the filters let through.</summary>
@@ -73,12 +108,26 @@ public abstract partial class CheckupTabViewModel(RepositoryCheckupViewModel too
     {
         _isFilling = true;
         var key = SelectedChoice?.Key;
-        Choices = [.. choices.Select(c => new CheckupChoice(c.Key, string.Create(CultureInfo.CurrentCulture, $"{c.Text} ({c.Count:N0})")))];
+        Choices = Counted(choices);
         SelectedChoice = Choices.FirstOrDefault(c => c.Key == key) ?? Choices[0];
         _isFilling = false;
     }
 
+    protected void OfferStates(params (string Key, string Text, int Count)[] states)
+    {
+        _isFilling = true;
+        var key = SelectedState?.Key;
+        States = Counted(states);
+        SelectedState = States.FirstOrDefault(c => c.Key == key) ?? States[0];
+        _isFilling = false;
+    }
+
+    private static IReadOnlyList<CheckupChoice> Counted((string Key, string Text, int Count)[] choices) =>
+        [.. choices.Select(c => new CheckupChoice(c.Key, string.Create(CultureInfo.CurrentCulture, $"{c.Text} ({c.Count:N0})")))];
+
     protected string Choice => SelectedChoice?.Key ?? string.Empty;
+
+    protected string State => SelectedState?.Key ?? string.Empty;
 
     protected bool Lets(string repository, params IEnumerable<string> words)
     {
@@ -150,6 +199,20 @@ public sealed class AlertRow(PackageAlerts package, IReadOnlyList<VulnerableRepo
 
     public bool IsModerate => Package.Severity == AlertSeverity.Moderate;
 
+    public bool IsLow => Package.Severity == AlertSeverity.Low;
+
+    public bool HasNoFix { get; } = repositories.All(r => r.FixedIn is null);
+
+    internal static IComparable? SortKey(AlertRow row, string column) => column switch
+    {
+        "package" => row.Name,
+        "severity" => row.Package.Severity,
+        "repositories" => row.Repositories.Count,
+        "fix" => row.HasFixes ? 0 : row.HasNoFix ? 2 : 1,
+        "oldest" => row.Package.Oldest,
+        _ => null,
+    };
+
     public string RepositoriesText { get; } = SolutionRowViewModel.Plural(repositories.Count, "repository", "repositories");
 
     public string FixText { get; } = repositories.Select(r => r.FixedIn).OfType<string>().Distinct().ToList() is { Count: > 0 } versions ? string.Join(", ", versions) : "none yet";
@@ -207,18 +270,23 @@ public sealed partial class CheckupAlertsViewModel(RepositoryCheckupViewModel to
         _areUpdatesKnown = updates is not null;
         _all = SecurityAlerts.Group(repositories.SelectMany(r => r.Alerts), updates ?? []);
         CountText = _all.Count.ToString("N0", CultureInfo.CurrentCulture);
-        Offer(("all", "Every severity", _all.Count), ("worst", "Critical and high", _all.Count(p => p.Severity >= AlertSeverity.High)));
+        Offer(("all", "Every severity", _all.Count), ("worst", "Critical and high", _all.Count(p => p.Severity >= AlertSeverity.High)),
+            ("moderate", "Moderate", _all.Count(p => p.Severity == AlertSeverity.Moderate)), ("low", "Low", _all.Count(p => p.Severity == AlertSeverity.Low)));
         Show();
     }
 
     public override void Show()
     {
         var key = Selected?.Package is { } p ? (p.Ecosystem, p.Name) : default;
-        var rows = _all.Where(p => Choice != "worst" || p.Severity >= AlertSeverity.High)
+        var rows = _all.Where(p => Choice switch { "worst" => p.Severity >= AlertSeverity.High, "moderate" => p.Severity == AlertSeverity.Moderate, "low" => p.Severity == AlertSeverity.Low, _ => true })
             .Select(p => (Package: p, Repositories: p.Repositories.Where(r => Lets(r.Repository, p.Alerts.Select(a => a.Summary).Append(p.Name))).ToList()))
             .Where(x => x.Repositories.Count > 0).Select(x => new AlertRow(x.Package, x.Repositories, _areUpdatesKnown, clock)).ToList();
         Items.Clear();
-        rows.ForEach(Items.Add);
+        foreach (var row in Sort.Order(rows, AlertRow.SortKey))
+        {
+            Items.Add(row);
+        }
+
         Selected = Items.FirstOrDefault(r => (r.Package.Ecosystem, r.Package.Name) == key);
         var shown = _repositories.Where(r => Tool.SelectedOwner?.Has(r.Name) != false).ToList();
         var (off, hidden) = (Names(AlertAccess.Off), Names(AlertAccess.Hidden));
@@ -289,6 +357,16 @@ public sealed class MainBuildRow(string repository, MainBranch main, TimeProvide
 
     public string Age { get; } = GitReposViewModel.Ago(main.CommittedAt, clock);
 
+    internal static IComparable? SortKey(MainBuildRow row, string column) => column switch
+    {
+        CheckupTabViewModel.ByRepository => row.Repository,
+        "build" => row.State switch { BuildState.Failed => 0, BuildState.Running => 1, BuildState.NotReported => 2, _ => 3 },
+        "what" => row.WhatText,
+        "commit" => row.Main.Title,
+        "when" => row.Main.CommittedAt,
+        _ => null,
+    };
+
     public string Info => $"The last commit of {Main.Name} · " + (Checks.Count == 0 ? "no build told GitHub how it went"
         : IsFailed ? $"{Checks.Count(c => c.IsFailed)} of {SolutionRowViewModel.Plural(Checks.Count, "check")} failed" : SolutionRowViewModel.Plural(Checks.Count, "check"));
 
@@ -330,7 +408,7 @@ public sealed partial class CheckupBuildsViewModel(RepositoryCheckupViewModel to
     public override void Show()
     {
         var repository = Selected?.Repository;
-        Fill(Items, [.. _all.Where(r => (Choice == "all" || r.State.ToString() == Choice) && Lets(r.Repository, r.Main.Name, r.WhatText, r.Main.Title, r.Main.Author))]);
+        Fill(Items, [.. Sort.Order(_all.Where(r => (Choice == "all" || r.State.ToString() == Choice) && Lets(r.Repository, r.Main.Name, r.WhatText, r.Main.Title, r.Main.Author)), MainBuildRow.SortKey)]);
         Selected = Items.FirstOrDefault(r => r.Repository == repository);
         EmptyText = NothingText(_all.Exists(r => r.State.ToString() == Choice), Choice == nameof(BuildState.Failed) ? "No main branch is failing, of the ones that report to GitHub." : "None.");
     }
@@ -370,6 +448,15 @@ public sealed class NoDependabotRow(RepositoryState repository, string? path, st
     public string PathText { get; } = shownPath ?? "no";
 
     public bool HasFileHere { get; } = hasFileHere;
+
+    internal static IComparable? SortKey(NoDependabotRow row, string column) => column switch
+    {
+        CheckupTabViewModel.ByRepository => row.Name,
+        "languages" => row.LanguagesText,
+        "pushed" => row.Repository.PushedAt,
+        "here" => row.HasFileHere ? 0 : row.IsHere ? 1 : 2,
+        _ => null,
+    };
 
     public string ActionText => !IsHere ? "On GitHub" : HasFileHere ? "Open..." : "Create...";
 
@@ -427,7 +514,7 @@ public sealed partial class CheckupNoDependabotViewModel(RepositoryCheckupViewMo
     public override void Show()
     {
         var name = Selected?.Name;
-        Fill(Items, [.. _all.Where(r => (Choice != "active" || IsActive(r)) && Lets(r.Name, r.Repository.Languages))]);
+        Fill(Items, [.. Sort.Order(_all.Where(r => (Choice != "active" || IsActive(r)) && Lets(r.Name, r.Repository.Languages)), NoDependabotRow.SortKey)]);
         Selected = Items.FirstOrDefault(r => r.Name == name);
         EmptyText = NothingText(_all.Count > 0, "Every repository has a dependabot.yml.");
     }
@@ -446,6 +533,8 @@ public sealed partial class CheckupNoDependabotViewModel(RepositoryCheckupViewMo
 /// <summary>A branch on GitHub that did its work.</summary>
 public sealed partial class MergedBranchRow(MergedBranch branch, TimeProvider clock, Action picked) : ObservableObject
 {
+    internal const string Merged = "merged", OnlyElsewhere = "elsewhere", NewCommits = "new";
+
     public MergedBranch Branch { get; } = branch;
 
     /// <summary>Never picked without being asked: a branch that people still use may look like one that did its work.</summary>
@@ -461,6 +550,22 @@ public sealed partial class MergedBranchRow(MergedBranch branch, TimeProvider cl
     public string Author => Branch.PullRequest.Author;
 
     public string PullRequestText => $"#{Branch.PullRequest.Number} into {Branch.PullRequest.BaseBranch}";
+
+    public string MergedTip => "Merged on " + Branch.MergedAt.ToLocalTime().ToString("f", CultureInfo.CurrentCulture);
+
+    internal string State => !CanPick ? NewCommits : IsDone ? Merged : OnlyElsewhere;
+
+    public bool IsElsewhere => State == OnlyElsewhere;
+
+    internal static IComparable? SortKey(MergedBranchRow row, string column) => column switch
+    {
+        "branch" => row.Name,
+        CheckupTabViewModel.ByRepository => row.Repository,
+        "into" => row.Branch.PullRequest.BaseBranch,
+        "merged" => row.Branch.MergedAt,
+        "state" => row.State switch { Merged => 0, OnlyElsewhere => 1, _ => 2 },
+        _ => null,
+    };
 
     public string Title => Branch.PullRequest.Title;
 
@@ -510,7 +615,10 @@ public sealed partial class CheckupBranchesViewModel(RepositoryCheckupViewModel 
     {
         CountText = IsReading ? string.Empty : _all.Count.ToString("N0", CultureInfo.CurrentCulture);
         Offer(("all", "Merged at any time", _all.Count), ("old", "More than a month ago", _all.Count(IsOld)));
+        OfferStates(("all", "Every state", _all.Count), Of(MergedBranchRow.Merged, "Merged"), Of(MergedBranchRow.OnlyElsewhere, "Not in the main branch"), Of(MergedBranchRow.NewCommits, "New commits"));
         Show();
+
+        (string, string, int) Of(string state, string text) => (state, text, _all.Count(r => r.State == state));
     }
 
     private bool IsOld(MergedBranchRow row) => row.Branch.MergedAt < clock.GetUtcNow().AddMonths(-1);
@@ -518,7 +626,7 @@ public sealed partial class CheckupBranchesViewModel(RepositoryCheckupViewModel 
     public override void Show()
     {
         var key = Selected?.Branch.Key;
-        Fill(Items, [.. _all.Where(r => (Choice != "old" || IsOld(r)) && Lets(r.Repository, r.Name, r.Author, r.Title))]);
+        Fill(Items, [.. Sort.Order(_all.Where(r => (Choice != "old" || IsOld(r)) && (State is "" or "all" || r.State == State) && Lets(r.Repository, r.Name, r.Author, r.Title)), MergedBranchRow.SortKey)]);
         Selected = Items.FirstOrDefault(r => r.Branch.Key == key);
         EmptyText = NothingText(_all.Count > 0, "No branch is left from a merged pull request.");
         OnPicked();

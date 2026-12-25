@@ -86,6 +86,18 @@ public sealed partial class MassRepositoryRow : ObservableObject
 
     public string Name { get; }
 
+    public string Url => "https://github.com/" + Name;
+
+    /// <summary>The oldest .NET of its branches, or null when none is known.</summary>
+    internal int? Oldest => Branches.Min(b => b.Frameworks?.Oldest);
+
+    internal static IComparable? SortKey(MassRepositoryRow row, string column) => column switch
+    {
+        "repository" => row.Name,
+        "dotnet" => row.Oldest,
+        _ => null,
+    };
+
     public IReadOnlyList<BranchPill> Branches { get; }
 
     public string Kind { get; }

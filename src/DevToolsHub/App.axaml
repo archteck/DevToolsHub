@@ -63,6 +63,9 @@
                     <SolidColorBrush x:Key="AccentTextBrush" Color="#FF4338CA" />
                     <!-- Text -->
                     <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#FF64748B" />
+                    <!-- What a line is about, told apart without reading it -->
+                    <SolidColorBrush x:Key="RepositoryTextBrush" Color="#FF0369A1" />
+                    <SolidColorBrush x:Key="PersonTextBrush" Color="#FF7C3AED" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#FFE3E6EC" />
                     <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#FFF8F9FB" />
                     <!-- Status -->
@@ -147,6 +150,8 @@
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="#33818CF8" />
                     <SolidColorBrush x:Key="AccentTextBrush" Color="#FFA5B4FC" />
                     <SolidColorBrush x:Key="SubtleForegroundBrush" Color="#FF94A3B8" />
+                    <SolidColorBrush x:Key="RepositoryTextBrush" Color="#FF7DD3FC" />
+                    <SolidColorBrush x:Key="PersonTextBrush" Color="#FFC4B5FD" />
                     <SolidColorBrush x:Key="DividerBrush" Color="#FF2A2E38" />
                     <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#FF15171D" />
                     <SolidColorBrush x:Key="GoodBrush" Color="#FF4ADE80" />

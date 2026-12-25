@@ -11,6 +11,9 @@ public sealed class CheckupSettings
     public string? Tab { get; set; }
 
     public string? Owner { get; set; }
+
+    /// <summary>By list, the column that orders it.</summary>
+    public Dictionary<string, string> Sorts { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
@@ -218,6 +221,17 @@ public sealed partial class RepositoryCheckupViewModel : GitHubToolViewModel, IC
         SelectedOwner = Owners.FirstOrDefault(o => string.Equals(o.Login, _settings.Owner, StringComparison.OrdinalIgnoreCase)) ?? Owners[0];
         _isFilling = false;
     }
+
+    internal string? SortOf(string tab) => _settings.Sorts.GetValueOrDefault(tab);
+
+    internal void KeepSort(CheckupTabViewModel tab) => Save(s =>
+    {
+        s.Sorts.Remove(tab.Title);
+        if (tab.Sort.Text is { } text)
+        {
+            s.Sorts[tab.Title] = text;
+        }
+    });
 
     internal Task OpenPageAsync(string? url) => OpenAsync(url);
 

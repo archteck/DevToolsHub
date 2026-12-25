@@ -18,6 +18,9 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public HashSet<string> Branches { get; } = [];
 
+    /// <summary>The files of every pull request, when a test wants others.</summary>
+    public List<string> Files { get; } = [];
+
     /// <summary>The names of the branches with a protection rule.</summary>
     public HashSet<string> Protected { get; } = [];
 
@@ -202,7 +205,7 @@ internal sealed class FakeGitHub : IGitHubCli
             var parts = arguments[1].Split('/');
             if (arguments[1].Contains("/files?", StringComparison.Ordinal))
             {
-                return Ok(new JsonArray(
+                return Files.Count > 0 ? Ok(new JsonArray([.. Files.Select(f => (JsonNode)new JsonObject { ["filename"] = f, ["status"] = "modified", ["additions"] = 1, ["deletions"] = 0, ["patch"] = "@@ -1 +1,2 @@\n a\n+b" })])) : Ok(new JsonArray(
                     new JsonObject { ["filename"] = "Cart.cs", ["status"] = "modified", ["additions"] = 1, ["deletions"] = 1, ["patch"] = "@@ -1,2 +1,2 @@\n a\n-b\n+c" },
                     new JsonObject { ["filename"] = "logo.png", ["status"] = "added", ["additions"] = 0, ["deletions"] = 0 }));
             }

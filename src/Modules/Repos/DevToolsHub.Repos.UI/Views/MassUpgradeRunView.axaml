@@ -53,7 +53,7 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
                         <StackPanel>
-                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                            <TextBlock Classes="Repository" FontSize="15" FontWeight="SemiBold" Text="{Binding Selected.Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
                             <TextBlock Classes="Hint" Text="{Binding Selected.BranchText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" ToolTip.Tip="The branch, and the new one with the upgrade that goes into it" />
                         </StackPanel>
                         <SelectableTextBlock Text="{Binding Selected.Message}" IsVisible="{Binding Selected.HasMessage}" TextWrapping="Wrap" />
@@ -67,6 +67,7 @@
                             <Button Command="{Binding StartOverCommand}" IsVisible="{Binding CanStartOver}" ToolTip.Tip="Throws your corrections away and upgrades it again. Asks first.">Start over...</Button>
                             <Button Command="{Binding SkipBranchCommand}" IsVisible="{Binding CanLeaveOut}" ToolTip.Tip="No pull request for this branch">Leave the branch out</Button>
                             <Button Command="{Binding SkipRepositoryCommand}" IsVisible="{Binding CanLeaveOut}" ToolTip.Tip="None for the branches of this repository that aren't done either">Leave the repository out</Button>
+                            <Button Command="{Binding OpenRepositoryCommand}" ToolTip.Tip="The page of this repository">Open on GitHub</Button>
                             <Button Command="{Binding OpenPullRequestCommand}" IsVisible="{Binding HasPullRequest}">Open the pull request</Button>
                         </WrapPanel>
                         <Border Classes="Banner" Margin="0" IsVisible="{Binding HasNote}">

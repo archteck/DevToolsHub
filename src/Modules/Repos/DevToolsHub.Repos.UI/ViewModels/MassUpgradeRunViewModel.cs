@@ -460,6 +460,9 @@ public sealed partial class MassUpgradeRunViewModel : ObservableObject, IDisposa
     [RelayCommand]
     private Task OpenFolderAsync() => Selected is { } row ? OpenAsync(_upgrade.FolderOf(row.Job)) : Task.CompletedTask;
 
+    [RelayCommand]
+    private Task OpenRepositoryAsync() => Selected is { } row ? OpenAsync("https://github.com/" + row.Repository) : Task.CompletedTask;
+
     /// <summary>The pull request of a row, or of the selected one.</summary>
     [RelayCommand]
     private Task OpenPullRequestAsync(UpgradeJobRow? row) => (row ?? Selected)?.Job.PullRequestUrl is { } url && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? OpenAsync(url) : Task.CompletedTask;
