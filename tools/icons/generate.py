@@ -17,7 +17,7 @@ ICONS = {
     "GitRepos": "branch", "PrCheck": "branch_request", "SecretScan": "shield_keyhole", "ProjectInventory": "text_bullet_list_square",
     "GitIgnore": "eye_off", "Dependabot": "bot", "CleanOutput": "broom",
     "Packages": "box", "CentralPackages": "box_multiple", "NuGetConfig": "cloud_arrow_down", "Sdks": "layer", "DotnetTools": "wrench_screwdriver",
-    "SettingsMatrix": "table_settings", "UserSecrets": "key", "AppSettings": "braces_variable", "LaunchSettings": "play_settings",
+    "SettingsMatrix": "table_settings", "Translations": "translate", "UserSecrets": "key", "AppSettings": "braces_variable", "LaunchSettings": "play_settings",
     "EditorConfig": "text_edit_style", "WebConfigTransform": "document_sync", "MachineKey": "key_multiple",
     "Coverage": "beaker", "AzurePipelines": "rocket", "DependencyInjection": "plug_connected", "StackTrace": "bug",
     "Logs": "document_text_clock", "AssemblyInfo": "cube",

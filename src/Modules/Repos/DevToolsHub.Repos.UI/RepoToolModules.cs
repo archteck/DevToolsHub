@@ -9,7 +9,7 @@ namespace DevToolsHub.Repos.UI;
 public static class RepoToolModules
 {
     public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
-        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
+        new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new TranslationsTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
 
@@ -191,6 +191,24 @@ public sealed class SettingsMatrixTool : IToolModule
          "ioptions", "iconfiguration", "getconnectionstring", "production"];
 
     public object CreateViewModel(IToolHost host) => new SettingsMatrixViewModel(host);
+}
+
+public sealed class TranslationsTool : IToolModule
+{
+    public string Id => "translations";
+
+    public string Title => "Translations";
+
+    public string Description => "The .resx files of your projects with the languages side by side: what each one lacks, and placeholders that don't match";
+
+    public ToolGroup Group => ToolGroup.Configuration;
+
+    public string Icon => "Translations";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["resx", "resources", "language", "culture", "localization", "localisation", "translate", "missing", "strings", "istringlocalizer", "i18n", "l10n", "satellite"];
+
+    public object CreateViewModel(IToolHost host) => new TranslationsViewModel(host);
 }
 
 public sealed class StackTraceTool : IToolModule

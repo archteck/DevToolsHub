@@ -445,6 +445,13 @@ public static partial class JsonTable
         return text;
     }
 
+    /// <summary>Every row of a table in text, as its cells were written.</summary>
+    public static IReadOnlyList<IReadOnlyList<string>> ReadCells(string text, char delimiter)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Parse(text, delimiter, int.MaxValue).Rows;
+    }
+
     /// <summary>Reads cells with RFC 4180 quotes, which Excel uses in the clipboard too. Empty lines are left out.</summary>
     private static (List<List<string>> Rows, int? Unclosed) Parse(string text, char delimiter, int max)
     {

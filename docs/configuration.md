@@ -8,6 +8,7 @@ The settings files of a .NET app and of its editor, each with an editor that kno
 - [Launch settings](#launch-settings)
 - [.editorconfig](#editorconfig)
 - [Settings matrix](#settings-matrix)
+- [Translations](#translations)
 - [appsettings ↔ flat keys](#appsettings--flat-keys)
 - [web.config transforms](#webconfig-transforms)
 - [IIS machine key](#iis-machine-key)
@@ -93,6 +94,23 @@ When the project has user secrets on your computer, the first column shows them.
 **Copy missing** gives the names the picked environment needs, never a value: as variables for the Library, or as JSON for its `appsettings` file. The File Transform task of Azure Pipelines only fills keys that a file already has, so a setting that is in no file needs both.
 
 ![Settings of every environment side by side, with what the code reads](images/settings-matrix.png)
+
+## Translations
+
+The `.resx` files of the folder with their languages side by side: `Strings.resx`, `Strings.pt.resx` and `Strings.fr.resx` are one table, with a row for each key and a column for each language. Only texts are compared, not images or the layout of a form. A cell shows the text, or what is wrong with it:
+
+| Cell | Means |
+|---|---|
+| **missing** | The language doesn't have the key, so the app shows the default text. In the default column, only some languages have it, and the others have nothing to show |
+| **empty** | The key is there without a text, and the app shows nothing, not even the default |
+| marked text | The placeholders (`{0}`, `{name}`) aren't the ones of the default: a number that the code doesn't fill in fails when the text is shown |
+| greyed text | The same as the default, or taken from the parent language, as `pt-BR` does from `pt` |
+
+A language that other files of the project have, and this one doesn't, shows as a column where everything is missing. `<NeutralLanguage>` in the project, or `NeutralResourcesLanguage` in `AssemblyInfo.cs`, says the language of the default file, so its own regions (`en-GB` over `en`) aren't asked for every text. Without a default file, as ASP.NET Core allows, the languages are compared with each other. Filter by key or by text, to the ones **To look at**, or to the ones that are the **Same as default** and may still need a translation. Select a row to read the whole texts and the comment, and **Open file** to go to the line.
+
+**Copy missing** takes to Excel, or to whoever translates, the keys the picked language lacks, the text to translate and an empty column. **Paste translations** reads them back, from cells or from JSON with keys and texts, and shows the change as a diff before the file is written. Only those texts change in the file, and **Undo** takes it back. Nothing is translated by the app, and nothing leaves your computer.
+
+![The languages of a .resx file side by side, with what each one lacks](images/translations.png)
 
 ## appsettings ↔ flat keys
 
