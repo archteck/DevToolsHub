@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DevToolsHub.Tests" />
+    <!-- The same reader for the project files that are only on GitHub. -->
+    <InternalsVisibleTo Include="DevToolsHub.Repos.Core" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\external\AppKit\src\ArchTeck.AppKit\ArchTeck.AppKit.csproj" />

@@ -54,6 +54,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Button Command="{Binding ReadAdvisoryCommand}" ToolTip.Tip="What the vulnerability is, on GitHub">Read about it</Button>
+                            <Button Command="{Binding ShowUsesCommand}" IsVisible="{Binding Selected.IsNuGet}" ToolTip.Tip="Every repository and branch that has it, at which version, in the Who uses a package tool">Who uses it</Button>
                             <Button Command="{Binding ShowFixesCommand}" IsVisible="{Binding Selected.HasFixes}" Content="{Binding Selected.ShowFixesText}" ToolTip.Tip="In the Pull requests tool, to approve and merge them" />
                         </StackPanel>
                     </Grid>

@@ -17,6 +17,7 @@ The app has no telemetry, no account and no server of its own. These are all the
 | Pull requests | GitHub, through its own program, `gh` | Your GitHub login, which `gh` keeps and the app never sees; what you search for; and the approvals, merges and branches to delete that you confirmed |
 | Upgrade all repositories | GitHub, through `gh` and `git`; your NuGet feeds | Your GitHub login, which `gh` keeps and lends to `git`; the names of your repositories; the new branches and their pull requests, once you started; and the names of the packages |
 | Repository check-up | GitHub, through `gh` | Your GitHub login, which `gh` keeps and the app never sees; the names of your repositories; and the branches to delete that you confirmed |
+| Who uses a package | GitHub, through `gh` | Your GitHub login, which `gh` keeps and the app never sees; and the names of your repositories. The name of the package you look for stays on your machine |
 
 The home page and the solution page connect to nothing: they read the disk, and what the last fetch, the last package check and the last test run found.
 
@@ -29,6 +30,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 - The settings hold folders and choices, never passwords, tokens or connection strings. For the home page and the solution page they also keep how many packages the last check found, the names, versions and projects of the vulnerable ones, and the names and places of the tests that failed in the last run of each solution, never what they said. Feed logins and connection strings stay in memory.
 - Pull requests keeps which list you had open, how you like to merge, the commits whose files you read (their hashes) and the repositories and branches of the last merge, to show their builds. The code of the pull requests stays in memory.
 - Repository check-up keeps which list and which owner you had open. What it read stays in memory.
+- Who uses a package keeps the owner and the order you chose. The packages of your repositories, and the one you look for, stay in memory.
 - Upgrade all repositories keeps your choices (owner, version, prefix, branches and work folder) in the settings, and in the work folder the clones and a file with the state of each branch, to go on later. What the builds and tests wrote stays in memory.
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.

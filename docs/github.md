@@ -7,8 +7,9 @@ What is on GitHub, in all your repositories at once. It uses [GitHub CLI](https:
 - [Pull requests](#pull-requests)
 - [Repository check-up](#repository-check-up)
 - [Upgrade all repositories](#upgrade-all-repositories)
+- [Who uses a package](#who-uses-a-package)
 
-In the tables of the three tools, click the title of a column to order by it, again for the other way round, and a third time for the usual order. The arrow says which one it is, and the app remembers it.
+In the tables of these tools, click the title of a column to order by it, again for the other way round, and a third time for the usual order. The arrow says which one it is, and the app remembers it.
 
 ## Pull requests
 
@@ -42,7 +43,7 @@ What needs a look in all your repositories and the ones of your organizations, i
 
 ![The packages with known vulnerabilities in every repository, and the pull requests that solve them](images/repository-checkup.png)
 
-**Security alerts** are the open Dependabot alerts, one line per package, the worst first. Each says which version solves it in all of its repositories, and whether Dependabot already opened a pull request that gets there: **Show the pull requests** takes you to them in [Pull requests](#pull-requests), to approve and merge. GitHub only shows alerts to those who can write to a repository, and only where they are turned on. The other repositories are counted in a note over the list, because no alerts there doesn't mean that there is nothing.
+**Security alerts** are the open Dependabot alerts, one line per package, the worst first. Each says which version solves it in all of its repositories, and whether Dependabot already opened a pull request that gets there: **Show the pull requests** takes you to them in [Pull requests](#pull-requests), to approve and merge. For a NuGet package, **Who uses it** finds it in every branch, with [Who uses a package](#who-uses-a-package). GitHub only shows alerts to those who can write to a repository, and only where they are turned on. The other repositories are counted in a note over the list, because no alerts there doesn't mean that there is nothing.
 
 **Failing builds** are the main branches whose last commit has a check that failed, with every check and the page where it ran. Whatever your build server tells GitHub counts. A repository where nothing reports isn't failing: it is under *No checks*.
 
@@ -93,3 +94,21 @@ It never merges, never overwrites anything with a push and never changes a branc
 GitHub doesn't let the author of a pull request approve it. Someone else does, in [Pull requests](#pull-requests), which picks these all at once when they only have what the app changed.
 
 A repository without tests says *no tests*, in the list and in its pull request: there, only the build says that it works. A build runs what the projects say, so only upgrade repositories you trust.
+
+## Who uses a package
+
+Which of your repositories and the ones of your organizations have a NuGet package, at which version and in which branches: for when a version turns out to have a security flaw, or before moving everyone to a new one. It only reads, and clones nothing.
+
+![The repositories with a package, the ones older than the fix first](images/who-uses-package.png)
+
+Write the name, or choose it from the ones it found. There is a line for each repository and version, with the branches that have that version. Below are the files that say it, at the line, to open on GitHub. Put the version that has the fix in **Solved in version**, and the older ones come first, in red. When each line of the package has its own fix, write them all, as in `8.0.5, 9.0.3`: then `9.0.1` isn't solved. From a security alert in [Repository check-up](#repository-check-up), **Who uses it** opens this with both already filled in.
+
+It reads the main branch and the ones of environments, such as `qa`, `prod` or `prod/pt`: project files, `Directory.Packages.props` and other props and targets, `packages.config` and `packages.lock.json`. The first time takes a minute or more, and then every search is immediate. **Refresh** only reads the branches with new commits.
+
+It says when it can't tell, and never takes that as clean:
+
+- **A package that another one brings** is only known with a `packages.lock.json`. The repositories without one, where no project names the package, are counted in a note over the list, and **Show them** lists them.
+- **A version that isn't one**, such as `3.*` or a property that isn't in the files, says *can't tell* unless a lock file has the version that was taken, or everything it can be is solved.
+- **A file or a branch that couldn't be read** says *not read*.
+
+A version under a condition counts whatever the condition is, so a line can be of a version that only some builds use. Archived repositories and forks aren't read, and neither are other branches.

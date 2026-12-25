@@ -391,6 +391,25 @@ public sealed class RepositoryCheckupTests
     });
 
     [Fact]
+    public Task A_package_of_an_alert_opens_where_every_use_of_it_is() => SingleThread.RunAsync(async () =>
+    {
+        var action = Alert(4, "actions/cache", "HIGH", "4.0.0");
+        action["securityVulnerability"]!["package"]!["ecosystem"] = "ACTIONS";
+        AddRepository("shop/a", alerts: [Alert(1, "Dapper", "HIGH", "2.1.0"), Alert(2, "Dapper", "LOW", "3.0.1"), Alert(3, "Polly", "LOW", null), action]);
+        using var tool = Tool(TestHost.Answering(out _, out var opened));
+        await tool.StartAsync();
+        foreach (var row in tool.Alerts.Items.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            tool.Alerts.Selected = row;
+            Assert.Equal(row.Name != "actions/cache", row.IsNuGet);
+            await tool.Alerts.ShowUsesCommand.ExecuteAsync(null);
+        }
+
+        Assert.Equal([("Dapper", "2.1.0, 3.0.1"), ("Polly", null)], opened.Targets.Select(t => (t.Item!, t.Part)));
+        Assert.All(opened.Targets, t => Assert.Equal(WhoUsesViewModel.ToolId, t.ToolId));
+    });
+
+    [Fact]
     public Task The_pull_requests_of_an_alert_open_in_their_own_tool() => SingleThread.RunAsync(async () =>
     {
         AddRepository("shop/a", alerts: Alert(1, "Dapper", "HIGH", "2.1.0"));

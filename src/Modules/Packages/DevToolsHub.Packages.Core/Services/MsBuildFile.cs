@@ -10,7 +10,7 @@ namespace DevToolsHub.Packages.Core.Services;
 internal sealed record ValueDecl(string Value, VersionLocation? Location);
 
 /// <summary>A PackageReference, PackageVersion or GlobalPackageReference item.</summary>
-internal sealed record ItemDecl(string Id, ValueDecl? Version, ValueDecl? VersionOverride, bool IsConditional);
+internal sealed record ItemDecl(string Id, ValueDecl? Version, ValueDecl? VersionOverride, bool IsConditional, int Line);
 
 /// <summary>
 /// The parts of a project or props file that matter for packages: package items and plain properties,
@@ -51,9 +51,14 @@ internal sealed partial class MsBuildFile
     /// <summary>Properties that are set only under a condition: their value can't be known here.</summary>
     public HashSet<string> ConditionalProperties { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public static MsBuildFile Load(string path)
+    /// <summary>The values that properties have under a condition, whichever it is.</summary>
+    public List<(string Name, string Value)> ConditionalValues { get; } = [];
+
+    public static MsBuildFile Load(string path) => Parse(path, ReadText(path));
+
+    /// <param name="text">Without a byte order mark.</param>
+    public static MsBuildFile Parse(string path, string text)
     {
-        var text = ReadText(path);
         var file = new MsBuildFile(path, text);
         XDocument doc;
         try
@@ -100,6 +105,7 @@ internal sealed partial class MsBuildFile
                 if (conditional)
                 {
                     ConditionalProperties.Add(name);
+                    ConditionalValues.Add((name, element.Value.Trim()));
                 }
                 else
                 {
@@ -170,7 +176,7 @@ internal sealed partial class MsBuildFile
     private ItemDecl ReadItem(XElement element, string id)
     {
         // A single id can carry the version's position; "A;B" items share one value, which is still fine to edit.
-        return new ItemDecl(id, ValueOf(element, "Version"), ValueOf(element, "VersionOverride"), IsConditional(element));
+        return new ItemDecl(id, ValueOf(element, "Version"), ValueOf(element, "VersionOverride"), IsConditional(element), ((IXmlLineInfo)element).LineNumber);
     }
 
     private ValueDecl? ValueOf(XElement element, string name)
