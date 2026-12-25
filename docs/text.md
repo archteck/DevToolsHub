@@ -6,6 +6,7 @@ JSON, YAML, XML, regular expressions, diffs, cron expressions and lists.
 
 - [JSON formatter](#json-formatter)
 - [JSON ⇄ YAML](#json--yaml)
+- [JSON ⇄ table](#json--table)
 - [Regex tester](#regex-tester)
 - [Compare texts](#compare-texts)
 - [Cron expressions](#cron-expressions)
@@ -21,6 +22,14 @@ Formats (2 or 4 spaces), minifies and sorts JSON as you paste it. Accepts commen
 JSON to YAML and YAML to JSON, the direction picked from what you paste: Azure DevOps pipelines, docker-compose, OpenAPI files. Reads comments, block and flow styles, `|` and `>` texts, anchors and `<<` merges and several documents; plain values follow YAML 1.2, so `yes` stays text. Says on which line YAML goes wrong. Its own reader: no YAML package.
 
 ![An Azure DevOps pipeline turned into JSON](images/json-yaml.png)
+
+## JSON ⇄ table
+
+Paste a JSON list, or an answer of an API with lists inside, to see it as a table. Objects inside a row become columns (`author.name`), and lists stay as JSON in their cell. **Copy for Excel** writes the numbers as your computer does, so `12.5` doesn't turn into a date where decimals have a comma, and puts an apostrophe before text that Excel would run as a formula. **CSV** copies or saves it with commas and dots, or with the semicolons that Excel expects on such a computer.
+
+Paste cells copied from Excel, or open a CSV, to get the JSON: the separator is found by itself, numbers, `true` and `false` become values, empty cells become `null`, and `author.name` becomes an object again. What would lose something stays text: `0070`, codes like `12E4`, and numbers with more than 18 digits.
+
+![An answer of an API as a table](images/json-table.png)
 
 ## Regex tester
 

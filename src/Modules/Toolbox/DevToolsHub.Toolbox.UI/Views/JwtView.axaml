@@ -6,71 +6,169 @@
              x:Class="DevToolsHub.Toolbox.UI.Views.JwtView"
              x:DataType="vm:JwtViewModel"
              hub:CopyButton.CopyCommand="{Binding CopyCommand}">
-    <Grid ColumnDefinitions="*,16,*">
-        <hub:PaneSplitter Grid.Column="1" Key="Jwt" ResizeDirection="Columns" Background="Transparent" />
-        <Border Classes="Card" Padding="16,12">
-            <DockPanel>
-                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                    <TextBlock Classes="Section" Text="TOKEN" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
-                </Grid>
-                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
-                           Text="Decoded on this computer only. The signature is not checked: that needs the issuer's key." />
-                <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{DynamicResource BadBrush}"
-                           Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
-                <TextBox Classes="Mono" Text="{Binding Token}" AcceptsReturn="True" TextWrapping="Wrap"
-                         PlaceholderText="Paste a JWT (eyJ...), with or without 'Bearer '" />
-            </DockPanel>
-        </Border>
-
-        <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
-            <hub:EmptyState Title="No token yet"
-                            Text="Paste a token to see its header, its claims with readable dates, and whether it has expired." />
-        </Border>
-
-        <ScrollViewer Grid.Column="2" IsVisible="{Binding HasToken}">
-            <StackPanel Spacing="12" Margin="0,0,14,0">
+    <TabControl Classes="Pages" Padding="0,12,0,0" SelectedIndex="{Binding Page}">
+        <TabItem Header="Read a token">
+            <Grid ColumnDefinitions="*,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="Jwt" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="2">
-                            <TextBlock Classes="Title" Text="{Binding Decoded.Algorithm, StringFormat='Signed with {0}'}" />
-                            <TextBlock Classes="Hint" Text="{Binding Decoded.Claims.Count, StringFormat='{}{0} claims'}" />
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="TOKEN" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        </Grid>
+                        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,12,0,0">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="Section" Text="KEY, TO CHECK THE SIGNATURE" VerticalAlignment="Center" />
+                                <CheckBox Grid.Column="1" IsChecked="{Binding ShowCheckKey}">Show</CheckBox>
+                            </Grid>
+                            <TextBox Classes="Mono" Text="{Binding CheckKey}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="130"
+                                     PasswordChar="●" RevealPassword="{Binding ShowCheckKey}" AutomationProperties.Name="Key, to check the signature"
+                                     PlaceholderText="A secret, a PEM public key or certificate, or the issuer's JWK or key set" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap"
+                                       Text="Read and checked on this computer only. The token and the key are never kept." />
                         </StackPanel>
-                        <Border Grid.Column="1" Classes="Pill" VerticalAlignment="Center"
-                                Classes.good="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=good}"
-                                Classes.warn="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=warn}"
-                                Classes.bad="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=bad}">
-                            <TextBlock Text="{Binding Status}" />
+                        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Foreground="{DynamicResource BadBrush}"
+                                   Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                        <TextBox Classes="Mono" Text="{Binding Token}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 PlaceholderText="Paste a JWT (eyJ...), with or without 'Bearer '" />
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
+                    <hub:EmptyState Title="No token yet"
+                                    Text="Paste a token to see its header, its claims with readable dates, and whether it has expired. With the key, also whether the signature is right." />
+                </Border>
+
+                <ScrollViewer Grid.Column="2" IsVisible="{Binding HasToken}">
+                    <StackPanel Spacing="12" Margin="0,0,14,0">
+                        <Border Classes="Card" Padding="16,12">
+                            <StackPanel Spacing="8">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="Title" Text="{Binding Decoded.Algorithm, StringFormat='Signed with {0}'}" />
+                                    <TextBlock Classes="Hint" Text="{Binding Decoded.Claims.Count, StringFormat='{}{0} claims'}" />
+                                </StackPanel>
+                                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                                    <Border Classes="Pill" VerticalAlignment="Center" IsVisible="{Binding HasSignature}"
+                                            Classes.good="{Binding SignatureKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=good}"
+                                            Classes.warn="{Binding SignatureKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=warn}"
+                                            Classes.bad="{Binding SignatureKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=bad}">
+                                        <TextBlock Text="{Binding Signature}" />
+                                    </Border>
+                                    <Border Classes="Pill" VerticalAlignment="Center"
+                                            Classes.good="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=good}"
+                                            Classes.warn="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=warn}"
+                                            Classes.bad="{Binding StatusKind, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=bad}">
+                                        <TextBlock Text="{Binding Status}" />
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding SignatureDetail}" TextWrapping="Wrap" />
+                            </StackPanel>
                         </Border>
-                    </Grid>
-                </Border>
-                <Border Classes="Card" Padding="16,12">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="Section" Text="CLAIMS" />
-                        <ItemsControl ItemsSource="{Binding Decoded.Claims}" Margin="-8,0" hub:ValueRow.LabelWidth="130">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="core:JwtClaim">
-                                    <hub:ValueRow Label="{Binding Name}" Value="{Binding Value}" Detail="{Binding Description}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <Border Classes="Card" Padding="16,12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="Section" Text="CLAIMS" />
+                                <ItemsControl ItemsSource="{Binding Decoded.Claims}" Margin="-8,0" hub:ValueRow.LabelWidth="130">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="core:JwtClaim">
+                                            <hub:ValueRow Label="{Binding Name}" Value="{Binding Value}" Detail="{Binding Description}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="Card" Padding="16,12">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="Section" Text="HEADER" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.HeaderJson}">Copy</Button>
+                                </Grid>
+                                <hub:CodeEditor Text="{Binding Decoded.HeaderJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                                    <TextBlock Classes="Section" Text="PAYLOAD" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <Button Classes="Small" Command="{Binding EditClaimsCommand}" ToolTip.Tip="Change these claims and sign a new token with a key of yours">Create one like it</Button>
+                                        <Button Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.PayloadJson}">Copy</Button>
+                                    </StackPanel>
+                                </Grid>
+                                <hub:CodeEditor Text="{Binding Decoded.PayloadJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </Border>
+                </ScrollViewer>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Create a token">
+            <Grid ColumnDefinitions="*,16,*">
+                <hub:PaneSplitter Grid.Column="1" Key="JwtCreate" ResizeDirection="Columns" Background="Transparent" />
                 <Border Classes="Card" Padding="16,12">
-                    <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="Section" Text="HEADER" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.HeaderJson}">Copy</Button>
-                        </Grid>
-                        <hub:CodeEditor Text="{Binding Decoded.HeaderJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                            <TextBlock Classes="Section" Text="PAYLOAD" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="Small" Command="{Binding CopyCommand}" CommandParameter="{Binding Decoded.PayloadJson}">Copy</Button>
-                        </Grid>
-                        <hub:CodeEditor Text="{Binding Decoded.PayloadJson, Mode=OneWay}" Language="Json" IsReadOnly="True" WordWrap="True" MaxHeight="420" />
-                    </StackPanel>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Spacing="8">
+                            <WrapPanel ItemSpacing="12" LineSpacing="8">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="Label" Text="Algorithm" />
+                                    <ComboBox ItemsSource="{Binding Algorithms}" SelectedItem="{Binding Algorithm}" MinWidth="110" AutomationProperties.Name="Algorithm" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="Label" Text="Expires in" />
+                                    <ComboBox ItemsSource="{Binding Lifetimes}" SelectedItem="{Binding Lifetime}" MinWidth="150" AutomationProperties.Name="Expires in"
+                                              ToolTip.Tip="Writes iat, nbf and exp, unless you choose to keep the ones in the claims" />
+                                </StackPanel>
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="Label" Text="Key id (kid)" />
+                                    <TextBox Classes="Mono" Width="150" Text="{Binding KeyId}" PlaceholderText="Optional" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                                <TextBlock Classes="Section" Text="{Binding SigningKeyLabel}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <CheckBox IsChecked="{Binding ShowSigningKey}" Margin="0,0,6,0">Show</CheckBox>
+                                    <Button Classes="Small" Command="{Binding NewKeyCommand}" ToolTip.Tip="A new random key for this algorithm">New key</Button>
+                                    <Button Classes="Small" Command="{Binding CopySigningKeyCommand}">Copy</Button>
+                                </StackPanel>
+                            </Grid>
+                            <TextBox Classes="Mono" Text="{Binding SigningKeyText}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="58" MaxHeight="130"
+                                     PasswordChar="●" RevealPassword="{Binding ShowSigningKey}" AutomationProperties.Name="Key to sign with"
+                                     PlaceholderText="The key your test API trusts (a secret, PEM or JWK), or press New key" />
+                            <WrapPanel ItemSpacing="12" LineSpacing="6">
+                                <CheckBox IsChecked="{Binding SecretIsBase64}" IsVisible="{Binding UsesSecret}"
+                                          ToolTip.Tip="On when the API decodes the secret with Convert.FromBase64String; off when it uses Encoding.UTF8.GetBytes">The API reads the secret as Base64</CheckBox>
+                                <Button Classes="Small" Command="{Binding CopyPublicKeyCommand}" IsVisible="{Binding HasPublicKey}"
+                                        ToolTip.Tip="As PEM, for the API that checks the tokens">Copy the public key</Button>
+                            </WrapPanel>
+                            <Border Classes="Banner Warning" IsVisible="{Binding HasKeyWarning}">
+                                <TextBlock Text="{Binding KeyWarning}" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="Section" Text="CLAIMS" Margin="0,12,0,8" />
+                        <hub:CodeEditor Language="Json" Text="{Binding Claims}" WordWrap="True" PlaceholderText="{}{ &quot;sub&quot;: &quot;1&quot; }" />
+                    </DockPanel>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
-    </Grid>
+
+                <Border Grid.Column="2" Classes="Card" Padding="16,12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <TextBlock Classes="Section" Text="SIGNED TOKEN" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCreated}">
+                                <Button Classes="Small" Command="{Binding ReadCreatedCommand}" ToolTip.Tip="See it decoded, and its signature checked with the same key">Read it</Button>
+                                <Button Classes="Small" Command="{Binding CopyHeaderCommand}" ToolTip.Tip="Authorization: Bearer ..., for an .http file">Copy as header</Button>
+                                <Button Classes="Small accent" Command="{Binding CopyCreatedCommand}">Copy</Button>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Text="For testing your own APIs. The time counts from when you copy the token. The key and the token are never kept." />
+                        <Panel>
+                            <Border Classes="Banner Warning" VerticalAlignment="Top" IsVisible="{Binding HasCreateError}">
+                                <TextBlock Text="{Binding CreateError}" TextWrapping="Wrap" />
+                            </Border>
+                            <TextBox Classes="Mono" Text="{Binding CreatedToken, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                     IsVisible="{Binding HasCreated}" AutomationProperties.Name="Signed token" />
+                            <hub:EmptyState Title="No key yet" Text="Paste the key that your test API trusts, or make a new one and give it to the API."
+                                            IsVisible="{Binding NeedsKey}" />
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+    </TabControl>
 </UserControl>

@@ -83,6 +83,18 @@ public static class ToolExamples
         }
         """;
 
+    public const string JsonList = """
+        {
+          "page": 1,
+          "books": [
+            { "id": 1, "title": "The Pragmatic Programmer", "price": 39.90, "inStock": true, "author": { "name": "Andrew Hunt", "country": "US" }, "tags": ["software", "classic"] },
+            { "id": 2, "title": "Clean Code", "price": 34.50, "inStock": false, "author": { "name": "Robert C. Martin", "country": "US" }, "tags": ["software"] },
+            { "id": 3, "title": "Refactoring", "price": 42.00, "inStock": true, "author": { "name": "Martin Fowler", "country": "UK" }, "tags": [] },
+            { "id": 4, "title": "Domain-Driven Design", "price": 51.25, "inStock": true, "author": { "name": "Eric Evans" }, "discount": 0.1 }
+          ]
+        }
+        """;
+
     public const string JsonLogs = """
         {"@t":"2026-12-20T09:15:02.113Z","@mt":"Starting Bookstore.Api on {Urls}","Urls":"https://localhost:5001","SourceContext":"Bookstore.Api.Program"}
         {"@t":"2026-12-20T09:15:07.420Z","@mt":"Listed {Count} books for page {Page}","Count":20,"Page":1,"SourceContext":"Bookstore.Api.BooksController","RequestId":"0HN1:00000001"}
@@ -188,14 +200,17 @@ public static class ToolExamples
     public static string Base64DataUri { get; } = "data:image/svg+xml;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(
         """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#4f46e5"/><text x="32" y="41" font-size="22" text-anchor="middle" fill="#fff" font-family="sans-serif">64</text></svg>"""));
 
-    /// <summary>A JWT made now, signed with a made-up key: it expires in an hour, so the tool shows the time left.</summary>
+    /// <summary>The made-up secret that <see cref="Jwt"/> is signed with.</summary>
+    public const string JwtSecret = "example-key-not-a-secret-example-key";
+
+    /// <summary>A JWT made now, signed with <see cref="JwtSecret"/>: it expires in an hour, so the tool shows the time left.</summary>
     public static string Jwt(DateTimeOffset now)
     {
         static string Part(string json) => Base64Url(Encoding.UTF8.GetBytes(json));
         var header = Part("""{"alg":"HS256","typ":"JWT"}""");
         var issued = now.ToUnixTimeSeconds();
         var payload = Part($$"""{"sub":"reader-42","name":"Ana Leitora","role":["reader","reviewer"],"iss":"https://login.example.com/","aud":"bookstore-api","iat":{{issued}},"nbf":{{issued}},"exp":{{issued + 3600}}}""");
-        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes("example-key-not-a-secret-example-key"), Encoding.ASCII.GetBytes(header + "." + payload));
+        var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(JwtSecret), Encoding.ASCII.GetBytes(header + "." + payload));
         return $"{header}.{payload}.{Base64Url(signature)}";
     }
 

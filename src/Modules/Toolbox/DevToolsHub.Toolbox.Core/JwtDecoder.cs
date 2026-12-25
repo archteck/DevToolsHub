@@ -15,7 +15,8 @@ public sealed record JwtDecoded(
     IReadOnlyList<JwtClaim> Claims,
     DateTimeOffset? Expires,
     DateTimeOffset? NotBefore,
-    bool HasSignature)
+    bool HasSignature,
+    string? KeyId = null)
 {
     public bool IsExpiredAt(DateTimeOffset now) => Expires is { } e && e <= now;
 
@@ -24,7 +25,7 @@ public sealed record JwtDecoded(
 
 public sealed record JwtResult(JwtDecoded? Token, string? Error);
 
-/// <summary>Reads a JWT (JWS compact form) without checking its signature: that needs the issuer's key.</summary>
+/// <summary>Reads a JWT (JWS compact form). <see cref="JwtSigner"/> checks its signature: that needs the issuer's key.</summary>
 public static class JwtDecoder
 {
     private static readonly JsonSerializerOptions s_indented = new() { WriteIndented = true };
@@ -50,14 +51,17 @@ public static class JwtDecoder
         ["auth_time"] = "Signed in at",
     };
 
-    public static JwtResult Decode(string? token)
+    /// <summary>The token alone, without "Bearer" or the line breaks a mail or a terminal put in it.</summary>
+    internal static string Clean(string? token)
     {
         var text = token?.Trim() ?? string.Empty;
-        if (text.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            text = text[7..].Trim();
-        }
+        text = text.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? text[7..] : text;
+        return string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+    }
 
+    public static JwtResult Decode(string? token)
+    {
+        var text = Clean(token);
         if (text.Length == 0)
         {
             return new(null, null);
@@ -92,7 +96,8 @@ public static class JwtDecoder
             {
                 var description = s_known.GetValueOrDefault(name, string.Empty);
                 var shown = value is JsonValue v && v.TryGetValue<string>(out var s) ? s : value?.ToJsonString() ?? "null";
-                if (name is "exp" or "nbf" or "iat" or "auth_time" && value is JsonValue n && n.TryGetValue<long>(out var seconds))
+                if (name is "exp" or "nbf" or "iat" or "auth_time" && value is JsonValue n && n.TryGetValue<long>(out var seconds)
+                    && seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
                 {
                     var date = DateTimeOffset.FromUnixTimeSeconds(seconds);
                     shown = $"{seconds}  ({date.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture)})";
@@ -118,7 +123,8 @@ public static class JwtDecoder
             claims,
             expires,
             notBefore,
-            parts[2].Length > 0), null);
+            parts[2].Length > 0,
+            header is JsonObject k && k["kid"] is JsonValue kid && kid.TryGetValue<string>(out var keyId) ? keyId : null), null);
     }
 
     private static bool TryReadJson(string part, out JsonNode node, out string error)
@@ -134,12 +140,18 @@ public static class JwtDecoder
         try
         {
             node = JsonNode.Parse(Encoding.UTF8.GetString(bytes.Bytes!)) ?? throw new JsonException("Empty.");
+            _ = (node as JsonObject)?.Count; // A name twice only shows when the object is used.
             error = string.Empty;
             return true;
         }
         catch (JsonException ex)
         {
             error = "not JSON (" + ex.Message + ")";
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            error = "the same name is there twice.";
             return false;
         }
     }

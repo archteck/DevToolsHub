@@ -28,6 +28,8 @@ public partial class CodeEditor : UserControl
     public static readonly StyledProperty<string?> PlaceholderTextProperty =
         AvaloniaProperty.Register<CodeEditor, string?>(nameof(PlaceholderText));
 
+    public static readonly StyledProperty<bool> KeepTabsProperty = AvaloniaProperty.Register<CodeEditor, bool>(nameof(KeepTabs));
+
     private readonly SyntaxColorizer _colors;
     private bool _syncing;
 
@@ -78,6 +80,13 @@ public partial class CodeEditor : UserControl
         set => SetValue(PlaceholderTextProperty, value);
     }
 
+    /// <summary>Tabs stay tabs when typed or pasted, for text where they separate cells; otherwise they become spaces.</summary>
+    public bool KeepTabs
+    {
+        get => GetValue(KeepTabsProperty);
+        set => SetValue(KeepTabsProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -111,6 +120,10 @@ public partial class CodeEditor : UserControl
         else if (change.Property == WordWrapProperty)
         {
             Editor.WordWrap = WordWrap;
+        }
+        else if (change.Property == KeepTabsProperty)
+        {
+            Editor.Options.ConvertTabsToSpaces = !KeepTabs;
         }
         else if (change.Property == PlaceholderTextProperty)
         {

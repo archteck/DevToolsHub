@@ -6,7 +6,7 @@ Small converters: Base64, tokens, timestamps, C# classes from JSON, certificates
 
 - [File ↔ Base64](#file--base64)
 - [Text encoder](#text-encoder)
-- [JWT decoder](#jwt-decoder)
+- [JWT](#jwt)
 - [Timestamps](#timestamps)
 - [JSON to C# classes](#json-to-c-classes)
 - [Certificates](#certificates)
@@ -25,11 +25,17 @@ Drop a file to get its Base64, URL-safe Base64 or `data:` URI. Paste Base64 or a
 
 Text to and from Base64, Base64URL, URL encoding, HTML entities, hex (UTF-8) and Unicode escapes, as you type. **Swap** takes the result back as the input.
 
-## JWT decoder
+## JWT
 
-Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. The signature is not checked: that needs the issuer's key.
+Paste a token (with or without `Bearer`) to see its header, its claims with readable dates and whether it has expired. With the key it also says whether the signature is right: a shared secret (as text or Base64), a PEM public key or certificate, or a JWK or a whole key set, as the issuer publishes at the `jwks_uri` of its `/.well-known/openid-configuration`. Checks HS, RS, PS and ES, each with 256, 384 and 512.
 
-![JWT decoder](images/jwt.png)
+**Create a token** signs one to test your own API: write the claims, choose the algorithm and when it expires (or one that already did), and paste the key the API trusts or make a new one. **Copy as header** gives the `Authorization: Bearer` line for an `.http` file, and **Create one like it** starts from the claims of a token you read. It warns when a secret is shorter than the algorithm asks for.
+
+Tokens and keys stay in memory until you close the tool: never in the settings, never in the log, and nothing goes on the network.
+
+![A token with its signature checked](images/jwt.png)
+
+![A test token signed with a new key](images/jwt-create.png)
 
 ## Timestamps
 

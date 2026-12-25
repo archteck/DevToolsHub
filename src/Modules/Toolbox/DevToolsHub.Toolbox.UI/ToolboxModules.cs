@@ -33,6 +33,7 @@ public static class ToolboxModules
         new ColorTool(),
         new CompressionTool(),
         new JsonYamlTool(),
+        new JsonTableTool(),
         new StringEscaperTool(),
         new UrlParserTool(),
         new FakeDataTool(),
@@ -96,15 +97,15 @@ public sealed class JwtTool : IToolModule
 {
     public string Id => "jwt";
 
-    public string Title => "JWT decoder";
+    public string Title => "JWT";
 
-    public string Description => "Read the header and claims of a JSON Web Token, with readable dates and expiry";
+    public string Description => "Read a JSON Web Token, check its signature with the key, and sign tokens to test your APIs";
 
     public ToolGroup Group => ToolGroup.EncodeAndConvert;
 
     public string Icon => "Jwt";
 
-    public IReadOnlyList<string> Keywords { get; } = ["jwt", "token", "bearer", "claims", "oauth", "oidc", "decode"];
+    public IReadOnlyList<string> Keywords { get; } = ["jwt", "token", "bearer", "claims", "oauth", "oidc", "decode", "signature", "verify", "sign", "jwk", "jwks", "create"];
 
     public object CreateViewModel(IToolHost host) => new JwtViewModel(host);
 }
@@ -465,6 +466,23 @@ public sealed class JsonYamlTool : IToolModule
     public IReadOnlyList<string> Keywords { get; } = ["yaml", "yml", "json", "convert", "pipeline", "azure devops", "openapi", "compose"];
 
     public object CreateViewModel(IToolHost host) => new JsonYamlViewModel(host);
+}
+
+public sealed class JsonTableTool : IToolModule
+{
+    public string Id => "json-table";
+
+    public string Title => "JSON ⇄ table";
+
+    public string Description => "See a JSON list as a table and copy it to Excel or CSV, and turn cells or a CSV into JSON";
+
+    public ToolGroup Group => ToolGroup.Text;
+
+    public string Icon => "JsonTable";
+
+    public IReadOnlyList<string> Keywords { get; } = ["json", "table", "csv", "tsv", "excel", "grid", "rows", "columns", "convert", "spreadsheet"];
+
+    public object CreateViewModel(IToolHost host) => new JsonTableViewModel(host);
 }
 
 public sealed class StringEscaperTool : IToolModule

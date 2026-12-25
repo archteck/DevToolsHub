@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="using:System"
+             xmlns:vm="using:DevToolsHub.Toolbox.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Toolbox.UI.Views.JsonTableView"
+             x:DataType="vm:JsonTableViewModel">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.Quiet">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
+    <Grid ColumnDefinitions="2*,16,3*">
+        <hub:PaneSplitter Grid.Column="1" Key="JsonTable" ResizeDirection="Columns" Background="Transparent" />
+        <Border Classes="Card" Padding="16,12">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <TextBlock Classes="Section" Text="{Binding InputLabel}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Button Classes="Small" Command="{Binding OpenCommand}">Open...</Button>
+                        <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
+                        <Button Classes="Small" Command="{Binding ClearCommand}">Clear</Button>
+                    </StackPanel>
+                </Grid>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" ItemSpacing="16" LineSpacing="2" IsVisible="{Binding FromTable}">
+                    <CheckBox IsChecked="{Binding HasHeader}">Names in the first row</CheckBox>
+                    <CheckBox IsChecked="{Binding ReadValues}" ToolTip.Tip="Off, every value is text and an empty cell is &quot;&quot; instead of null">Numbers, true and false</CheckBox>
+                    <CheckBox IsChecked="{Binding Nest}" ToolTip.Tip="A column author.name becomes &quot;author&quot;: { &quot;name&quot;: ... }">Dots make objects</CheckBox>
+                </WrapPanel>
+                <Border DockPanel.Dock="Bottom" Classes="Banner Warning" Margin="0,8,0,0" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+                <hub:CodeEditor Language="Auto" Text="{Binding Input}" KeepTabs="True"
+                                PlaceholderText="Paste a JSON list to get a table, or cells from Excel or a CSV to get JSON." />
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="Card" IsVisible="{Binding IsEmpty}">
+            <hub:EmptyState Title="Nothing to show yet"
+                            Text="Paste a JSON list, or an answer of an API with one inside, to see it as a table and copy it to Excel. Paste cells copied from Excel to get JSON." />
+        </Border>
+
+        <Border Grid.Column="2" Classes="Card" Padding="16,12" IsVisible="{Binding HasResult}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                    <Panel>
+                        <StackPanel Classes="Segments" IsVisible="{Binding FromTable}">
+                            <RadioButton Classes="Seg" GroupName="Result" IsChecked="{Binding !PreviewTable, Mode=OneWay}">JSON</RadioButton>
+                            <RadioButton Classes="Seg" GroupName="Result" IsChecked="{Binding PreviewTable}">Table</RadioButton>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding FromJson}">
+                            <TextBlock Classes="Section" Text="TABLE" VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding Lists}" SelectedItem="{Binding SelectedList}" IsVisible="{Binding HasLists}" MinWidth="120" MaxWidth="220"
+                                      ToolTip.Tip="The list to show: its path and how many items it has" AutomationProperties.Name="The list to show" />
+                        </StackPanel>
+                    </Panel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FromJson}">
+                        <DropDownButton Content="CSV" FontSize="12" MinHeight="0" Padding="10,3">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="Copy as CSV" Command="{Binding CopyCsvCommand}" />
+                                    <MenuItem Header="Save as CSV..." Command="{Binding SaveCsvCommand}" />
+                                    <MenuItem Header="Save as CSV for this computer's Excel (;)..." Command="{Binding SaveLocalCsvCommand}" IsVisible="{Binding HasLocalCsv}" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <Button Classes="Small accent" Command="{Binding CopyExcelCommand}" ToolTip.Tip="Paste it in a cell: each value goes to its own">Copy for Excel</Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FromTable}">
+                        <Button Classes="Small" Command="{Binding SaveJsonCommand}">Save...</Button>
+                        <Button Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Json}">Copy JSON</Button>
+                    </StackPanel>
+                </Grid>
+                <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding Summary}" TextWrapping="Wrap" />
+                <Panel>
+                    <hub:CodeEditor Language="Json" Text="{Binding Json, Mode=OneWay}" IsReadOnly="True" IsVisible="{Binding ShowsJson}" />
+                    <DockPanel IsVisible="{Binding ShowsTable}">
+                        <!-- No Key: the columns are other ones with each text, so their widths aren't kept -->
+                        <hub:TableHeader DockPanel.Dock="Top" Pinned="1" Columns="auto:40-90" Repeated="auto:60-320" Repeat="{Binding Columns.Count}"
+                                         Scope="{Binding Columns}" List="{Binding #RowList}" Margin="0,6,0,4">
+                            <TextBlock Classes="Section" Margin="0" Text="#" />
+                            <ItemsControl Grid.Column="1" hub:TableRow.Rest="True" ItemsSource="{Binding Columns}">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><hub:TableRow First="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="sys:String">
+                                        <TextBlock Classes="Section" Margin="0" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </hub:TableHeader>
+                        <ListBox Name="RowList" Classes="Plain" ItemsSource="{Binding Rows}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TableRowView">
+                                    <hub:TableRow>
+                                        <TextBlock Classes="Hint" FontSize="12" Text="{Binding Number}" VerticalAlignment="Center" />
+                                        <ItemsControl Grid.Column="1" hub:TableRow.Rest="True" ItemsSource="{Binding Cells}">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><hub:TableRow First="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:TableCellView">
+                                                    <TextBlock FontSize="12.5" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes.Quiet="{Binding IsQuiet}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </hub:TableRow>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
