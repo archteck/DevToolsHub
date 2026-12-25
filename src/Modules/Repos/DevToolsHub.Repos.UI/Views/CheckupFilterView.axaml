@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.CheckupFilterView"
+             x:DataType="vm:CheckupTabViewModel">
+    <!-- What filters the list of any of the tabs, and what the list leaves out -->
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,Auto,*">
+            <ComboBox MinWidth="180" ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}" ToolTip.Tip="Which ones to show" AutomationProperties.Name="Which ones to show" />
+            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="150" ItemsSource="{Binding Tool.Owners}" SelectedItem="{Binding Tool.SelectedOwner}"
+                      ToolTip.Tip="Your own repositories, or the ones of an organization" AutomationProperties.Name="Owner of the repositories" />
+            <TextBox Grid.Column="2" Margin="8,0,0,0" Text="{Binding FilterText}" PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="Filter" />
+        </Grid>
+        <Border Classes="Banner Warning" IsVisible="{Binding HasNote}" ToolTip.Tip="{Binding NoteTip}">
+            <TextBlock Text="{Binding Note}" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+</UserControl>

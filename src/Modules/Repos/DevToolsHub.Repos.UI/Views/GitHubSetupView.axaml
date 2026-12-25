@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             x:Class="DevToolsHub.Repos.UI.Views.GitHubSetupView"
+             x:DataType="vm:GitHubToolViewModel">
+    <!-- What to do when gh isn't installed or signed in, in place of the tool -->
+    <Border Classes="Card" Padding="24">
+        <hub:EmptyState Title="{Binding SetupTitle}" Text="{Binding SetupText}">
+            <StackPanel Spacing="12">
+                <Border Classes="CodeBox" HorizontalAlignment="Center">
+                    <SelectableTextBlock Classes="Mono" Text="{Binding SetupCommand}" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button Classes="accent" Command="{Binding CopySetupCommand}">Copy the command</Button>
+                    <Button Command="{Binding OpenSetupCommand}">Open cli.github.com</Button>
+                    <Button Command="{Binding CheckSetupCommand}">Check again</Button>
+                </StackPanel>
+            </StackPanel>
+        </hub:EmptyState>
+    </Border>
+</UserControl>

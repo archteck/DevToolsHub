@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.CheckupBranchesView"
+             x:DataType="vm:CheckupBranchesViewModel">
+    <Grid RowDefinitions="*,Auto">
+        <Border Classes="Card" Padding="8">
+            <DockPanel>
+                <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
+                <hub:TableHeader DockPanel.Dock="Top" Key="CheckupBranches" Pinned="1" Columns="2*:230,1.4*:180,1.2*:150,auto:90-150,auto:90-140" List="{Binding #Rows}" Margin="0,0,0,6">
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox MinWidth="0" MinHeight="0" Margin="4,0,6,0" IsChecked="{Binding IsAllPicked}" ToolTip.Tip="Pick every merged branch on the list, or none" AutomationProperties.Name="Pick every branch on the list" />
+                    <TextBlock Classes="Section" Text="BRANCH" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Classes="Section" Text="REPOSITORY" />
+                    <TextBlock Grid.Column="2" Classes="Section" Text="PULL REQUEST" />
+                    <TextBlock Grid.Column="3" Classes="Section" Text="MERGED" />
+                    <TextBlock Grid.Column="4" Classes="Section" Text="STATE" />
+                </hub:TableHeader>
+                <Panel>
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
+                    <ListBox Name="Rows" Classes="Plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsVisible="{Binding Items.Count}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MergedBranchRow">
+                                <hub:TableRow Margin="0,3">
+                                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,8,0">
+                                        <Panel ToolTip.Tip="{Binding PickTip}" Background="Transparent">
+                                            <CheckBox MinWidth="0" Margin="4,0,6,0" IsChecked="{Binding IsPicked}" IsEnabled="{Binding CanPick}" AutomationProperties.Name="{Binding Name}" />
+                                        </Panel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Author}" />
+                                        </StackPanel>
+                                    </Grid>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Repository, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding Title}">
+                                    <TextBlock Text="{Binding PullRequestText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
+                                    <Border Grid.Column="4" Classes="Pill" Classes.good="{Binding CanPick}" Classes.warn="{Binding !CanPick}" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding PickTip}">
+                                    <TextBlock Text="{Binding StateText}" />
+                                    </Border>
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Classes="Card" Padding="14,12" Margin="0,12,0,0">
+            <Panel>
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding PickedText}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding SelectedText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Command="{Binding OpenPullRequestCommand}" IsVisible="{Binding HasSelection}">Open the pull request</Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="Hint" VerticalAlignment="Top" TextWrapping="Wrap"
+                               Text="These branches went in with a pull request and are still on GitHub. The main branch, develop, release and other branches that stay, the protected ones and the ones that an open pull request uses aren't here. Your local branches aren't touched, and GitHub can restore a deleted one from the page of its pull request." />
+                </DockPanel>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

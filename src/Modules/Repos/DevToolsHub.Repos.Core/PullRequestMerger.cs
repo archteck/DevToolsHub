@@ -176,7 +176,7 @@ public sealed class PullRequestMerger(PullRequestClient client, Func<TimeSpan, C
         }
 
         await _wait(s_pause, CancellationToken.None).ConfigureAwait(false);
-        return (new(seen, PullRequestOutcome.Merged, await client.DeleteBranchAsync(now).ConfigureAwait(false) is { } kept ? "merged, branch kept: " + kept : "merged, branch deleted"), null);
+        return (new(seen, PullRequestOutcome.Merged, (await client.DeleteBranchAsync(now).ConfigureAwait(false)).Kept is { } kept ? "merged, branch kept: " + kept : "merged, branch deleted"), null);
 
         (PullRequestResult, GitHubProblem?) Skip(string text, GitHubProblem? because = null) => (new(seen, PullRequestOutcome.Skipped, text), because);
     }

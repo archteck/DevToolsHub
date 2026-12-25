@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.RepositoryCheckupView"
+             x:DataType="vm:RepositoryCheckupViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="F5" Command="{Binding LoadCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CloseRunCommand}" />
+    </UserControl.KeyBindings>
+    <Panel>
+        <hub:ToolHeader Summary="{Binding Summary}" IsBusy="{Binding IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowsLists}">
+                <Button Command="{Binding LoadCommand}" ToolTip.Tip="Ask GitHub again (F5)">Refresh</Button>
+                <Button Classes="accent" Command="{Binding AskToDeleteCommand}" IsVisible="{Binding ShowsDelete}" IsEnabled="{Binding Branches.HasPicked}" Content="{Binding Branches.DeleteText}"
+                        ToolTip.Tip="Shows the list and asks first" />
+            </StackPanel>
+        </hub:ToolHeader>
+        <ContentControl Content="{Binding Run}" IsVisible="{Binding !ShowsLists}" />
+        <Panel IsVisible="{Binding ShowsLists}">
+            <v:GitHubSetupView IsVisible="{Binding NeedsSetup}" />
+            <DockPanel IsVisible="{Binding !NeedsSetup}">
+                <ListBox DockPanel.Dock="Top" Classes="Segments" Margin="0,0,0,12" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" AutomationProperties.Name="What to look at">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemSpacing="4" LineSpacing="4" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CheckupTabViewModel">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Title}" />
+                                <TextBlock Text="{Binding CountText}" IsVisible="{Binding CountText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Opacity="0.75" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Border DockPanel.Dock="Top" Classes="Banner Warning" Margin="0,0,0,12" IsVisible="{Binding HasWarning}">
+                    <TextBlock Text="{Binding Warning}" TextWrapping="Wrap" />
+                </Border>
+                <ContentControl Content="{Binding SelectedTab}" />
+            </DockPanel>
+        </Panel>
+    </Panel>
+</UserControl>
