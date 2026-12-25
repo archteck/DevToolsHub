@@ -63,7 +63,7 @@
                         </StackPanel>
                     </Grid>
                     <TextBlock Classes="Hint" VerticalAlignment="Top" TextWrapping="Wrap"
-                               Text="These branches went in with a pull request and are still on GitHub. The main branch, develop, release and other branches that stay, the protected ones and the ones that an open pull request uses aren't here. Your local branches aren't touched, and GitHub can restore a deleted one from the page of its pull request." />
+                               Text="These branches went in with a pull request and are still on GitHub. Pick the ones to delete. The main branch, the ones of environments and releases, the protected ones, the ones merged more than once and the ones that an open pull request uses aren't here. Your local branches aren't touched, and GitHub can restore a deleted one from the page of its pull request." />
                 </DockPanel>
             </Panel>
         </Border>

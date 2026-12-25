@@ -69,9 +69,8 @@ public sealed partial class MassUpgradeViewModel : GitHubToolViewModel, IClosing
 
     private const int MostBranchNames = 40;
 
-    /// <summary>Branches of environments, in the order to do them: what fails shows before production.</summary>
-    private static readonly string[] s_environments =
-        ["dev", "develop", "development", "qa", "qld", "test", "tst", "uat", "hml", "homolog", "stage", "staging", "stg", "preprod", "pre-prod", "prod", "prd", "production", "main", "master"];
+    /// <summary>In the order to do them: what fails shows before production.</summary>
+    private static readonly string[] s_environments = [.. PullRequestRules.Environments];
 
     private readonly IGitHubCli _gh;
     private readonly IGitRunner _git;

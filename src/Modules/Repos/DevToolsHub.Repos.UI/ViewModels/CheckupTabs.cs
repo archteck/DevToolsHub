@@ -448,8 +448,9 @@ public sealed partial class MergedBranchRow(MergedBranch branch, TimeProvider cl
 {
     public MergedBranch Branch { get; } = branch;
 
+    /// <summary>Never picked without being asked: a branch that people still use may look like one that did its work.</summary>
     [ObservableProperty]
-    private bool _isPicked = !branch.HasNewCommits;
+    private bool _isPicked;
 
     partial void OnIsPickedChanged(bool value) => picked();
 

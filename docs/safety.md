@@ -42,9 +42,9 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 | Tool | What | Before it does |
 |---|---|---|
 | Git repositories | Local branches already merged, with `git branch -d`; never a remote one | Asks |
-| Pull requests | On GitHub: approves, merges and, if you ticked it, deletes the merged branch; never a branch that stays, such as `develop` or `release/2.0` | Asks, with the list of all of them |
+| Pull requests | On GitHub: approves, merges and, if you ticked it, deletes the merged branch; never a branch that stays, such as `develop` or `release/2.0`, a protected one, one that pull requests went into or one merged before | Asks, with the list of all of them |
 | Upgrade all repositories | On GitHub: adds branches with your prefix and opens pull requests; never changes, forces or deletes a branch that is there. On the disk: deletes only the folders it made in the work folder | Asks before it starts, and before it deletes a folder with something that isn't in a pull request |
-| Repository check-up | On GitHub: deletes branches whose pull request was merged; never the main one, a protected one, one that stays, one that an open pull request uses or one with newer commits | Asks, with the list of all of them |
+| Repository check-up | On GitHub: deletes branches whose pull request was merged; never the main one, a protected one, one that stays, one that pull requests went into, one merged more than once, one that an open pull request uses or one with newer commits | Asks, with the list of all of them |
 | Clean bin and obj | `bin` and `obj` next to a project, for good; never one with files git keeps or a repository inside | Asks |
 | .NET SDKs | A version's folder in your own user folder; the rest goes through the system's uninstaller | Asks |
 | User secrets | A store no scanned project uses | Asks |

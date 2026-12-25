@@ -20,7 +20,7 @@ The open pull requests of all your repositories and of your organizations, to ap
 
 - **Approve, as your code review** goes before the merge of each one, so it counts where a repository asks for a review. Leave **Merge** out to only approve, and merge later.
 - **Squash and merge**, a merge commit or rebase. A repository that doesn't allow the one you picked gets one that it does.
-- **Then delete the branch on GitHub**, or keep it. Branches such as `develop`, `release/2.0` or the one another pull request goes into always stay, and so do your local ones.
+- **Then delete the branch on GitHub**, or keep it. It comes unticked. Branches such as `develop`, `qa` or `release/2.0`, the protected ones, the ones that any pull request ever went into and the ones that were merged before always stay, and so do your local ones.
 
 They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it.
 
@@ -44,11 +44,13 @@ What needs a look in all your repositories and the ones of your organizations, i
 
 **Without Dependabot** are the repositories without a `dependabot.yml`. For one that is in your workspace folder, **Create** opens the [Dependabot](repositories.md#dependabot) tool there, which finds what it uses and writes the file. The commit and the push are yours.
 
-**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. Pick them, or keep them all picked, and **Delete branches** shows the list and asks first. These always stay, and only the last one shows on the list:
+**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. None comes picked. Pick the ones to delete, and **Delete branches** shows the list and asks first. These always stay, and only the last two show on the list:
 
-- the main branch, and others that live long, such as `develop` or `release/2.0`;
+- the main branch, and others that live long, such as `develop`, `qa`, `prd` or `release/2.0`;
+- the ones that were merged more than once;
 - the protected ones, and the ones that a rule of the repository doesn't let anyone delete;
 - the ones that an open pull request goes into or comes from;
+- the ones that any pull request ever went into, open or not: that is looked at just before deleting, and the result says so;
 - the ones with commits that came after the merge.
 
 Each branch is looked at again just before it is deleted. Your local branches stay, and GitHub can restore a deleted one from the page of its pull request.

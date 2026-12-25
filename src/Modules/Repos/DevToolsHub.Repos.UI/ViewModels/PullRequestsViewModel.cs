@@ -15,7 +15,8 @@ public sealed class PullRequestSettings
 
     public MergeMethod Method { get; set; } = MergeMethod.Squash;
 
-    public bool DeleteBranch { get; set; } = true;
+    /// <summary>Not "deleteBranch", which older versions saved as true without anyone having asked for it.</summary>
+    public bool DeletesMergedBranch { get; set; }
 
     /// <summary>The commit at which every file of a pull request was read, newest last.</summary>
     public List<ReadPullRequest> Read { get; set; } = [];
@@ -511,7 +512,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     {
         if (rows.Count > 0 && !IsBusy && Run is null)
         {
-            Run = new PullRequestRunViewModel(rows, _merger, Host.Notifier, _settings.Method, _settings.DeleteBranch, OnRunFinished);
+            Run = new PullRequestRunViewModel(rows, _merger, Host.Notifier, _settings.Method, _settings.DeletesMergedBranch, OnRunFinished);
         }
     }
 
@@ -520,7 +521,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         var merged = run.MergedInto;
         Save(s =>
         {
-            (s.Method, s.DeleteBranch) = (run.Method, run.DeleteBranch);
+            (s.Method, s.DeletesMergedBranch) = (run.Method, run.DeleteBranch);
             if (merged.Count > 0)
             {
                 s.MergedInto = [.. merged];

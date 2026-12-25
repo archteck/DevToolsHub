@@ -235,6 +235,19 @@ public sealed class PullRequestClient(IGitHubCli gh)
             }
         }
 
+        // Whatever its name: when GitHub doesn't tell everything, it stays.
+        var (data, warning, unknown) = await _graph.QueryAsync(PullRequestReader.BranchUseQuery,
+            ["-f", "owner=" + owner, "-f", "name=" + pr.Repository.Split('/')[1], "-f", "branch=" + pr.HeadBranch, "-f", "ref=refs/heads/" + pr.HeadBranch], CancellationToken.None).ConfigureAwait(false);
+        if (unknown is not null || warning is not null || data is not { } use || PullRequestReader.Object(use, "repository") is not { } repository)
+        {
+            return (unknown?.Message ?? warning ?? "GitHub didn't say what it is used for", unknown);
+        }
+
+        if (PullRequestReader.WhyBranchStays(repository) is { } stays)
+        {
+            return (stays, null);
+        }
+
         var refused = await SendAsync("DELETE", $"repos/{pr.Repository}/git/refs/heads/{branch}").ConfigureAwait(false);
         return (refused?.Message, refused);
     }

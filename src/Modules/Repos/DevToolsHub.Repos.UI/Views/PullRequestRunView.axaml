@@ -38,7 +38,7 @@
                             <RadioButton GroupName="Method" IsChecked="{Binding IsRebase}">Rebase and merge</RadioButton>
                         </WrapPanel>
                         <TextBlock Classes="Hint" Text="{Binding MethodNote}" IsVisible="{Binding HasMethodNote}" TextWrapping="Wrap" />
-                        <CheckBox IsChecked="{Binding DeleteBranch}" ToolTip.Tip="Your local branches aren't touched. A branch such as develop, or one that another pull request goes into, always stays. Where the repository deletes branches by itself, it still does.">Then delete the branch on GitHub</CheckBox>
+                        <CheckBox IsChecked="{Binding DeleteBranch}" ToolTip.Tip="Your local branches aren't touched. A branch such as develop or qa, one that pull requests went into, one that was merged before and a protected one always stay. Where the repository deletes branches by itself, it still does.">Then delete the branch on GitHub</CheckBox>
                     </StackPanel>
                 </StackPanel>
             </StackPanel>

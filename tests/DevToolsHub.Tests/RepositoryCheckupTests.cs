@@ -67,6 +67,7 @@ public sealed class RepositoryCheckupTests
             ["rules"] = new JsonObject { ["nodes"] = new JsonArray() }, ["open"] = new JsonObject { ["totalCount"] = 0 },
             ["merged"] = new JsonObject
             {
+                ["totalCount"] = 1,
                 ["nodes"] = new JsonArray(new JsonObject
                 {
                     ["number"] = number, ["title"] = "Search by author", ["url"] = $"https://github.com/{repository}/pull/{number}", ["mergedAt"] = "2026-12-10T10:00:00Z",
@@ -195,6 +196,8 @@ public sealed class RepositoryCheckupTests
         AddMerged("shop/a", 8, change: b => b["merged"]!["nodes"] = new JsonArray());
         AddMerged("shop/a", 9, change: b => b["merged"]!["nodes"]![0]!["isCrossRepository"] = true);
         AddMerged("shop/a", 10, tip: "later");
+        AddMerged("shop/a", 11, change: b => b["merged"]!["totalCount"] = 2);
+        AddMerged("shop/a", 12, "qld");
 
         Assert.Equal([("feature/1", false), ("feature/10", true)], (await BranchesAsync()).Select(b => (b.PullRequest.HeadBranch, b.HasNewCommits)));
     }
@@ -222,6 +225,36 @@ public sealed class RepositoryCheckupTests
             "deleted", "it has commits that weren't merged", "another pull request goes into it", "another pull request comes from it", "it has commits that weren't merged", "deleted",
         ], results.Select(r => r.Text));
         Assert.Equal(["DELETE repos/shop/a/git/refs/heads/feature/1"], _github.Changes);
+    }
+
+    [Fact]
+    public async Task Whatever_its_name_a_branch_that_people_use_stays()
+    {
+        foreach (var number in Enumerable.Range(1, 4))
+        {
+            AddMerged("shop/a", number);
+        }
+
+        var seen = await BranchesAsync();
+        _github.Add("shop/a", 20, change: p => (p["state"], p["baseRefName"]) = ("CLOSED", "feature/1"));
+        _github.Add("shop/a", 21, change: p => (p["state"], p["headRefName"], p["headRefOid"]) = ("MERGED", "feature/2", "c2"));
+        _github.Protected.Add("feature/3");
+
+        var results = await CleanAsync(seen, Token);
+
+        Assert.Equal(["pull requests went into it, so it looks like a branch that stays", "it was merged more than once, so it looks like a branch that stays", "a rule of the repository protects it", "deleted"], results.Select(r => r.Text));
+        Assert.Equal(["DELETE repos/shop/a/git/refs/heads/feature/4"], _github.Changes);
+    }
+
+    [Fact]
+    public async Task Without_the_whole_answer_about_a_branch_it_stays()
+    {
+        AddMerged("shop/a", 1);
+        var seen = await BranchesAsync();
+        _github.Errors = new JsonObject { ["message"] = "Something went wrong" };
+
+        Assert.Equal((CleanOutcome.Kept, "Something went wrong"), (await CleanAsync(seen, Token)).Select(r => (r.Outcome, r.Text)).Single());
+        Assert.Empty(_github.Changes);
     }
 
     [Fact]
@@ -300,6 +333,8 @@ public sealed class RepositoryCheckupTests
         AddMerged("marta/b", 4);
         using var tool = Tool();
         await tool.StartAsync();
+        Assert.Equal((0, false), (tool.Branches.Picked.Count, tool.Branches.IsAllPicked));
+        tool.Branches.IsAllPicked = true;
         Assert.Equal((3, true), (tool.Branches.Picked.Count, tool.Branches.IsAllPicked));
 
         tool.SelectedTab = tool.Branches;

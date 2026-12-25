@@ -139,6 +139,7 @@ public static partial class CheckupReader
                   rules(first: 30) { nodes { type } }
                   open: associatedPullRequests(first: 1, states: [OPEN]) { totalCount }
                   merged: associatedPullRequests(first: 1, states: [MERGED], orderBy: { field: CREATED_AT, direction: DESC }) {
+                    totalCount
                     nodes { number title url mergedAt createdAt headRefName headRefOid baseRefName isCrossRepository author { login } }
                   }
                 }
@@ -258,12 +259,9 @@ public static partial class CheckupReader
         }
     }
 
-    /// <summary>A rule of the repository keeps it, or an open pull request comes from it.</summary>
+    /// <summary>A rule of the repository keeps it, an open pull request comes from it, or it was merged more than once, as the ones of environments are.</summary>
     private static bool IsKept(JsonElement branch) =>
-        PullRequestReader.Object(branch, "branchProtectionRule") is not null
-        || (PullRequestReader.Object(branch, "refUpdateRule") is { } rule && !PullRequestReader.Flag(rule, "allowsDeletions"))
-        || (PullRequestReader.Object(branch, "rules") is { } rules && PullRequestReader.Nodes(rules).Any(r => PullRequestReader.Text(r, "type") is "DELETION" or "LOCK_BRANCH"))
-        || PullRequestReader.Object(branch, "open") is not { } open || !open.TryGetProperty("totalCount", out var count) || count.GetInt32() > 0;
+        PullRequestReader.IsKeptByRule(branch) || PullRequestReader.Count(branch, "open") is not 0 || PullRequestReader.Count(branch, "merged") is not 1;
 
     private static DateTimeOffset? Date(JsonElement node, string name) =>
         node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.TryGetDateTimeOffset(out var date) ? date : null;
