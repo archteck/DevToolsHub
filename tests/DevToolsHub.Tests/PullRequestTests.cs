@@ -18,6 +18,9 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public HashSet<string> Branches { get; } = [];
 
+    /// <summary>The names of the branches with a protection rule.</summary>
+    public HashSet<string> Protected { get; } = [];
+
     /// <summary>A change that fails, and what gh writes then.</summary>
     public Func<string, GitResult?>? Refuse { get; set; }
 
@@ -121,6 +124,16 @@ internal sealed class FakeGitHub : IGitHubCli
             else if (Field("number") is { } number)
             {
                 data["repository"] = new JsonObject { ["pullRequest"] = PullRequests[$"{Field("owner")}/{Field("name")}#{number}"].DeepClone() };
+            }
+            else if (Field("branch") is { } used)
+            {
+                var ofRepository = PullRequests.Values.Where(p => (string?)p["repository"]!["nameWithOwner"] == $"{Field("owner")}/{Field("name")}").ToList();
+                data["repository"] = new JsonObject
+                {
+                    ["into"] = new JsonObject { ["totalCount"] = ofRepository.Count(p => (string?)p["baseRefName"] == used) },
+                    ["merged"] = new JsonObject { ["totalCount"] = ofRepository.Count(p => (string?)p["headRefName"] == used && (string?)p["state"] == "MERGED") },
+                    ["ref"] = new JsonObject { ["branchProtectionRule"] = Protected.Contains(used) ? new JsonObject { ["id"] = "x" } : null, ["refUpdateRule"] = null, ["rules"] = new JsonObject { ["nodes"] = new JsonArray() } },
+                };
             }
             else if (Field("login") is { } holder)
             {
@@ -357,6 +370,36 @@ public sealed class PullRequestTests
 
         Assert.Equal(("1", "0"), (environment["GH_PROMPT_DISABLED"], environment["GH_TELEMETRY"]));
         Assert.False(environment.ContainsKey("GH_DEBUG"));
+    }
+
+    [Theory]
+    [InlineData("qld", true)]
+    [InlineData("PRD", true)]
+    [InlineData("pre-prod", true)]
+    [InlineData("qa2", true)]
+    [InlineData("prod-pt", true)]
+    [InlineData("env/customer", true)]
+    [InlineData("release-3", true)]
+    [InlineData("v2.x", true)]
+    [InlineData("ABC-123/qa", false)]
+    [InlineData("dependabot/nuget/test/xunit-3.0", false)]
+    [InlineData("feature/search", false)]
+    public void Branches_of_environments_and_versions_stay_by_their_names(string name, bool stays) => Assert.Equal(stays, PullRequestRules.IsLongLived(name));
+
+    [Fact]
+    public void No_environment_that_an_upgrade_knows_can_be_deleted() =>
+        Assert.All(PullRequestRules.Environments, e => Assert.NotNull(PullRequestRules.WhyNotDeleteBranch(new PullRequest { Repository = "shop/a", Number = 1, Title = "x", Url = "x", HeadCommit = "c", HeadBranch = e, BaseBranch = "other" })));
+
+    [Fact]
+    public async Task The_branch_of_a_merged_one_stays_when_pull_requests_went_into_it()
+    {
+        _github.Add("shop/orders", 7, change: p => p["headRefName"] = "customers");
+        _github.Add("shop/orders", 3, change: p => (p["state"], p["baseRefName"]) = ("MERGED", "customers"));
+
+        var result = Assert.Single(await RunAsync(await ReadAsync()));
+
+        Assert.Equal((PullRequestOutcome.Merged, "merged, branch kept: pull requests went into it, so it looks like a branch that stays"), (result.Outcome, result.Text));
+        Assert.DoesNotContain(_github.Changes, c => c.StartsWith("DELETE", StringComparison.Ordinal));
     }
 
     // ------------------------------------------------------------ approving and merging
@@ -727,6 +770,9 @@ public sealed class PullRequestTests
         tool.ReviewPickedCommand.Execute(null);
         Assert.Contains("3 .NET upgrades you didn't read, opened by ana (2), rui (1) · 1 of them changes a pipeline or a Dockerfile", tool.Run!.Warnings, StringComparison.Ordinal);
 
+        // Deleting is only for who asks for it.
+        Assert.False(tool.Run.DeleteBranch);
+        tool.Run.DeleteBranch = true;
         pushed["headRefOid"] = "later";
         await tool.Run.GoCommand.ExecuteAsync(null);
         Assert.Equal(["merged, branch deleted", "merged, branch deleted", "new commits arrived after you saw it"], tool.Run.Rows.Select(r => r.ResultText));

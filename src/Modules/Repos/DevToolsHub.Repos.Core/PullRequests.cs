@@ -147,13 +147,20 @@ public enum BuildState
 public sealed record BranchBuild(RepositoryBranch Branch, BuildState State, string Text, string? Url);
 
 /// <summary>What can be done with a pull request, and why not.</summary>
-public static class PullRequestRules
+public static partial class PullRequestRules
 {
+    /// <summary>Branches of environments, the ones of tests before production.</summary>
+    public static IReadOnlyList<string> Environments { get; } =
+        ["dev", "develop", "development", "qa", "qld", "test", "tst", "uat", "hml", "homolog", "stage", "staging", "stg", "preprod", "pre-prod", "prod", "prd", "production", "main", "master"];
+
     // Release and environment branches are merged many times: deleting one because a pull request came from it would be a disaster.
-    private static readonly HashSet<string> s_longLived = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "main", "master", "trunk", "develop", "development", "dev", "test", "testing", "qa", "uat", "staging", "preprod", "production", "prod", "live", "release",
-    };
+    // No list has every name, so PullRequestClient also asks GitHub what the branch was used for before it deletes one.
+    private static readonly HashSet<string> s_longLived = new(
+        [.. Environments, "trunk", "testing", "quality", "sit", "int", "integration", "acc", "acceptance", "homologation", "pre", "preview", "live", "demo", "sandbox", "nightly", "next", "hotfix", "release", "releases", "gh-pages"],
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What goes before the name of a branch that stays: release/2.0, env/qa.</summary>
+    private static readonly HashSet<string> s_longLivedFolders = new(StringComparer.OrdinalIgnoreCase) { "release", "releases", "support", "env", "envs", "environment", "environments" };
 
     /// <summary>Null when it can be approved.</summary>
     public static string? WhyNotApprove(PullRequest pr)
@@ -213,12 +220,25 @@ public static class PullRequestRules
     public static string? WhyNotDeleteBranch(PullRequest pr)
     {
         ArgumentNullException.ThrowIfNull(pr);
-        var first = pr.HeadBranch.Split('/', '-')[0];
         return pr.IsFromFork ? "the branch is in a fork"
-            : pr.HeadBranch.Length == 0 || pr.HeadBranch == pr.DefaultBranch || pr.HeadBranch == pr.BaseBranch || s_longLived.Contains(pr.HeadBranch)
-              || first.Equals("release", StringComparison.OrdinalIgnoreCase) ? $"{pr.HeadBranch} looks like a branch that stays"
+            : pr.HeadBranch.Length == 0 || pr.HeadBranch == pr.DefaultBranch || pr.HeadBranch == pr.BaseBranch || IsLongLived(pr.HeadBranch) ? $"{pr.HeadBranch} looks like a branch that stays"
             : null;
     }
+
+    /// <summary>By its name alone. When in doubt it stays: qa2, prod-pt and 2.x too.</summary>
+    internal static bool IsLongLived(string branch)
+    {
+        if (branch.Split('/') is [var folder, _, ..])
+        {
+            return s_longLivedFolders.Contains(folder);
+        }
+
+        var first = branch.Split('-', '_', '.')[0].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        return s_longLived.Contains(branch) || s_longLived.Contains(first) || VersionName().IsMatch(branch);
+    }
+
+    [GeneratedRegex(@"^v?\d+(?:\.(?:\d+|x))*$", RegexOptions.IgnoreCase)]
+    private static partial Regex VersionName();
 }
 
 /// <summary>The questions to GitHub's GraphQL API and what it answers.</summary>
@@ -243,6 +263,47 @@ public static partial class PullRequestReader
         }
 
         """;
+
+    /// <summary>What a branch was used for, and the rules that keep it: $owner, $name, $branch and $ref, which is the branch with refs/heads/.</summary>
+    public const string BranchUseQuery = """
+        query($owner: String!, $name: String!, $branch: String!, $ref: String!) {
+          repository(owner: $owner, name: $name) {
+            into: pullRequests(baseRefName: $branch, first: 1) { totalCount }
+            merged: pullRequests(headRefName: $branch, states: [MERGED], first: 1) { totalCount }
+            ref(qualifiedName: $ref) {
+              branchProtectionRule { id }
+              refUpdateRule { allowsDeletions }
+              rules(first: 30) { nodes { type } }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Why a branch has to stay, from the answer to <see cref="BranchUseQuery"/>, or null when it can go. A name says little: a
+    /// branch that pull requests went into, or that was merged more than once, is one that people keep using.
+    /// </summary>
+    internal static string? WhyBranchStays(JsonElement repository)
+    {
+        if (Object(repository, "ref") is not { } branch || Count(repository, "into") is not { } into || Count(repository, "merged") is not { } merged)
+        {
+            return "GitHub didn't say what it is used for";
+        }
+
+        return IsKeptByRule(branch) ? "a rule of the repository protects it"
+            : into > 0 ? "pull requests went into it, so it looks like a branch that stays"
+            : merged > 1 ? "it was merged more than once, so it looks like a branch that stays"
+            : null;
+    }
+
+    /// <summary>A rule of the repository doesn't let everyone delete the branch.</summary>
+    internal static bool IsKeptByRule(JsonElement branch) =>
+        Object(branch, "branchProtectionRule") is not null
+        || (Object(branch, "refUpdateRule") is { } rule && !Flag(rule, "allowsDeletions"))
+        || (Object(branch, "rules") is { } rules && Nodes(rules).Any(r => Text(r, "type") is "DELETION" or "LOCK_BRANCH"));
+
+    internal static int? Count(JsonElement node, string connection) =>
+        Object(node, connection) is { } c && c.TryGetProperty("totalCount", out var count) && count.TryGetInt32(out var n) ? n : null;
 
     public const string OwnersQuery = "query { viewer { login organizations(first: 100) { nodes { login } } } }";
 
