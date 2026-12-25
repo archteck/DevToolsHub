@@ -127,6 +127,9 @@ public sealed record PullRequest
     /// <summary>GitHub deletes the branch by itself after the merge.</summary>
     public bool DeletesBranchItself { get; init; }
 
+    /// <summary>A rule of the repository doesn't let the branch be deleted.</summary>
+    public bool IsHeadProtected { get; init; }
+
     public string Key => $"{Repository}#{Number.ToString(CultureInfo.InvariantCulture)}";
 }
 
@@ -185,6 +188,7 @@ public static partial class PullRequestRules
             : pr.HasConflicts ? "it has conflicts"
             : pr.ReviewDecision == "CHANGES_REQUESTED" ? "a reviewer asked for changes"
             : pr.Methods.Count == 0 ? "the repository allows no kind of merge"
+            : LosesEnvironment(pr) ? $"GitHub would delete {pr.HeadBranch} after the merge: protect it, or turn off the automatic deletion of branches in the settings of the repository"
             : pr.UsesMergeQueue ? "the repository has a merge queue: merge it on GitHub"
             : pr.MergeState == "BEHIND" ? $"it is behind {pr.BaseBranch}, and the repository wants it up to date"
             : null;
@@ -201,11 +205,25 @@ public static partial class PullRequestRules
         _ => "the rules of the repository block it: a review or a check is missing",
     };
 
-    /// <summary>The way to merge that was asked for or, where the repository doesn't allow it, the first one it does.</summary>
+    /// <summary>From one environment into another, as qa into main. By its whole name: test-login is somebody's work.</summary>
+    public static bool IsPromotion(PullRequest pr)
+    {
+        ArgumentNullException.ThrowIfNull(pr);
+        return !pr.IsFromFork && (pr.HeadBranch == pr.DefaultBranch || Environments.Contains(pr.HeadBranch, StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The repository deletes the branches that are merged, whichever they are. GitHub keeps the main one and the protected ones.</summary>
+    private static bool LosesEnvironment(PullRequest pr) => pr.DeletesBranchItself && !pr.IsHeadProtected && pr.HeadBranch != pr.DefaultBranch && IsPromotion(pr);
+
+    /// <summary>
+    /// The way to merge that was asked for or, where the repository doesn't allow it, the first one it does. Between environments
+    /// it is a merge commit: after a squash or a rebase, git doesn't know that the changes are the same, and the next time is a conflict.
+    /// </summary>
     public static MergeMethod MethodFor(PullRequest pr, MergeMethod wanted)
     {
         ArgumentNullException.ThrowIfNull(pr);
-        return pr.Methods.Count == 0 || pr.Methods.Contains(wanted) ? wanted : pr.Methods[0];
+        return IsPromotion(pr) && pr.Methods.Contains(MergeMethod.Merge) ? MergeMethod.Merge
+            : pr.Methods.Count == 0 || pr.Methods.Contains(wanted) ? wanted : pr.Methods[0];
     }
 
     /// <summary>One to pick without being asked: a small Dependabot update that nothing speaks against, and that isn't waiting for someone else.</summary>
@@ -225,16 +243,17 @@ public static partial class PullRequestRules
             : null;
     }
 
-    /// <summary>By its name alone. When in doubt it stays: qa2, prod-pt and 2.x too.</summary>
+    /// <summary>By its name alone. When in doubt it stays: qa2, prod-pt, prod/pt and 2.x too.</summary>
     internal static bool IsLongLived(string branch)
     {
         if (branch.Split('/') is [var folder, _, ..])
         {
-            return s_longLivedFolders.Contains(folder);
+            return s_longLivedFolders.Contains(folder) || Environments.Contains(FirstWord(folder), StringComparer.OrdinalIgnoreCase);
         }
 
-        var first = branch.Split('-', '_', '.')[0].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
-        return s_longLived.Contains(branch) || s_longLived.Contains(first) || VersionName().IsMatch(branch);
+        return s_longLived.Contains(branch) || s_longLived.Contains(FirstWord(branch)) || VersionName().IsMatch(branch);
+
+        static string FirstWord(string name) => name.Split('-', '_', '.')[0].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
     }
 
     [GeneratedRegex(@"^v?\d+(?:\.(?:\d+|x))*$", RegexOptions.IgnoreCase)]
@@ -268,6 +287,7 @@ public static partial class PullRequestReader
     public const string BranchUseQuery = """
         query($owner: String!, $name: String!, $branch: String!, $ref: String!) {
           repository(owner: $owner, name: $name) {
+            id
             into: pullRequests(baseRefName: $branch, first: 1) { totalCount }
             merged: pullRequests(headRefName: $branch, states: [MERGED], first: 1) { totalCount }
             ref(qualifiedName: $ref) {
@@ -276,6 +296,13 @@ public static partial class PullRequestReader
               rules(first: 30) { nodes { type } }
             }
           }
+        }
+        """;
+
+    /// <summary>Deletes a branch only while it is at the commit that was seen: GitHub compares and deletes in one go.</summary>
+    public const string DeleteBranchQuery = """
+        mutation($repository: ID!, $ref: GitRefname!, $seen: GitObjectID!) {
+          updateRefs(input: { repositoryId: $repository, refUpdates: [{ name: $ref, beforeOid: $seen, afterOid: "0000000000000000000000000000000000000000" }] }) { clientMutationId }
         }
         """;
 
@@ -316,6 +343,7 @@ public static partial class PullRequestReader
             nameWithOwner viewerPermission squashMergeAllowed mergeCommitAllowed rebaseMergeAllowed deleteBranchOnMerge
             defaultBranchRef { name }
           }
+          headRef { branchProtectionRule { id } refUpdateRule { allowsDeletions } rules(first: 30) { nodes { type } } }
           latestOpinionatedReviews(first: 50) { nodes { state author { login } commit { oid } } }
           files(first: 100) { totalCount nodes { path } }
           commits(last: 1) {
@@ -324,7 +352,8 @@ public static partial class PullRequestReader
               commit {
                 messageBody
                 author { email }
-                signature { isValid }
+                committer { email }
+                signature { isValid wasSignedByGitHub }
                 statusCheckRollup {
                   state
                   contexts(first: 30) {
@@ -394,6 +423,7 @@ public static partial class PullRequestReader
         return new(branch, state, text, url ?? page);
     }
 
+    private const string GitHubEmail = "noreply@github.com";
     private const string DependabotEmail = "49699333+dependabot[bot]@users.noreply.github.com";
 
     /// <summary>"owner/name", with nothing in it that could change an address or a search.</summary>
@@ -468,6 +498,7 @@ public static partial class PullRequestReader
             CanWrite = Text(repository, "viewerPermission") is "ADMIN" or "MAINTAIN" or "WRITE",
             Methods = methods,
             DeletesBranchItself = Flag(repository, "deleteBranchOnMerge"),
+            IsHeadProtected = Object(node, "headRef") is { } headRef && IsKeptByRule(headRef),
         };
 
         void Add(string property, MergeMethod method)
@@ -488,10 +519,12 @@ public static partial class PullRequestReader
     private static List<string> Files(JsonElement node) => Object(node, "files") is { } files ? [.. Nodes(files).Select(f => Text(f, "path")).OfType<string>()] : [];
 
     // Anyone who can write to the repository can push to Dependabot's branch, and the author's name of a commit can be
-    // anything: only GitHub's signature says that it is Dependabot's.
+    // anything. A colleague who redoes the commit keeps that name and signs it as themselves: only a commit that GitHub made
+    // and signed is Dependabot's.
     private static bool IsByDependabot(JsonElement commit) =>
         Object(commit, "author") is { } author && Text(author, "email") == DependabotEmail
-        && Object(commit, "signature") is { } signature && Flag(signature, "isValid");
+        && Object(commit, "committer") is { } committer && Text(committer, "email") == GitHubEmail
+        && Object(commit, "signature") is { } signature && Flag(signature, "isValid") && Flag(signature, "wasSignedByGitHub");
 
     private static (PullRequestChecks State, string Text, string? Url) ReadChecks(JsonElement? commit, string page)
     {

@@ -424,6 +424,196 @@ public sealed partial class MassUpgradeRunnerTests : IAsyncLifetime
         Assert.Contains("changes made by hand", _github.Opened[0], StringComparison.Ordinal);
     }
 
+    private static Task CommitMineAsync(MassUpgrade upgrade, string file) => CommitAsync(upgrade, file, Mine);
+
+    /// <summary>The user commits in the folder, which the app never asks for.</summary>
+    private static async Task CommitAsync(MassUpgrade upgrade, string file, string text)
+    {
+        var folder = upgrade.FolderOf(upgrade.Jobs[0]);
+        await File.WriteAllTextAsync(Path.Combine(folder, file), text, Token);
+        await GitAsync(folder, "add", "-A");
+        await GitAsync(folder, "commit", "-q", "-m", "Mine");
+    }
+
+    /// <summary>An upgrade of qa that stopped before the app wrote anything.</summary>
+    private async Task<MassUpgrade> StoppedByTheFeedAsync(MassUpgradeRunner runner)
+    {
+        _feedProblem = "The feed didn't answer.";
+        var upgrade = Upgrade("qa");
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, Token));
+        _feedProblem = null;
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        return upgrade;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_upgrade_made_by_hand_goes_in_a_pull_request(bool isCommitted)
+    {
+        var runner = Runner();
+        var upgrade = await StoppedByTheFeedAsync(runner);
+        var folder = upgrade.FolderOf(upgrade.Jobs[0]);
+        foreach (var file in (string[])["Shop.csproj", "tests/Shop.Tests.csproj", "global.json"])
+        {
+            var text = await File.ReadAllTextAsync(Path.Combine(folder, file), Token);
+            await File.WriteAllTextAsync(Path.Combine(folder, file), text.Replace("net11.0", "net12.0", StringComparison.Ordinal).Replace("11.0.1\"", "12.0.1\"", StringComparison.Ordinal).Replace("11.0.100", "12.0.100", StringComparison.Ordinal), Token);
+        }
+
+        await (isCommitted ? CommitMineAsync(upgrade, "Cart.cs") : WriteAsync(upgrade, "Cart.cs"));
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal(UpgradeJobState.PullRequest, upgrade.Jobs[0].State);
+        Assert.Equal(Mine.Trim(), await OnGitHubAsync("Cart.cs", "ABC-123/qa"));
+        Assert.Contains("only has changes made by hand", _github.Opened[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("| What |", _github.Opened[0], StringComparison.Ordinal);
+        Assert.Null(DotnetUpgradeMark.Target(await GitAsync(Remote(), "log", "-1", "--format=%B", "ABC-123/qa")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_the_user_commits_before_the_app_goes_in_the_pull_request(bool isMoved)
+    {
+        var runner = Runner();
+        var upgrade = await StoppedByTheFeedAsync(runner);
+        await CommitMineAsync(upgrade, "Cart.cs");
+        var builds = 0;
+        _dotnet.Answer = arguments =>
+        {
+            if (isMoved && arguments[0] == "build" && builds++ == 0)
+            {
+                PushedByOthersAsync("qa", "Stock.cs", "class Stock;\n").GetAwaiter().GetResult();
+            }
+
+            return arguments[0] == "test" ? (0, Passed) : (0, string.Empty);
+        };
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal(Mine.Trim(), await OnGitHubAsync("Cart.cs", "ABC-123/qa"));
+        Assert.Contains("net12.0", await OnGitHubAsync("Shop.csproj", "ABC-123/qa"), StringComparison.Ordinal);
+        Assert.Contains("also has changes made by hand", _github.Opened[0], StringComparison.Ordinal);
+        Assert.Equal(await GitAsync(Remote(), "rev-parse", "ABC-123/qa"), upgrade.Jobs[0].UpgradeCommit);
+    }
+
+    [Fact]
+    public async Task What_is_committed_while_it_builds_is_tested_first()
+    {
+        var upgrade = Upgrade("qa");
+        var runner = Runner();
+        var builds = 0;
+        _dotnet.Answer = arguments =>
+        {
+            if (arguments[0] == "build" && builds++ == 0)
+            {
+                CommitMineAsync(upgrade, "Cart.cs").GetAwaiter().GetResult();
+            }
+
+            return arguments[0] == "test" ? (0, Passed) : (0, string.Empty);
+        };
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, Token));
+        Assert.Contains("wasn't tested", upgrade.Jobs[0].Message, StringComparison.Ordinal);
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal((2, Mine.Trim()), (builds, await OnGitHubAsync("Cart.cs", "ABC-123/qa")));
+    }
+
+    [Theory]
+    [InlineData("commit")]
+    [InlineData("stash")]
+    [InlineData("branch")]
+    public async Task What_is_put_away_while_it_is_sent_keeps_the_folder(string what)
+    {
+        var upgrade = Upgrade("qa");
+        var folder = upgrade.FolderOf(upgrade.Jobs[0]);
+        _git.Before = async arguments =>
+        {
+            if (arguments.Contains("push"))
+            {
+                _git.Before = null;
+                if (what == "stash")
+                {
+                    await WriteAsync(upgrade, "Cart.cs");
+                    await GitAsync(folder, "stash");
+                    return;
+                }
+
+                await CommitMineAsync(upgrade, "Cart.cs");
+                if (what == "branch")
+                {
+                    await GitAsync(folder, "branch", "aside");
+                    await GitAsync(folder, "reset", "-q", "--hard", "HEAD~1");
+                }
+            }
+        };
+        Assert.Equal(UpgradeEnd.Finished, await Runner().RunAsync(upgrade, Token));
+        Assert.Contains("Its folder stays", upgrade.Jobs[0].Message, StringComparison.Ordinal);
+        Assert.Contains("mine", await GitAsync(folder, "show", (what switch { "stash" => "stash@{0}", "branch" => "aside", _ => "HEAD" }) + ":Cart.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_of_the_user_that_git_ignores_keeps_the_folder()
+    {
+        await PushedByOthersAsync("qa", ".gitignore", "*.local.json\n*.log\n");
+        NeedsFix("qa");
+        var answer = _dotnet.Answer;
+        var upgrade = Upgrade("qa");
+        _dotnet.Answer = arguments =>
+        {
+            File.WriteAllText(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), "build.log"), "x");
+            return answer(arguments);
+        };
+        var runner = Runner();
+        await runner.RunAsync(upgrade, Token);
+        await File.WriteAllTextAsync(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), "Cart.cs"), "class Cart; // fixed\n", Token);
+        await WriteAsync(upgrade, "shop.local.json");
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.EndsWith("Its folder stays: git ignores shop.local.json, and it isn't in the pull request.", upgrade.Jobs[0].Message, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), "shop.local.json")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Closed_before_it_noted_its_commit_nothing_is_taken_back(bool hasCommit)
+    {
+        NeedsFix("qa");
+        var upgrade = Upgrade("qa");
+        await Runner().RunAsync(upgrade, Token);
+        var job = upgrade.Jobs[0];
+        if (hasCommit)
+        {
+            await CommitAsync(upgrade, "Cart.cs", "class Cart; // fixed\n");
+        }
+
+        (job.UpgradeCommit, job.IsWriting, job.State) = (null, true, UpgradeJobState.Working);
+        upgrade.Save();
+        _dotnet.Answer = arguments => arguments[0] == "test" ? (0, Passed) : (0, string.Empty);
+        var again = MassUpgrade.Load(upgrade.Root)!;
+        Assert.Equal(UpgradeEnd.Finished, await Runner().RunAsync(again, Token));
+        Assert.Equal(hasCommit, (await OnGitHubAsync("Cart.cs", "ABC-123/qa")).Contains("fixed", StringComparison.Ordinal));
+        Assert.Equal(hasCommit, _github.Opened[0].Contains("made by hand", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task New_commits_merged_by_hand_are_enough()
+    {
+        NeedsFix("qa");
+        var upgrade = Upgrade("qa");
+        var runner = Runner();
+        await runner.RunAsync(upgrade, Token);
+        await File.WriteAllTextAsync(Path.Combine(upgrade.FolderOf(upgrade.Jobs[0]), "Cart.cs"), "class Cart; // fixed\n", Token);
+        await PushedByOthersAsync("qa", "Cart.cs", "class Cart; // theirs\n");
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.NeedsUser, await runner.RunAsync(upgrade, Token));
+        Assert.Contains("merge origin/qa into it by hand", upgrade.Jobs[0].Message, StringComparison.Ordinal);
+
+        await _git.RunAsync(upgrade.FolderOf(upgrade.Jobs[0]), ["merge", "origin/qa"], TimeSpan.FromMinutes(1), Token);
+        await CommitAsync(upgrade, "Cart.cs", "class Cart; // fixed and theirs\n");
+        runner.Retry(upgrade, upgrade.Jobs[0]);
+        Assert.Equal(UpgradeEnd.Finished, await runner.RunAsync(upgrade, Token));
+        Assert.Equal("class Cart; // fixed and theirs", await OnGitHubAsync("Cart.cs", "ABC-123/qa"));
+    }
+
     [Fact]
     public async Task A_folder_that_could_not_be_prepared_goes_at_once_and_one_with_changes_is_never_replaced()
     {

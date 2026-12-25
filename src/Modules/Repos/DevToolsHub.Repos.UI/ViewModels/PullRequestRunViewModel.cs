@@ -155,9 +155,17 @@ public sealed partial class PullRequestRunViewModel : ObservableObject, IDisposa
     {
         get
         {
-            var others = Rows.Where(r => PullRequestRules.MethodFor(r.PullRequest, Method) != Method).Select(r => r.PullRequest.Repository).Distinct().ToList();
-            return others.Count == 0 ? string.Empty
-                : $"{(others.Count == 1 ? others[0] + " doesn't" : $"{others.Count} repositories don't")} allow it, and {(others.Count == 1 ? "gets" : "get")} one that {(others.Count == 1 ? "it does" : "they do")}.";
+            var changed = Rows.Select(r => r.PullRequest).Where(p => PullRequestRules.MethodFor(p, Method) != Method).ToList();
+            var isPromotion = changed.ToLookup(p => PullRequestRules.IsPromotion(p) && PullRequestRules.MethodFor(p, Method) == MergeMethod.Merge);
+            var promotions = isPromotion[true].Select(p => $"{p.HeadBranch} into {p.BaseBranch}").Distinct().ToList();
+            var others = isPromotion[false].Select(p => p.Repository).Distinct().ToList();
+            return string.Join(' ', new[]
+            {
+                promotions.Count == 0 ? null : $"{string.Join(", ", promotions)} always {(promotions.Count == 1 ? "gets" : "get")} a merge commit: with another kind, the next time would be a conflict.",
+                others.Count == 0 ? null : OtherMethods(others),
+            }.OfType<string>());
+
+            static string OtherMethods(List<string> others) => $"{(others.Count == 1 ? others[0] + " doesn't" : $"{others.Count} repositories don't")} allow it, and {(others.Count == 1 ? "gets" : "get")} one that {(others.Count == 1 ? "it does" : "they do")}.";
         }
     }
 

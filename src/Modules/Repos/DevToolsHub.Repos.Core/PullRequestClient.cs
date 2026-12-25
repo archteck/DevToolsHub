@@ -248,8 +248,41 @@ public sealed class PullRequestClient(IGitHubCli gh)
             return (stays, null);
         }
 
-        var refused = await SendAsync("DELETE", $"repos/{pr.Repository}/git/refs/heads/{branch}").ConfigureAwait(false);
-        return (refused?.Message, refused);
+        if (PullRequestReader.Text(repository, "id") is not { } id)
+        {
+            return ("GitHub didn't say which repository it is in", null);
+        }
+
+        // Someone may push between the looking and the deleting: with the commit in the request, GitHub refuses then.
+        var (_, refusal, failed) = await _graph.QueryAsync(PullRequestReader.DeleteBranchQuery,
+            ["-f", "repository=" + id, "-f", "ref=refs/heads/" + pr.HeadBranch, "-f", "seen=" + pr.HeadCommit], CancellationToken.None).ConfigureAwait(false);
+        if (failed is null && refusal is null)
+        {
+            return (null, null);
+        }
+
+        if (failed is not { Kind: GitHubProblemKind.RateLimited or GitHubProblemKind.NotInstalled or GitHubProblemKind.NotSignedIn })
+        {
+            // It says little about why, and without an answer it may be gone: look instead of guessing.
+            var after = await gh.RunAsync(["api", $"repos/{pr.Repository}/git/ref/heads/{branch}"], s_timeout).ConfigureAwait(false);
+            if (after is { Success: true })
+            {
+                if (GitHubGraph.Parse(after.Output) is { ValueKind: JsonValueKind.Object } there && PullRequestReader.Object(there, "object") is { } tip
+                    && PullRequestReader.Text(tip, "sha") is { } sha && sha != pr.HeadCommit)
+                {
+                    return ("new commits arrived just before it was deleted", null);
+                }
+
+                // GitHub answers, so the next one may work.
+                failed = new(GitHubProblemKind.Refused, failed?.Status ?? 0, failed?.Message ?? refusal!);
+            }
+            else if (GitHubProblem.Of(after).Status == 404)
+            {
+                return (null, null);
+            }
+        }
+
+        return (failed?.Message ?? refusal, failed);
     }
 
     /// <summary>What was reported about the last commit of each branch: the builds that run after a merge.</summary>
