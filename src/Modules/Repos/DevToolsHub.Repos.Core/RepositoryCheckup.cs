@@ -56,6 +56,13 @@ public sealed record RepositoryState(string Name, string Url, DateTimeOffset? Pu
 public sealed record MergedBranch(PullRequest PullRequest, DateTimeOffset MergedAt, bool HasNewCommits)
 {
     public string Key => $"{PullRequest.Repository}:{PullRequest.HeadBranch}";
+
+    /// <summary>
+    /// The branch it went into when that isn't the main one: qa, with the way to main maybe still ahead. Null for one made only
+    /// for the branch it went into, as Dependabot and an upgrade do (ABC-123/qa into qa).
+    /// </summary>
+    public string? OnlyInto => PullRequest.BaseBranch == PullRequest.DefaultBranch || PullRequest.HeadBranch.EndsWith("/" + PullRequest.BaseBranch, StringComparison.Ordinal)
+        || PullRequest.HeadBranch.StartsWith("dependabot/", StringComparison.Ordinal) ? null : PullRequest.BaseBranch;
 }
 
 /// <summary>The questions of the repository check-up to GitHub's GraphQL API, and what it answers.</summary>

@@ -22,7 +22,7 @@ The open pull requests of all your repositories and of your organizations, to ap
 - **Squash and merge**, a merge commit or rebase. A repository that doesn't allow the one you picked gets one that it does.
 - **Then delete the branch on GitHub**, or keep it. It comes unticked. Branches such as `develop`, `qa` or `release/2.0`, the protected ones, the ones that any pull request ever went into and the ones that were merged before always stay, and so do your local ones.
 
-They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it.
+They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it, or when it goes into another branch than the one you saw.
 
 **Checks** are whatever your build server tells GitHub: click ✓ or ✗ to open the build. A repository without checks works the same, and says *no checks*. After a merge, the tool shows the builds of the branches that got something, the ones that failed first; *can't tell* means that nothing reports to GitHub there.
 
@@ -44,7 +44,7 @@ What needs a look in all your repositories and the ones of your organizations, i
 
 **Without Dependabot** are the repositories without a `dependabot.yml`. For one that is in your workspace folder, **Create** opens the [Dependabot](repositories.md#dependabot) tool there, which finds what it uses and writes the file. The commit and the push are yours.
 
-**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. None comes picked. Pick the ones to delete, and **Delete branches** shows the list and asks first. These always stay, and only the last two show on the list:
+**Merged branches** are the branches still on GitHub after their pull request was merged, by squash too. None comes picked. One that only went into `qa`, for example, says *only in qa*, because it may still have to go to `main`: the box over the list leaves those out, and you can pick them one by one. Pick the ones to delete, and **Delete branches** shows the list and asks first. These always stay, and only the last two show on the list:
 
 - the main branch, and others that live long, such as `develop`, `qa`, `prd` or `release/2.0`;
 - the ones that were merged more than once;
@@ -84,7 +84,7 @@ Every branch gets the same package versions, so that taking `qa` to `prod` later
 
 At the start you can choose to go on with the others instead and look at the failed ones at the end, and to stop after the first repository, to see how its pull requests look before doing the rest.
 
-It never merges, never forces a push and never changes a branch that exists. When a branch gets new commits meanwhile, it starts from them and tests again. The folder of a branch is deleted once its pull request is open.
+It never merges, never overwrites anything with a push and never changes a branch that exists. When a branch gets new commits meanwhile, it starts from them and tests again. The folder of a branch is deleted once its pull request is open, unless it has something that isn't in it. What you change in a folder is never thrown away without asking: if the app was closed while it was writing there, it asks you to start over.
 
 GitHub doesn't let the author of a pull request approve it. Someone else does, in [Pull requests](#pull-requests), which picks these all at once when they only have what the app changed.
 

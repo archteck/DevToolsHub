@@ -164,7 +164,12 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
         var folder = upgrade.FolderOf(job);
         if (job.IsWriting)
         {
-            // Closed in the middle of the writing, before there was anything of the user here.
+            // Closed in the middle of the writing. Nobody knows which changes are the app's and which came later: only the user throws them away.
+            if ((await EditsAsync(folder, job, cancellationToken).ConfigureAwait(false)).Count > 0)
+            {
+                throw new UpgradeException("The app was closed while it changed this folder, and it may have changes of yours too. Copy what you need, and start over.");
+            }
+
             await GitAsync(folder, ["reset", "--hard", job.BaseCommit!], CancellationToken.None).ConfigureAwait(false);
             job.IsWriting = false;
         }
@@ -246,12 +251,28 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
             throw new UpgradeException($"Not touched: {reason}.");
         }
 
+        // Left by a time that was cut. A folder without its .git isn't asked: git would answer about a repository around it.
+        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()
+            && (!File.Exists(Path.Combine(folder, ".git")) || (await EditsAsync(folder, job, cancellationToken).ConfigureAwait(false)).Count > 0))
+        {
+            throw new UpgradeException("Its folder was left half done, and it may have changes of yours. Copy what you need, and start over.");
+        }
+
         job.BaseCommit = await FetchAsync(upgrade, job, cancellationToken).ConfigureAwait(false);
         await RemoveFolderAsync(upgrade, folder).ConfigureAwait(false);
-        await GitAsync(clone, [.. s_login, "worktree", "add", "--no-track", "-B", job.NewBranch, folder, job.BaseCommit], cancellationToken, s_long).ConfigureAwait(false);
-        if (File.Exists(Path.Combine(folder, ".gitmodules")))
+        try
         {
-            await GitAsync(folder, [.. s_login, "submodule", "update", "--init", "--recursive"], cancellationToken, s_long).ConfigureAwait(false);
+            await GitAsync(clone, [.. s_login, "worktree", "add", "--no-track", "-B", job.NewBranch, folder, job.BaseCommit], cancellationToken, s_long).ConfigureAwait(false);
+            if (File.Exists(Path.Combine(folder, ".gitmodules")))
+            {
+                await GitAsync(folder, [.. s_login, "submodule", "update", "--init", "--recursive"], cancellationToken, s_long).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is UpgradeException or OperationCanceledException)
+        {
+            // It goes now, while there is nothing of the user in it, and not when it is tried again.
+            await RemoveFolderAsync(upgrade, folder).ConfigureAwait(false);
+            throw;
         }
 
         job.IsPrepared = true;
@@ -317,24 +338,51 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
         job.Lines = [.. plan.Edits.GroupBy(e => (What: e.Area switch { UpgradeArea.Sdk => "SDK in global.json", UpgradeArea.Pipelines => "SDK of the pipelines", _ => e.What }, e.From, e.To)).Select(g => new UpgradeLine(g.Key.What, g.Key.From, g.Key.To, g.Select(e => e.Path).Distinct().Count()))];
         job.LeftPackages = missing;
         job.Notes = [.. plan.Tasks.Select(t => new UpgradeNoteLine(t.Title, t.Advice, t.Url))];
+        job.HasEarlierEdits = (await EditsAsync(folder, job, cancellationToken).ConfigureAwait(false)).Count > 0;
         job.IsWriting = true;
         upgrade.Save();
-        await FileBatch.WriteAsync(plan.Changes, CancellationToken.None).ConfigureAwait(false);
+        FileBatch? written = null;
+        bool hasChanges;
         try
         {
-            await RefreshLocksAsync(folder, job, cancellationToken).ConfigureAwait(false);
+            written = await FileBatch.WriteAsync(plan.Changes, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await RefreshLocksAsync(folder, job, cancellationToken).ConfigureAwait(false);
+            }
+            catch (UpgradeException)
+            {
+                // The check does it again, and says what is wrong.
+            }
+
+            await GitAsync(folder, ["add", "-u"], CancellationToken.None).ConfigureAwait(false);
+            hasChanges = await CommitAsync(folder, job.HasEarlierEdits ? upgrade.CommitMessageWithEdits : upgrade.CommitMessage).ConfigureAwait(false);
         }
-        catch (UpgradeException)
+        catch (Exception ex) when (ex is UpgradeException or OperationCanceledException or IOException or UnauthorizedAccessException)
         {
-            // The check does it again, and says what is wrong.
+            await PutBackAsync(folder, job, written).ConfigureAwait(false);
+            job.IsWriting = false;
+            upgrade.Save();
+            throw;
         }
 
-        await GitAsync(folder, ["add", "-u"], CancellationToken.None).ConfigureAwait(false);
-        var hasChanges = await CommitAsync(folder, upgrade.CommitMessage).ConfigureAwait(false);
         job.IsWriting = false;
         job.UpgradeCommit = hasChanges ? await HeadAsync(folder, "HEAD", CancellationToken.None).ConfigureAwait(false) : null;
         upgrade.Save();
         return hasChanges;
+    }
+
+    /// <summary>
+    /// Takes back only what the app wrote, so that what the user corrects in the folder from now on is never mixed up with it.
+    /// Nothing is taken back when the user was already changing the same files.
+    /// </summary>
+    private async Task PutBackAsync(string folder, UpgradeJob job, FileBatch? written)
+    {
+        await git.RunAsync(folder, ["reset", "-q"], s_short, CancellationToken.None).ConfigureAwait(false);
+        if (written?.Undo() is { Count: 0 } && !job.HasEarlierEdits)
+        {
+            await git.RunAsync(folder, ["checkout", "-q", "--", ":(glob)**/packages.lock.json"], s_short, CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     // ------------------------------------------------------------ build and tests
@@ -464,7 +512,7 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
         // Not cancelled: git stopped halfway leaves the folder locked.
         await GitAsync(folder, ["add", "-u"], CancellationToken.None).ConfigureAwait(false);
         var mine = (await NewFilesAsync(folder, cancellationToken).ConfigureAwait(false))
-            .Where(f => job.Leftovers.GetValueOrDefault(f.Key) != f.Value && !f.Key.Split('/')[..^1].Any(s_neverMine.Contains)).Select(f => ":(literal)" + f.Key);
+            .Where(f => job.Leftovers.GetValueOrDefault(f.Key) != f.Value && IsMaybeMine(f.Key)).Select(f => ":(literal)" + f.Key);
         foreach (var chunk in mine.Chunk(50))
         {
             await GitAsync(folder, ["add", "--", .. chunk], CancellationToken.None).ConfigureAwait(false);
@@ -481,6 +529,18 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
             return file.Exists ? string.Create(CultureInfo.InvariantCulture, $"{file.Length}:{file.LastWriteTimeUtc.Ticks}") : string.Empty;
         }, StringComparer.Ordinal);
     }
+
+    /// <summary>What is in the folder and in no commit: changed files, and new ones that don't look like the output of a build.</summary>
+    private async Task<IReadOnlyList<string>> EditsAsync(string folder, UpgradeJob job, CancellationToken cancellationToken)
+    {
+        var changed = await ChangedFilesAsync(folder, cancellationToken).ConfigureAwait(false);
+        return [.. changed, .. (await NewFilesAsync(folder, cancellationToken).ConfigureAwait(false)).Where(f => job.Leftovers.GetValueOrDefault(f.Key) != f.Value).Select(f => f.Key).Where(IsMaybeMine)];
+    }
+
+    private async Task<string[]> ChangedFilesAsync(string folder, CancellationToken cancellationToken) =>
+        (await GitAsync(folder, ["diff", "--name-only", "--no-renames", "--ignore-submodules=dirty", "-z", "HEAD"], cancellationToken).ConfigureAwait(false)).Output.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    private static bool IsMaybeMine(string file) => !file.Split('/')[..^1].Any(s_neverMine.Contains);
 
     private async Task<bool> IsStagedAsync(string folder, CancellationToken cancellationToken) =>
         await git.RunAsync(folder, ["diff", "--cached", "--quiet"], s_short, cancellationToken).ConfigureAwait(false) is { ExitCode: 1 };
@@ -522,8 +582,14 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
             throw new UpgradeException($"{job.Branch} keeps getting new commits while this builds. Try again when it is quiet.");
         }
 
+        // Written while it was being built, so it isn't in what was checked. Going on from the new commits would lose it.
+        if (await ChangedFilesAsync(folder, cancellationToken).ConfigureAwait(false) is { Length: > 0 } edited)
+        {
+            throw new UpgradeException($"{job.Branch} got new commits, and {edited[0]} changed here while it was being built. Try again, and both go in.");
+        }
+
         Say(job, $"{job.Branch} got new commits: going on from them...");
-        if (!job.HasFix)
+        if (!job.HasFix && !job.HasEarlierEdits)
         {
             // Noted first: closed halfway, it starts again from the new commits.
             job.UpgradeCommit = job.CheckedCommit = null;
@@ -556,14 +622,18 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
     {
         var folder = upgrade.FolderOf(job);
         Say(job, $"Sending {job.NewBranch}...");
-        if (job.PushedCommit is null)
+        var there = (await GitAsync(folder, [.. s_login, "ls-remote", "--heads", "origin", "refs/heads/" + job.NewBranch], CancellationToken.None).ConfigureAwait(false)).Output.Split('\t')[0].Trim();
+        if (there.Length > 0)
         {
-            var there = await GitAsync(folder, [.. s_login, "ls-remote", "--heads", "origin", "refs/heads/" + job.NewBranch], CancellationToken.None).ConfigureAwait(false);
-            if (there.Output.Trim().Length > 0)
+            var ours = (await GitAsync(folder, ["rev-list", $"{job.BaseCommit}..{job.CheckedCommit}"], CancellationToken.None).ConfigureAwait(false)).Output.Split('\n', StringSplitOptions.TrimEntries);
+            if (job.PushedCommit is null || !ours.Contains(there, StringComparer.Ordinal))
             {
                 throw new UpgradeException($"Not sent: someone created {job.NewBranch} on GitHub meanwhile.");
             }
         }
+
+        // With an empty lease GitHub only takes it if the branch still doesn't exist, not even one made a moment ago. It never overwrites anything.
+        string[] onlyIfNew = there.Length == 0 ? [$"--force-with-lease=refs/heads/{job.NewBranch}:"] : [];
 
         // The commit that was tested, whatever the folder has now.
         job.PushedCommit = job.CheckedCommit;
@@ -571,7 +641,7 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
         await _wait(s_pause, CancellationToken.None).ConfigureAwait(false);
         try
         {
-            await GitAsync(folder, [.. s_login, "push", "origin", $"{job.CheckedCommit}:refs/heads/{job.NewBranch}"], CancellationToken.None, s_long).ConfigureAwait(false);
+            await GitAsync(folder, [.. s_login, "push", .. onlyIfNew, "origin", $"{job.CheckedCommit}:refs/heads/{job.NewBranch}"], CancellationToken.None, s_long).ConfigureAwait(false);
         }
         catch (UpgradeException)
         {
@@ -651,7 +721,7 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
         ArgumentNullException.ThrowIfNull(upgrade);
         ArgumentNullException.ThrowIfNull(job);
         await RemoveFolderAsync(upgrade, upgrade.FolderOf(job)).ConfigureAwait(false);
-        job.IsPrepared = job.IsWriting = false;
+        job.IsPrepared = job.IsWriting = job.HasEarlierEdits = false;
         job.UpgradeCommit = job.CheckedCommit = job.BaseCommit = null;
         job.Leftovers = [];
         Move(upgrade, job, UpgradeJobState.Waiting, string.Empty);
@@ -791,13 +861,20 @@ public sealed class MassUpgradeRunner(IGitRunner git, IGitHubCli gh, DotnetStrea
                 return;
             }
 
+            // A new one written during the build is there too, and it can't be told from what the build made: nothing is deleted.
+            if ((await NewFilesAsync(folder, CancellationToken.None).ConfigureAwait(false)).Keys.Where(IsMaybeMine).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } left)
+            {
+                Move(upgrade, job, job.State, $"{job.Message} Its folder stays: {left[0]}{(left.Count > 1 ? $" and {left.Count - 1} more aren't" : " isn't")} in the pull request.");
+                return;
+            }
+
             await RemoveFolderAsync(upgrade, folder).ConfigureAwait(false);
             if (upgrade.Jobs.Where(j => j.Repository == job.Repository).All(j => j.IsOver && !Directory.Exists(upgrade.FolderOf(j))))
             {
                 DeleteFolder(upgrade, Path.GetDirectoryName(upgrade.CloneOf(job))!);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpgradeException)
         {
             // An editor has it open: it only takes room.
         }

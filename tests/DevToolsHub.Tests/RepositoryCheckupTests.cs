@@ -356,6 +356,26 @@ public sealed class RepositoryCheckupTests
     });
 
     [Fact]
+    public Task One_that_only_went_into_qa_says_so_and_is_picked_by_hand() => SingleThread.RunAsync(async () =>
+    {
+        void Into(JsonObject branch, string into) => branch["merged"]!["nodes"]![0]!["baseRefName"] = into;
+        AddRepository("shop/a");
+        AddMerged("shop/a", 1);
+        AddMerged("shop/a", 2, change: b => Into(b, "qa"));
+        AddMerged("shop/a", 3, "ABC-123/qa", "c3", b => Into(b, "qa"));
+        using var tool = Tool();
+        await tool.StartAsync();
+
+        tool.Branches.IsAllPicked = true;
+        Assert.Equal(["ABC-123/qa", "feature/1"], tool.Branches.Picked.Select(r => r.Name).Order(StringComparer.Ordinal));
+        Assert.True(tool.Branches.IsAllPicked);
+        var row = tool.Branches.Items.Single(r => r.Name == "feature/2");
+        Assert.Equal(("only in qa", true), (row.StateText, row.CanPick));
+        row.IsPicked = true;
+        Assert.Equal(3, tool.Branches.Picked.Count);
+    });
+
+    [Fact]
     public Task Without_an_answer_no_list_says_that_all_is_well() => SingleThread.RunAsync(async () =>
     {
         _github.Answer = FakeGitHub.Http(502, "Bad Gateway");
