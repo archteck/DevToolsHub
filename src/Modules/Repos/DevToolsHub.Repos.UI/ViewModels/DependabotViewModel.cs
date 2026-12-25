@@ -40,7 +40,7 @@ public sealed record DependabotRunRow(string Day, string Time, string What);
 /// The dependabot.yml of each repository of the workspace: what to check, how often and how many pull requests,
 /// as plain options over the text of the file (which can be edited too), and a calendar of when GitHub will run it.
 /// </summary>
-public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosingGuard
+public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosingGuard, IShowsTarget
 {
     private readonly IGitRunner _git;
     private readonly TimeProvider _clock;
@@ -212,6 +212,21 @@ public sealed partial class DependabotViewModel : WorkspaceToolViewModel, IClosi
 
         Selected = again ?? Repositories.FirstOrDefault();
         _switching = false;
+    }
+
+    /// <summary>Opens a repository that another tool found without the file.</summary>
+    public Task ShowAsync(ToolTarget target) => ShowTargetAsync(target);
+
+    protected override bool TryShow(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (Repositories.FirstOrDefault(r => Workspace.SamePath(r.Path, target.Folder)) is not { } repository)
+        {
+            return false;
+        }
+
+        Selected = repository;
+        return true;
     }
 
     private void Summarise(string folder)

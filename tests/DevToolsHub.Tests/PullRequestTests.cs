@@ -27,6 +27,13 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public bool IsMissing { get; set; }
 
+    /// <summary>What the check-up finds, by "shop/orders".</summary>
+    public Dictionary<string, JsonObject> Repositories { get; } = [];
+
+    public Dictionary<string, JsonArray> Refs { get; } = [];
+
+    public JsonObject? Errors { get; set; }
+
     public JsonObject Add(string repository, int number, string title = "Search by author", string? dependabot = null, Action<JsonObject>? change = null)
     {
         var node = new JsonObject
@@ -74,6 +81,8 @@ internal sealed class FakeGitHub : IGitHubCli
 
     public static void SetChecks(JsonObject pr, JsonObject? checks) => pr["commits"]!["nodes"]![0]!["commit"]!["statusCheckRollup"] = checks;
 
+    public static JsonObject Page(JsonArray nodes) => new() { ["pageInfo"] = new JsonObject { ["hasNextPage"] = false, ["endCursor"] = null }, ["nodes"] = nodes };
+
     private static GitResult Ok(JsonNode node) => new(0, node.ToJsonString(), string.Empty);
 
     public static GitResult Http(int status, string message) => new(1, "{\"message\":\"x\"}", $"gh: {message} (HTTP {status})\n");
@@ -102,6 +111,27 @@ internal sealed class FakeGitHub : IGitHubCli
             {
                 data["repository"] = new JsonObject { ["pullRequest"] = PullRequests[$"{Field("owner")}/{Field("name")}#{number}"].DeepClone() };
             }
+            else if (Field("login") is { } holder)
+            {
+                Asked.Add(holder);
+                data["repositoryOwner"] = new JsonObject
+                {
+                    ["repositories"] = Page([.. Repositories.Where(r => r.Key.StartsWith(holder + "/", StringComparison.Ordinal)).Select(r => (JsonNode?)r.Value.DeepClone())]),
+                };
+            }
+            else if (Field("query")!.Contains("refPrefix", StringComparison.Ordinal))
+            {
+                for (var i = 0; Field("o" + i) is { } owner; i++)
+                {
+                    var name = $"{owner}/{Field("n" + i)}";
+                    Asked.Add("branches of " + name);
+                    data["r" + i] = new JsonObject
+                    {
+                        ["nameWithOwner"] = name, ["defaultBranchRef"] = new JsonObject { ["name"] = "main" },
+                        ["refs"] = Page(Refs.TryGetValue(name, out var refs) ? refs.DeepClone().AsArray() : []),
+                    };
+                }
+            }
             else if (Field("o0") is not null)
             {
                 for (var i = 0; Field("o" + i) is { } owner; i++)
@@ -111,7 +141,8 @@ internal sealed class FakeGitHub : IGitHubCli
                 }
             }
 
-            return Ok(new JsonObject { ["data"] = data });
+            return Errors is null ? Ok(new JsonObject { ["data"] = data })
+                : new(1, new JsonObject { ["data"] = data, ["errors"] = new JsonArray(Errors.DeepClone()) }.ToJsonString(), "gh: " + (string?)Errors["message"]);
         }
 
         if (arguments[1] != "-X")
@@ -133,8 +164,11 @@ internal sealed class FakeGitHub : IGitHubCli
                     : Http(404, "Not Found");
             }
 
-            var into = Uri.UnescapeDataString(arguments[1][(arguments[1].IndexOf("base=", StringComparison.Ordinal) + 5)..]);
-            return Ok(new JsonArray([.. PullRequests.Values.Where(p => (string?)p["baseRefName"] == into).Select(_ => (JsonNode)new JsonObject())]));
+            // pulls?state=open&per_page=5&base=main, or &head=shop:feature/1
+            var filter = arguments[1].Split('&')[^1].Split('=');
+            var branchOf = Uri.UnescapeDataString(filter[1]).Split(':')[^1];
+            return Ok(new JsonArray([.. PullRequests.Values.Where(p => (string?)p["state"] == "OPEN" && (string?)p["repository"]!["nameWithOwner"] == $"{parts[1]}/{parts[2].Split('?')[0]}"
+                && (string?)p[filter[0] == "base" ? "baseRefName" : "headRefName"] == branchOf).Select(p => (JsonNode)new JsonObject { ["number"] = (int)p["number"]! })]));
         }
 
         var change = string.Join(' ', arguments.Skip(2).Where(a => a != "-f"));

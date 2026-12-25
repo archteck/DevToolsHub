@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.CheckupNoDependabotView"
+             x:DataType="vm:CheckupNoDependabotViewModel">
+    <Grid RowDefinitions="*,Auto">
+        <Border Classes="Card" Padding="8">
+            <DockPanel>
+                <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
+                <hub:TableHeader DockPanel.Dock="Top" Key="CheckupNoDependabot" Pinned="1" Columns="1.6*:220,1.2*:150,auto:100-150,1.2*:150,auto:110-140" List="{Binding #Rows}" Margin="0,0,0,6">
+                    <TextBlock Classes="Section" Text="REPOSITORY" />
+                    <TextBlock Grid.Column="1" Classes="Section" Text="LANGUAGES" />
+                    <TextBlock Grid.Column="2" Classes="Section" Text="LAST PUSH" />
+                    <TextBlock Grid.Column="3" Classes="Section" Text="ON THIS COMPUTER" />
+                    <TextBlock Grid.Column="4" Classes="Section" Text="DEPENDABOT.YML" />
+                </hub:TableHeader>
+                <Panel>
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
+                    <ListBox Name="Rows" Classes="Plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsVisible="{Binding Items.Count}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NoDependabotRow">
+                                <hub:TableRow Margin="0,3">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Branch}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding LanguagesText}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding PathText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="has the file, not pushed yet" IsVisible="{Binding HasFileHere}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <Button Grid.Column="4" Classes="Small" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding $parent[ListBox].((vm:CheckupNoDependabotViewModel)DataContext).ActCommand}" CommandParameter="{Binding}"
+                                            Content="{Binding ActionText}" ToolTip.Tip="{Binding ActionTip}" />
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="1" Classes="Card" Padding="14,12" Margin="0,12,0,0">
+            <Panel>
+                <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}" Text="Dependabot opens pull requests with the new versions of what a repository uses. These have no file that asks it to. Archived repositories and forks aren't here." />
+                <DockPanel IsVisible="{Binding HasSelection}">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" >
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Selected.Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Selected.Info}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Command="{Binding OpenOnGitHubCommand}">Open on GitHub</Button>
+                            <Button Command="{Binding ActCommand}" IsVisible="{Binding Selected.IsHere}" ToolTip.Tip="{Binding Selected.ActionTip}">Open in Dependabot</Button>
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

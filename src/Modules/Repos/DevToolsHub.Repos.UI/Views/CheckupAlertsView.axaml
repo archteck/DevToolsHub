@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DevToolsHub.Repos.UI.ViewModels"
+             xmlns:hub="using:DevToolsHub.Controls"
+             xmlns:v="using:DevToolsHub.Repos.UI.Views"
+             x:Class="DevToolsHub.Repos.UI.Views.CheckupAlertsView"
+             x:DataType="vm:CheckupAlertsViewModel">
+    <Grid RowDefinitions="3*,12,2*">
+        <hub:PaneSplitter Grid.Row="1" Key="CheckupAlerts" ResizeDirection="Rows" Background="Transparent" />
+        <Border Classes="Card" Padding="8">
+            <DockPanel>
+                <v:CheckupFilterView DockPanel.Dock="Top" Margin="8,6,8,8" />
+                <hub:TableHeader DockPanel.Dock="Top" Key="CheckupAlerts" Pinned="1" Columns="2.4*:260,auto:90-130,auto:110-180,1.2*:170,auto:90-150" List="{Binding #Rows}" Margin="0,0,0,6">
+                    <TextBlock Classes="Section" Text="PACKAGE" />
+                    <TextBlock Grid.Column="1" Classes="Section" Text="SEVERITY" />
+                    <TextBlock Grid.Column="2" Classes="Section" Text="REPOSITORIES" />
+                    <TextBlock Grid.Column="3" Classes="Section" Text="FIXED IN" />
+                    <TextBlock Grid.Column="4" Classes="Section" Text="OLDEST ALERT" />
+                </hub:TableHeader>
+                <Panel>
+                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !Items.Count}" Text="{Binding EmptyText}" />
+                    <ListBox Name="Rows" Classes="Plain" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" IsVisible="{Binding Items.Count}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AlertRow">
+                                <hub:TableRow Margin="0,3">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0" ToolTip.Tip="{Binding SummaryTip}">
+                                    <TextBlock Text="{Binding Name, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsModerate}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding SeverityText}" />
+                                    </Border>
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding RepositoriesText}" TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding FixText, Converter={x:Static hub:Breaks.AfterSeparators}}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding FixInfo}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding Age}" TextWrapping="Wrap" />
+                                </hub:TableRow>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="2" Classes="Card" Padding="14,12">
+            <Panel>
+                <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasSelection}" Text="Select a package to see the repositories that have it and the pull requests that solve it." />
+                <DockPanel IsVisible="{Binding HasSelection}">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Selected.Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Selected.Info}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Command="{Binding ReadAdvisoryCommand}" ToolTip.Tip="What the vulnerability is, on GitHub">Read about it</Button>
+                            <Button Command="{Binding ShowFixesCommand}" IsVisible="{Binding Selected.HasFixes}" Content="{Binding Selected.ShowFixesText}" ToolTip.Tip="In the Pull requests tool, to approve and merge them" />
+                        </StackPanel>
+                    </Grid>
+                    <ListBox Classes="Plain" ItemsSource="{Binding Selected.Repositories}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:VulnerableRepositoryRow">
+                                <Grid ColumnDefinitions="3*,2*,140">
+                                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                    <TextBlock Classes="Hint" FontSize="11.5" Text="{Binding Files}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding FixText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Classes="Small" HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding $parent[ListBox].((vm:CheckupAlertsViewModel)DataContext).OpenRepositoryCommand}" CommandParameter="{Binding}" Content="{Binding OpenText}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

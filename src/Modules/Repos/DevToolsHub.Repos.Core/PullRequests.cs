@@ -305,6 +305,11 @@ public static partial class PullRequestReader
             return new(branch, BuildState.NotReported, warning ?? "GitHub didn't show the branch", null);
         }
 
+        return ReadBuild(branch, commit);
+    }
+
+    internal static BranchBuild ReadBuild(RepositoryBranch branch, JsonElement commit)
+    {
         var page = Text(commit, "url");
         if (Object(commit, "statusCheckRollup") is not { } rollup)
         {
@@ -432,12 +437,15 @@ public static partial class PullRequestReader
         var checks = Object(rollup, "contexts") is { } contexts ? Nodes(contexts).ToList() : [];
         if (failed)
         {
-            checks = [.. checks.Where(c => Text(c, "conclusion") is "FAILURE" or "TIMED_OUT" or "CANCELLED" or "STARTUP_FAILURE" or "ACTION_REQUIRED" || Text(c, "state") is "FAILURE" or "ERROR")];
+            checks = [.. checks.Where(IsFailedCheck)];
         }
 
         return (string.Join(", ", checks.Select(c => Text(c, "name") ?? Text(c, "context")).OfType<string>().Distinct()),
             checks.Select(c => Text(c, "detailsUrl") ?? Text(c, "targetUrl")).FirstOrDefault(u => u?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true));
     }
+
+    internal static bool IsFailedCheck(JsonElement check) =>
+        Text(check, "conclusion") is "FAILURE" or "TIMED_OUT" or "CANCELLED" or "STARTUP_FAILURE" or "ACTION_REQUIRED" || Text(check, "state") is "FAILURE" or "ERROR";
 
     /// <summary>What Dependabot says it updates: names and jumps in the part of the commit for programs, versions in the text.</summary>
     public static PackageUpdate ReadUpdate(string title, string commitMessage)
@@ -494,7 +502,7 @@ public static partial class PullRequestReader
     internal static string? Text(JsonElement node, string name) =>
         node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    private static bool Flag(JsonElement node, string name) => node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    internal static bool Flag(JsonElement node, string name) => node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
     internal static JsonElement? Object(JsonElement node, string name) =>
         node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;

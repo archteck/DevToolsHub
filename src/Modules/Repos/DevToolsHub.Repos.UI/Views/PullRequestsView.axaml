@@ -34,20 +34,7 @@
             </DockPanel>
         </Border>
         <Panel IsVisible="{Binding ShowsList}">
-            <Border Classes="Card" Padding="24" IsVisible="{Binding NeedsSetup}">
-                <hub:EmptyState Title="{Binding SetupTitle}" Text="{Binding SetupText}">
-                    <StackPanel Spacing="12">
-                        <Border Classes="CodeBox" HorizontalAlignment="Center">
-                            <SelectableTextBlock Classes="Mono" Text="{Binding SetupCommand}" />
-                        </Border>
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                            <Button Classes="accent" Command="{Binding CopySetupCommand}">Copy the command</Button>
-                            <Button Command="{Binding OpenSetupCommand}">Open cli.github.com</Button>
-                            <Button Command="{Binding LoadCommand}">Check again</Button>
-                        </StackPanel>
-                    </StackPanel>
-                </hub:EmptyState>
-            </Border>
+            <v:GitHubSetupView IsVisible="{Binding NeedsSetup}" />
             <Grid RowDefinitions="3*,12,2*" IsVisible="{Binding !NeedsSetup}">
                 <hub:PaneSplitter Grid.Row="1" Key="PullRequests" ResizeDirection="Rows" Background="Transparent" />
                 <Border Classes="Card" Padding="8">

@@ -28,6 +28,8 @@ public sealed record PullRequestFiles(IReadOnlyList<PullRequestFile> Files, stri
 /// <summary>Reads pull requests with gh and does what the user confirmed. It keeps nothing.</summary>
 public sealed class PullRequestClient(IGitHubCli gh)
 {
+    private readonly GitHubGraph _graph = new(gh);
+
     /// <summary>GitHub never gives more than this for a search.</summary>
     private const int MaxFound = 1000;
     private const int NamesInSearch = 8;
@@ -41,12 +43,13 @@ public sealed class PullRequestClient(IGitHubCli gh)
         switch (list)
         {
             case PullRequestList.Dependabot:
-                var (owners, problem) = await OwnersAsync(workspace, cancellationToken).ConfigureAwait(false);
+                var (_, own, problem) = await _graph.OwnersAsync(cancellationToken).ConfigureAwait(false);
                 if (problem is not null)
                 {
                     return new(string.Empty, [], 0, null, problem);
                 }
 
+                var owners = own.Concat(workspace.Select(r => r.Split('/')[0])).Where(PullRequestReader.IsLogin).Distinct(StringComparer.OrdinalIgnoreCase);
                 searches = [.. owners.Chunk(NamesInSearch).Select(o => $"{Open} author:app/dependabot {string.Join(' ', o.Select(n => "user:" + n))}")];
                 break;
             case PullRequestList.Workspace:
@@ -72,7 +75,7 @@ public sealed class PullRequestClient(IGitHubCli gh)
             var read = 0;
             do
             {
-                var (data, answerWarning, problem) = await QueryAsync(PullRequestReader.SearchQuery + PullRequestReader.Fields,
+                var (data, answerWarning, problem) = await _graph.QueryAsync(PullRequestReader.SearchQuery + PullRequestReader.Fields,
                     ["-f", "search=" + search + " sort:created-desc", .. after is null ? Array.Empty<string>() : ["-f", "after=" + after]], cancellationToken).ConfigureAwait(false);
                 warning ??= answerWarning;
                 if (data is not { } answer || PullRequestReader.Object(answer, "search") is not { } results)
@@ -80,7 +83,7 @@ public sealed class PullRequestClient(IGitHubCli gh)
                     return new(login, [.. found.Values], total, warning, problem ?? new(GitHubProblemKind.Refused, 0, warning ?? "GitHub gave no answer to the search."));
                 }
 
-                login = LoginOf(answer);
+                login = GitHubGraph.LoginOf(answer);
                 if (after is null)
                 {
                     total += results.GetProperty("issueCount").GetInt32();
@@ -103,28 +106,15 @@ public sealed class PullRequestClient(IGitHubCli gh)
         return new(login, [.. found.Values], total, warning, null);
     }
 
-    private async Task<(IReadOnlyList<string> Owners, GitHubProblem? Problem)> OwnersAsync(IReadOnlyList<string> workspace, CancellationToken cancellationToken)
-    {
-        var (data, _, problem) = await QueryAsync(PullRequestReader.OwnersQuery, [], cancellationToken).ConfigureAwait(false);
-        if (data is not { } answer || LoginOf(answer) is not { Length: > 0 } login)
-        {
-            return ([], problem ?? new(GitHubProblemKind.Refused, 0, "GitHub didn't say who is signed in."));
-        }
-
-        var organizations = PullRequestReader.Object(answer.GetProperty("viewer"), "organizations") is { } o
-            ? PullRequestReader.Nodes(o).Select(n => PullRequestReader.Text(n, "login")).OfType<string>() : [];
-        return ([.. new[] { login }.Concat(organizations).Concat(workspace.Select(r => r.Split('/')[0])).Where(PullRequestReader.IsLogin).Distinct(StringComparer.OrdinalIgnoreCase)], null);
-    }
-
     /// <summary>The pull request as it is now.</summary>
     public async Task<(PullRequest? PullRequest, GitHubProblem? Problem)> ReadAsync(PullRequest pr, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pr);
         var (owner, name) = Split(pr.Repository);
-        var (data, warning, problem) = await QueryAsync(PullRequestReader.OneQuery + PullRequestReader.Fields,
+        var (data, warning, problem) = await _graph.QueryAsync(PullRequestReader.OneQuery + PullRequestReader.Fields,
             ["-f", "owner=" + owner, "-f", "name=" + name, "-F", "number=" + Number(pr)], cancellationToken).ConfigureAwait(false);
         var now = data is { } answer && PullRequestReader.Object(answer, "repository") is { } repository && PullRequestReader.Object(repository, "pullRequest") is { } node
-            ? PullRequestReader.Read(node, LoginOf(answer)) : null;
+            ? PullRequestReader.Read(node, GitHubGraph.LoginOf(answer)) : null;
         return (now, now is null ? problem ?? new(GitHubProblemKind.Refused, 0, warning ?? "GitHub didn't find it.") : null);
     }
 
@@ -138,7 +128,7 @@ public sealed class PullRequestClient(IGitHubCli gh)
         for (var page = 1; page <= MaxPages; page++)
         {
             var result = await gh.RunAsync(["api", string.Create(CultureInfo.InvariantCulture, $"{Address(pr)}/files?per_page={PageSize}&page={page}")], s_timeout, cancellationToken).ConfigureAwait(false);
-            if (result is not { Success: true } || Parse(result.Output) is not { ValueKind: JsonValueKind.Array } list)
+            if (result is not { Success: true } || GitHubGraph.Parse(result.Output) is not { ValueKind: JsonValueKind.Array } list)
             {
                 return new([], GitHubProblem.Of(result).Message);
             }
@@ -190,12 +180,15 @@ public sealed class PullRequestClient(IGitHubCli gh)
             _ => "rebase",
         });
 
-    /// <summary>Deletes the branch of a merged pull request on GitHub. Gives why it was kept, or null when it is gone.</summary>
-    public async Task<string?> DeleteBranchAsync(PullRequest pr)
+    /// <summary>
+    /// Deletes the branch of a merged pull request on GitHub. <c>Kept</c> says why it is still there, or null when it is gone;
+    /// <c>Problem</c> is set when that is because GitHub didn't do or answer something.
+    /// </summary>
+    public async Task<(string? Kept, GitHubProblem? Problem)> DeleteBranchAsync(PullRequest pr)
     {
         if (PullRequestRules.WhyNotDeleteBranch(pr) is { } reason)
         {
-            return reason;
+            return (reason, null);
         }
 
         var branch = string.Join('/', pr.HeadBranch.Split('/').Select(Uri.EscapeDataString));
@@ -203,23 +196,35 @@ public sealed class PullRequestClient(IGitHubCli gh)
         if (current is not { Success: true })
         {
             var problem = GitHubProblem.Of(current);
-            return problem.Status == 404 ? null : problem.Message;
+            return problem.Status == 404 ? (null, null) : (problem.Message, problem);
         }
 
-        if (Parse(current.Output) is not { ValueKind: JsonValueKind.Object } answer || PullRequestReader.Object(answer, "object") is not { } target
+        if (GitHubGraph.Parse(current.Output) is not { ValueKind: JsonValueKind.Object } answer || PullRequestReader.Object(answer, "object") is not { } target
             || PullRequestReader.Text(target, "sha") != pr.HeadCommit)
         {
-            return "it has commits that weren't merged";
+            return ("it has commits that weren't merged", null);
         }
 
-        var others = await gh.RunAsync(["api", $"repos/{pr.Repository}/pulls?state=open&per_page=1&base={Uri.EscapeDataString(pr.HeadBranch)}"], s_timeout).ConfigureAwait(false);
-        if (others is not { Success: true } || Parse(others.Output) is not { ValueKind: JsonValueKind.Array } open)
+        // Deleting it would close them.
+        var owner = pr.Repository.Split('/')[0];
+        foreach (var (filter, why) in new[] { ("base=" + Uri.EscapeDataString(pr.HeadBranch), "another pull request goes into it"), ("head=" + Uri.EscapeDataString($"{owner}:{pr.HeadBranch}"), "another pull request comes from it") })
         {
-            return GitHubProblem.Of(others).Message;
+            var others = await gh.RunAsync(["api", $"repos/{pr.Repository}/pulls?state=open&per_page=5&{filter}"], s_timeout).ConfigureAwait(false);
+            if (others is not { Success: true } || GitHubGraph.Parse(others.Output) is not { ValueKind: JsonValueKind.Array } open)
+            {
+                var problem = GitHubProblem.Of(others is { Success: true } ? new GitResult(1, string.Empty, "GitHub's answer couldn't be read.") : others);
+                return (problem.Message, problem);
+            }
+
+            // GitHub's list can still have the one that was merged a moment ago.
+            if (open.EnumerateArray().Any(o => !(o.TryGetProperty("number", out var number) && number.TryGetInt32(out var n) && n == pr.Number)))
+            {
+                return (why, null);
+            }
         }
 
-        return open.GetArrayLength() > 0 ? "another pull request goes into it"
-            : (await SendAsync("DELETE", $"repos/{pr.Repository}/git/refs/heads/{branch}").ConfigureAwait(false))?.Message;
+        var refused = await SendAsync("DELETE", $"repos/{pr.Repository}/git/refs/heads/{branch}").ConfigureAwait(false);
+        return (refused?.Message, refused);
     }
 
     /// <summary>What was reported about the last commit of each branch: the builds that run after a merge.</summary>
@@ -234,7 +239,7 @@ public sealed class PullRequestClient(IGitHubCli gh)
                 var (owner, name) = Split(b.Repository);
                 return new[] { "-f", $"o{i}={owner}", "-f", $"n{i}={name}", "-f", $"b{i}=refs/heads/{b.Branch}" };
             }).ToList();
-            var (data, warning, problem) = await QueryAsync(PullRequestReader.BuildsQuery(chunk.Length), variables, cancellationToken).ConfigureAwait(false);
+            var (data, warning, problem) = await _graph.QueryAsync(PullRequestReader.BuildsQuery(chunk.Length), variables, cancellationToken).ConfigureAwait(false);
             if (data is not { } answer)
             {
                 return (builds, problem);
@@ -251,35 +256,6 @@ public sealed class PullRequestClient(IGitHubCli gh)
     {
         var result = await gh.RunAsync(["api", "-X", method, address, .. fields.SelectMany(f => new[] { "-f", f })], s_timeout).ConfigureAwait(false);
         return result is { Success: true } ? null : GitHubProblem.Of(result);
-    }
-
-    // gh fails when GitHub answers with errors, even when most of the answer is there: a repository behind a single sign-on, for one.
-    private async Task<(JsonElement? Data, string? Warning, GitHubProblem? Problem)> QueryAsync(string query, IReadOnlyList<string> variables, CancellationToken cancellationToken)
-    {
-        var result = await gh.RunAsync(["api", "graphql", "-f", "query=" + query, .. variables], s_timeout, cancellationToken).ConfigureAwait(false);
-        if (result is not null && Parse(result.Output) is { ValueKind: JsonValueKind.Object } answer && PullRequestReader.Object(answer, "data") is { } data)
-        {
-            var warning = answer.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array
-                ? errors.EnumerateArray().Select(e => PullRequestReader.Text(e, "message")).FirstOrDefault() : null;
-            return (data, warning, result.Success || warning is null ? null : GitHubProblem.Of(result) with { Message = warning });
-        }
-
-        return (null, null, GitHubProblem.Of(result is { Success: true } ? new GitResult(1, string.Empty, "GitHub's answer couldn't be read.") : result));
-    }
-
-    private static string LoginOf(JsonElement data) => PullRequestReader.Object(data, "viewer") is { } viewer ? PullRequestReader.Text(viewer, "login") ?? string.Empty : string.Empty;
-
-    private static JsonElement? Parse(string json)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static string Address(PullRequest pr)

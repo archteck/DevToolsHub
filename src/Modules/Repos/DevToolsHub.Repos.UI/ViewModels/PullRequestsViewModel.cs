@@ -30,15 +30,8 @@ public sealed record ReadPullRequest(string Key, string Commit);
 [JsonSerializable(typeof(PullRequestSettings))]
 internal sealed partial class PullRequestJsonContext : JsonSerializerContext;
 
-/// <summary>Whose repositories to show.</summary>
-/// <param name="Login">Null for everyone's.</param>
-public sealed record OwnerChoice(string? Login, string Text)
-{
-    public override string ToString() => Text;
-}
-
 /// <summary>The pull requests waiting for the user on GitHub, read and merged with the gh the user is signed in to.</summary>
-public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGuard, IDisposable
+public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosingGuard, IDisposable, IShowsTarget
 {
     public const string ToolId = "pull-requests";
     private const int MaxRemembered = 500;
@@ -54,7 +47,6 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
 
     public static IReadOnlyList<string> Lists { get; } = [.. s_lists.Select(l => l.Text)];
 
-    private readonly IToolHost _host;
     private readonly PullRequestClient _client;
     private readonly PullRequestMerger _merger;
     private readonly IGitRunner _git;
@@ -73,19 +65,17 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
     private string _found = string.Empty;
 
     public PullRequestsViewModel(IToolHost host, IGitHubCli gh, IGitRunner git, TimeProvider? clock = null, Func<TimeSpan, CancellationToken, Task>? wait = null)
+        : base(host)
     {
-        ArgumentNullException.ThrowIfNull(host);
-        (_host, _git, _clock) = (host, git, clock ?? TimeProvider.System);
+        (_git, _clock) = (git, clock ?? TimeProvider.System);
         _client = new PullRequestClient(gh);
         _merger = new PullRequestMerger(_client, wait);
         _settings = host.Settings.Load(ToolId, PullRequestJsonContext.Default.PullRequestSettings) ?? new PullRequestSettings();
         _selectedList = Lists.Contains(_settings.List) ? _settings.List! : Lists[0];
-        Owners = [s_everyone];
-        _selectedOwner = s_everyone;
+        Owners = [OwnerChoice.Everyone];
+        _selectedOwner = OwnerChoice.Everyone;
         MergedInto = _settings.MergedInto;
     }
-
-    private static readonly OwnerChoice s_everyone = new(null, "Every owner");
 
     // ---------------------------------------------------------------- the list
 
@@ -116,22 +106,6 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
     private string? _warning;
 
     public bool HasWarning => !string.IsNullOrEmpty(Warning);
-
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(NeedsSetup), nameof(ShowsEmpty), nameof(SetupText), nameof(SetupTitle), nameof(SetupCommand))]
-    private GitHubProblemKind? _setup;
-
-    /// <summary>gh has to be installed or signed in first.</summary>
-    public bool NeedsSetup => Setup is not null;
-
-    public string SetupTitle => Setup == GitHubProblemKind.NotInstalled ? "Install the GitHub CLI" : "Sign in to GitHub";
-
-    public string SetupCommand => Setup == GitHubProblemKind.NotInstalled ? InstallCommand : "gh auth login";
-
-    private static string InstallCommand => OperatingSystem.IsWindows() ? "winget install --id GitHub.cli" : OperatingSystem.IsMacOS() ? "brew install gh" : "sudo apt install gh";
-
-    public string SetupText => Setup == GitHubProblemKind.NotInstalled
-        ? "This tool works through gh, GitHub's own command line. It isn't on this computer, or isn't on PATH. Install it, sign in with gh auth login, and open the app again."
-        : "gh is installed but not signed in. Run this in a terminal and follow its steps: the app uses that login and never sees your token.";
 
     public bool HasItems => _all.Count > 0;
 
@@ -172,8 +146,34 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
         }
     }
 
+    /// <summary>Another tool sends the user here, to the Dependabot updates of a package.</summary>
+    public async Task ShowAsync(ToolTarget target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (Run is not null)
+        {
+            Host.Notifier.ShowInfo("Finish here first: the pull requests you were at are still open.");
+            return;
+        }
+
+        ShowsBuilds = false;
+        _isFilling = true;
+        SelectedOwner = Owners[0];
+        _isFilling = false;
+        _settings.Owner = null;
+        FilterText = target.Item ?? string.Empty;
+        if (SelectedList != Lists[0])
+        {
+            SelectedList = Lists[0];
+        }
+        else if (_isStarted && !IsBusy)
+        {
+            await LoadAsync().ConfigureAwait(true);
+        }
+    }
+
     [RelayCommand]
-    public async Task LoadAsync()
+    public override async Task LoadAsync()
     {
         if (_isClosed || Run is { IsRunning: true })
         {
@@ -198,7 +198,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
             });
             var page = await _client.ListAsync(list, workspace, progress, token).ConfigureAwait(true);
             token.ThrowIfCancellationRequested();
-            Setup = page.Problem is { Kind: GitHubProblemKind.NotInstalled or GitHubProblemKind.NotSignedIn } setup ? setup.Kind : null;
+            Setup = SetupFor(page.Problem);
             Fill(page, list);
             Warning = NeedsSetup ? null
                 : page.Problem is { } problem ? "Not everything could be read: " + problem.Message
@@ -220,30 +220,8 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
         }
     }
 
-    private async Task<IReadOnlyList<string>> WorkspaceRepositoriesAsync(CancellationToken cancellationToken)
-    {
-        if (_host.Workspace.Folder is not { } folder || !Directory.Exists(folder))
-        {
-            return [];
-        }
-
-        try
-        {
-            var paths = await Task.Run(() => FolderWalker.Repositories(folder, cancellationToken: cancellationToken), cancellationToken).ConfigureAwait(true);
-            var remotes = new List<string?>();
-            foreach (var chunk in paths.Chunk(8))
-            {
-                remotes.AddRange(await Task.WhenAll(chunk.Select(async path =>
-                    await _git.RunAsync(path, ["remote", "get-url", "origin"], TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false) is { Success: true } r ? r.Output : null)).ConfigureAwait(true));
-            }
-
-            return [.. remotes.Select(PullRequestReader.RepositoryOf).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+    private async Task<IReadOnlyList<string>> WorkspaceRepositoriesAsync(CancellationToken cancellationToken) =>
+        [.. (await GitHubWorkspace.FindAsync(Host.Workspace.Folder, _git, cancellationToken).ConfigureAwait(true)).Select(r => r.Repository).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private void Fill(PullRequestPage page, PullRequestList list)
     {
@@ -280,19 +258,14 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
 
     private void FillOwners()
     {
-        var counts = _all.GroupBy(r => OwnerOf(r.PullRequest), StringComparer.OrdinalIgnoreCase).OrderByDescending(g => IsMe(g.Key)).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
         _isFilling = true;
-        Owners = [s_everyone with { Text = _all.Count > 0 ? $"Every owner ({_all.Count})" : "Every owner" }, .. counts.Select(g => new OwnerChoice(g.Key, $"{g.Key}{(IsMe(g.Key) ? ", yours" : string.Empty)} ({g.Count()})"))];
+        Owners = OwnerChoice.Of([.. _all.Select(r => r.PullRequest.Repository)], _login);
         SelectedOwner = Owners.FirstOrDefault(o => string.Equals(o.Login, _settings.Owner, StringComparison.OrdinalIgnoreCase)) ?? Owners[0];
         _isFilling = false;
     }
 
-    private bool IsMe(string owner) => string.Equals(owner, _login, StringComparison.OrdinalIgnoreCase);
-
-    private static string OwnerOf(PullRequest pr) => pr.Repository.Split('/')[0];
-
     private bool IsShown(PullRequestRow row) =>
-        (SelectedOwner?.Login is not { } owner || string.Equals(OwnerOf(row.PullRequest), owner, StringComparison.OrdinalIgnoreCase)) && row.Matches(FilterText.Trim());
+        SelectedOwner?.Has(row.PullRequest.Repository) != false && row.Matches(FilterText.Trim());
 
     private void Show()
     {
@@ -509,25 +482,6 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
     [RelayCommand]
     private Task OpenBuildAsync(BuildRow? row) => OpenAsync(row?.Build.Url);
 
-    private async Task OpenAsync(string? url)
-    {
-        // The address of a check comes from whoever reported it: only web pages open.
-        if (url?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true && !await _host.Dialogs.OpenInSystemAsync(url).ConfigureAwait(true))
-        {
-            _host.Notifier.ShowError($"Couldn't open {url}");
-        }
-    }
-
-    [RelayCommand]
-    private Task OpenSetupAsync() => OpenAsync("https://cli.github.com");
-
-    [RelayCommand]
-    private async Task CopySetupAsync()
-    {
-        await _host.Clipboard.SetTextAsync(SetupCommand).ConfigureAwait(true);
-        _host.Notifier.ShowInfo($"Copied {SetupCommand}");
-    }
-
     // ---------------------------------------------------------------- approve and merge
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShowsList))]
@@ -552,7 +506,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
     {
         if (rows.Count > 0 && !IsBusy && Run is null)
         {
-            Run = new PullRequestRunViewModel(rows, _merger, _host.Notifier, _settings.Method, _settings.DeleteBranch, OnRunFinished);
+            Run = new PullRequestRunViewModel(rows, _merger, Host.Notifier, _settings.Method, _settings.DeleteBranch, OnRunFinished);
         }
     }
 
@@ -661,19 +615,11 @@ public sealed partial class PullRequestsViewModel : ObservableObject, IClosingGu
     private void Save(Action<PullRequestSettings> change)
     {
         change(_settings);
-        _host.Settings.Save(ToolId, _settings, PullRequestJsonContext.Default.PullRequestSettings);
+        Host.Settings.Save(ToolId, _settings, PullRequestJsonContext.Default.PullRequestSettings);
     }
 
     public async Task<bool> CanCloseAsync() => Run is not { IsRunning: true }
-        || await _host.Dialogs.ConfirmAsync("Stop merging?", "Pull requests are still being merged. What was merged stays merged; the others stay open.", "Stop and close").ConfigureAwait(true);
-
-    private static CancellationToken Restart(ref CancellationTokenSource? source)
-    {
-        source?.Cancel();
-        source?.Dispose();
-        source = new CancellationTokenSource();
-        return source.Token;
-    }
+        || await Host.Dialogs.ConfirmAsync("Stop merging?", "Pull requests are still being merged. What was merged stays merged; the others stay open.", "Stop and close").ConfigureAwait(true);
 
     public void Dispose()
     {

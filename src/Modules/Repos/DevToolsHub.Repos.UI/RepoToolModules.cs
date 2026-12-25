@@ -8,7 +8,7 @@ namespace DevToolsHub.Repos.UI;
 /// <summary>The tools that look at every repository in the workspace folder.</summary>
 public static class RepoToolModules
 {
-    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
+    public static IReadOnlyList<IToolModule> All { get; } = [new GitReposTool(), new PullRequestsTool(), new RepositoryCheckupTool(), new PrCheckTool(), new SecretScanTool(), new ProjectInventoryTool(), new SolutionConvertTool(), new CentralPackagesTool(),
         new LaunchSettingsTool(), new GitIgnoreTool(), new EditorConfigTool(), new SettingsMatrixTool(), new TranslationsTool(), new StackTraceTool(), new BuildOutputTool(), new DependabotTool(),
         new DotnetUpgradeTool(), new FrameworkMigrationTool(), new NuGetConfigTool(), new AzurePipelinesTool(), new EndpointMapTool(), new InjectionCheckTool()];
 }
@@ -46,6 +46,24 @@ public sealed class PullRequestsTool : IToolModule
         ["pull request", "pr", "github", "gh", "approve", "review", "merge", "squash", "dependabot", "bulk", "delete branch", "code review", "checks"];
 
     public object CreateViewModel(IToolHost host) => new PullRequestsViewModel(host, new GitHubCli(), new GitRunner());
+}
+
+public sealed class RepositoryCheckupTool : IToolModule
+{
+    public string Id => RepositoryCheckupViewModel.ToolId;
+
+    public string Title => "Repository check-up";
+
+    public string Description => "What needs a look in all your repositories on GitHub: security alerts, main branches that fail, no Dependabot, and merged branches to delete";
+
+    public ToolGroup Group => ToolGroup.GitHub;
+
+    public string Icon => "RepositoryCheckup";
+
+    public IReadOnlyList<string> Keywords { get; } =
+        ["github", "gh", "security", "alerts", "vulnerabilities", "vulnerable", "dependabot", "build", "failing", "ci", "pipeline", "delete branch", "merged branches", "stale", "health", "organization"];
+
+    public object CreateViewModel(IToolHost host) => new RepositoryCheckupViewModel(host, new GitHubCli(), new GitRunner());
 }
 
 public sealed class PrCheckTool : IToolModule
