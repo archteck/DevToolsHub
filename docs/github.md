@@ -9,7 +9,7 @@ What is on GitHub, in all your repositories at once. It uses [GitHub CLI](https:
 
 ## Pull requests
 
-The open pull requests of all your repositories and of your organizations, to approve and merge many at a time: the ones of Dependabot, the ones waiting for your review, and your own.
+The open pull requests of all your repositories and of your organizations, to approve and merge many at a time: the ones of Dependabot, everyone else's, the ones waiting for your review, and your own.
 
 ![The Dependabot pull requests of more than a hundred repositories, ready to be merged](images/pull-requests.png)
 
@@ -24,6 +24,8 @@ The open pull requests of all your repositories and of your organizations, to ap
 They go one at a time, with a second between changes as GitHub asks, so a hundred take some minutes. One that fails doesn't stop the others, and each line says what happened. One that needs a review by someone else too stays approved and says that it is waiting. Nothing goes around the rules of a repository, even when you are its administrator, and nothing is merged when new commits arrived after you saw it.
 
 **Checks** are whatever your build server tells GitHub: click ✓ or ✗ to open the build. A repository without checks works the same, and says *no checks*. After a merge, the tool shows the builds of the branches that got something, the ones that failed first; *can't tell* means that nothing reports to GitHub there.
+
+**Everyone's, except Dependabot's** has what anybody opened in your repositories and your organizations, with a reviewer or without, drafts too. Type a name in the filter to see only the ones of that person. For an owner that isn't yours, it only looks in the repositories of your workspace folder.
 
 **Other pull requests** show their files and what changed in them. Each file has to be opened before the pull request can be picked, and again when new commits arrive.
 

@@ -39,6 +39,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
     private static readonly (string Text, PullRequestList List)[] s_lists =
     [
         ("Dependabot updates", PullRequestList.Dependabot),
+        ("Everyone's, except Dependabot's", PullRequestList.Everyone),
         ("Waiting for my review", PullRequestList.WaitingForMe),
         ("Reviewed by me", PullRequestList.ReviewedByMe),
         ("Mine", PullRequestList.Mine),
@@ -188,7 +189,7 @@ public sealed partial class PullRequestsViewModel : GitHubToolViewModel, IClosin
         Summary = "Asking GitHub...";
         try
         {
-            var workspace = list is PullRequestList.Workspace or PullRequestList.Dependabot ? await WorkspaceRepositoriesAsync(token).ConfigureAwait(true) : [];
+            var workspace = list is PullRequestList.Workspace or PullRequestList.Dependabot or PullRequestList.Everyone ? await WorkspaceRepositoriesAsync(token).ConfigureAwait(true) : [];
             var progress = new Progress<int>(n =>
             {
                 if (IsBusy && !token.IsCancellationRequested)

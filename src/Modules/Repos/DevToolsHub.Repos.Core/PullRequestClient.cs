@@ -8,6 +8,9 @@ public enum PullRequestList
 {
     /// <summary>Dependabot's, in every repository of yours, of your organizations and of the owners in the workspace.</summary>
     Dependabot,
+
+    /// <summary>The ones Dependabot didn't open, in every repository of yours and of your organizations and in the ones of the workspace, whoever has to review them.</summary>
+    Everyone,
     WaitingForMe,
     ReviewedByMe,
     Mine,
@@ -42,11 +45,20 @@ public sealed class PullRequestClient(IGitHubCli gh)
         List<string> searches;
         switch (list)
         {
-            case PullRequestList.Dependabot:
+            case PullRequestList.Dependabot or PullRequestList.Everyone:
                 var (_, own, problem) = await _graph.OwnersAsync(cancellationToken).ConfigureAwait(false);
                 if (problem is not null)
                 {
                     return new(string.Empty, [], 0, null, problem);
+                }
+
+                if (list == PullRequestList.Everyone)
+                {
+                    // Only the repository itself for an owner that isn't yours: a clone of somebody's library isn't a reason to list all that they have open.
+                    var places = own.Where(PullRequestReader.IsLogin).Select(o => "user:" + o)
+                        .Concat(workspace.Where(r => !own.Contains(r.Split('/')[0], StringComparer.OrdinalIgnoreCase)).Select(r => "repo:" + r));
+                    searches = [.. places.Chunk(NamesInSearch).Select(p => $"{Open} -author:app/dependabot {string.Join(' ', p)}")];
+                    break;
                 }
 
                 var owners = own.Concat(workspace.Select(r => r.Split('/')[0])).Where(PullRequestReader.IsLogin).Distinct(StringComparer.OrdinalIgnoreCase);

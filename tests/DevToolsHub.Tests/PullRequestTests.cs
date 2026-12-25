@@ -103,7 +103,7 @@ internal sealed class FakeGitHub : IGitHubCli
             if (Field("search") is { } search)
             {
                 Asked.Add(search);
-                var nodes = PullRequests.Values.Where(p => (string?)p["state"] == "OPEN" && (!search.Contains("app/dependabot", StringComparison.Ordinal) || (string?)p["author"]!["login"] == "dependabot"))
+                var nodes = PullRequests.Values.Where(p => (string?)p["state"] == "OPEN" && (!search.Contains("app/dependabot", StringComparison.Ordinal) || ((string?)p["author"]!["login"] == "dependabot") != search.Contains("-author:app", StringComparison.Ordinal)))
                     .Select(p => (JsonNode?)p.DeepClone()).ToArray();
                 data["search"] = new JsonObject { ["issueCount"] = nodes.Length, ["pageInfo"] = new JsonObject { ["hasNextPage"] = false, ["endCursor"] = null }, ["nodes"] = new JsonArray(nodes) };
             }
@@ -296,6 +296,19 @@ public sealed class PullRequestTests
         _github.Add("shop/e", 5, Title, metadata, p => p["author"]!["__typename"] = "User");
 
         Assert.Equal(["shop/a"], (await ReadAsync()).Where(p => p.Update is not null).Select(p => p.Repository));
+    }
+
+    /// <summary>A colleague sees what others opened without asking anyone for a review.</summary>
+    [Fact]
+    public async Task Everyone_s_need_no_reviewer_and_leave_Dependabot_and_the_rest_of_other_owners_out()
+    {
+        _github.Add("shop/orders", 1);
+        _github.Add("shop/orders", 2, "Bump Serilog from 4.3.0 to 4.3.1", FakeGitHub.Metadata("patch"));
+
+        var page = await new PullRequestClient(_github).ListAsync(PullRequestList.Everyone, ["club/site", "SHOP/orders"], cancellationToken: Token);
+
+        Assert.Equal("is:pr is:open archived:false -author:app/dependabot user:marta user:shop repo:club/site sort:created-desc", Assert.Single(_github.Asked));
+        Assert.Equal(["shop/orders#1"], page.Items.Select(p => p.Key));
     }
 
     [Fact]
