@@ -15,6 +15,10 @@ public sealed class LogViewerSettings
     public bool NewestFirst { get; set; }
 
     public List<SavedLogFilter>? Filters { get; set; }
+
+    public bool HidePrivate { get; set; }
+
+    public string PrivateWords { get; set; } = string.Empty;
 }
 
 [JsonSerializable(typeof(LogViewerSettings))]
@@ -79,6 +83,8 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         _outputTemplate = _savedTemplate = saved?.OutputTemplate ?? string.Empty;
         _isDescending = saved?.NewestFirst ?? false;
         _saved = saved?.Filters ?? [];
+        _hidePrivate = saved?.HidePrivate ?? false;
+        _privateWords = _savedWords = saved?.PrivateWords ?? string.Empty;
         ShowSavedFilters();
         if (_outputTemplate.Length > 0)
         {
@@ -266,9 +272,19 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     [RelayCommand]
     private Task CopyDetailsAsync() => CopyCommand.ExecuteAsync(Details);
 
-    /// <summary>Copies the events the filter shows, as the log has them.</summary>
+    /// <summary>Copies the events the filter shows, as the log has them or without what is private.</summary>
     [RelayCommand]
-    private Task CopyShownAsync() => CopyCommand.ExecuteAsync(string.Join('\n', Entries.Select(e => e.Raw)));
+    private async Task CopyShownAsync()
+    {
+        if (Entries.Count == 0)
+        {
+            return;
+        }
+
+        var (lines, note) = await ReadShownAsync().ConfigureAwait(true);
+        await Host.Clipboard.SetTextAsync(string.Join('\n', lines)).ConfigureAwait(true);
+        Host.Notifier.ShowInfo($"Copied {lines.Count:N0} event{(lines.Count == 1 ? string.Empty : "s")}.{note}");
+    }
 
     protected override string? Example => ToolExamples.JsonLogs;
 
@@ -301,6 +317,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private void Load(IReadOnlyList<LogEntry> entries, int skipped, string format, string source)
     {
         _group = null;
+        _scrubber = null;
         _dropped = 0;
         _all.Clear();
         _all.AddRange(entries);
@@ -417,6 +434,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
 
         var removed = new HashSet<LogEntry>(read.SelectMany(r => r.Update.Removed), ReferenceEqualityComparer.Instance);
         List<LogEntry> added = [.. read.SelectMany(r => r.Update.Added)];
+        _scrubber?.LearnNames(added);
         var from = _all.Count;
         IReadOnlyCollection<LogEntry> tail = removed;
         if (_logs.Count == 1)
@@ -535,6 +553,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         _pasted = null;
         _files = [];
         _reading?.Cancel();
+        _scrubber = null;
         _all.Clear();
         _matches = [];
         Entries = [];

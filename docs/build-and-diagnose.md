@@ -107,6 +107,12 @@ It isn't only for APIs: **Same id...** does the same with any property of the ev
 
 ![The errors before and after a deploy: one is new and one comes more often](images/log-deploy.png)
 
+**Without private data.** Before a log goes to a ticket or to an AI assistant, tick **Replace private data**: the picked event shows, and **Copy** and **Export** give, made-up names in the place of passwords, tokens and keys, emails, IP addresses, ids, people, servers, phones, cards and the values of queries. The same value always has the same name while the log is open (`user-1`, `order-2`, `user1@example.com`), so the events can still be followed, and times, levels, status codes and stack traces stay. With **Your words...** you add others, such as the name of your company or of a project, which are replaced inside other words too. The list and the file stay as they are, and nothing leaves your computer.
+
+It goes by the names of the properties and the shape of the values, so it is a guess: read the result before you share it. It doesn't know a name that only shows up in the middle of a sentence, nor numbers of one or two digits.
+
+![An error ready to share, with made-up names in it](images/log-private.png)
+
 **From the log to the code.** On an event with an exception, **Go to the code** opens it in [stack trace](#stack-trace), where each line of your code opens in the editor. On a query of EF Core, **Open the SQL** takes it to [SQL formatter](data-and-sql.md#sql-formatter), with its values in it.
 
 **Queries** counts together the EF Core queries that only differ in their values, for the time and the filters you picked: how many times each ran, how long it took in all and its slowest run. One that ran 10 times or more in one request (or in one second, when the log doesn't say which request) is marked: that is often a query inside a loop (N+1). EF Core logs its queries as `Information`; if there are none, look at the level of `Microsoft.EntityFrameworkCore.Database.Command` in the app's `appsettings.json`.

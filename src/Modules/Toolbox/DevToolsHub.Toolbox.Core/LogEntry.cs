@@ -166,6 +166,19 @@ public sealed record LogEntry
         }
     }
 
+    /// <summary>The properties with these names; only these are read.</summary>
+    internal IEnumerable<KeyValuePair<string, string>> PropertiesNamed(Func<string, bool> fits)
+    {
+        var names = _text.Names;
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (fits(names[i]))
+            {
+                yield return new(names[i], _text.Read(FirstProperty + i));
+            }
+        }
+    }
+
     /// <summary>The value of a property, by its exact name.</summary>
     public string? Property(string name)
     {

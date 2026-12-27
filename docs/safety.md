@@ -35,6 +35,7 @@ Some tools start other programs: `dotnet`, `dotnet ef`, your test projects, Kiot
 - What you marked as fine is kept in the settings by its file or project and its name. For a secret, never the value: a number from 0 to 255 made from it says whether it changed.
 - **Since main** in Endpoint map copies the old code of the repositories with changes to a temporary folder of your user, and deletes it when it ends.
 - Settings matrix reads the values of your user secrets, hides them until you ask, and keeps them only in memory. Ready for a PR and the solution page only say the names of the settings.
+- The log viewer keeps your saved filters and the words you typed to replace in what you copy. The made-up names, and what they stand for, stay in memory until you open another log.
 - JWT keeps tokens, secrets and keys only in memory, until you close the tool.
 - The responses of `.http` files, in the history too, are only in memory until the app closes.
 - The logs stay on your machine for 14 days. What your tests print isn't logged, and what looks like a password or token is hidden.
@@ -66,4 +67,4 @@ A program or script is never opened from the app, because opening it would run i
 - **Building runs code.** EF Core migrations, Test coverage and Ready for a PR build your projects, and a build runs whatever the project says. Don't use them on a repository you don't trust.
 - **Copied repositories.** A folder with a `.git` that came in a zip from someone else can name programs in its git config. The app turns off the one that plain status checks would run, but a fetch, pull or switch may run others. A repository you cloned yourself doesn't have this problem.
 - **Updates are as safe as the GitHub account.** The updater only takes files of this repository's releases and checks their SHA-256, which GitHub publishes next to them. The files aren't signed, so someone who took over the account could publish a bad one.
-- **Hiding secrets in the logs is a guess** by name and shape, not a guarantee.
+- **Hiding secrets in the logs is a guess** by name and shape, not a guarantee. So is **Replace private data** in the log viewer: read what you copied before you share it.

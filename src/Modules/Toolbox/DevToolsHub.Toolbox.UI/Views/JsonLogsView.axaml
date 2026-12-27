@@ -356,7 +356,7 @@
                             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <TextBlock Classes="Section" Text="EVENT" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                    <DropDownButton Content="Export" FontSize="12" Padding="10,4" ToolTip.Tip="The events the list shows, as they are in the log">
+                                    <DropDownButton Content="Export" FontSize="12" Padding="10,4" ToolTip.Tip="The events the list shows, as they are in the log or, with Replace private data, without it">
                                         <DropDownButton.Flyout>
                                             <MenuFlyout>
                                                 <MenuItem Header="Copy the events shown" Command="{Binding CopyShownCommand}" />
@@ -367,6 +367,25 @@
                                     <Button Classes="Small accent" Command="{Binding CopyDetailsCommand}" IsEnabled="{Binding HasSelection}">Copy</Button>
                                 </StackPanel>
                             </Grid>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="4">
+                                <WrapPanel>
+                                    <CheckBox IsChecked="{Binding HidePrivate}" Margin="0,0,10,0" MinHeight="0"
+                                              ToolTip.Tip="Puts made-up names in the place of passwords, tokens, emails, IP addresses, ids, people and servers, here and in what you copy, export or save. The same value always gets the same name. The list and the log itself stay as they are">Replace private data</CheckBox>
+                                    <DropDownButton Content="{Binding PrivateWordsText}" FontSize="12" Padding="10,4" IsVisible="{Binding HidePrivate}" VerticalAlignment="Center"
+                                                    ToolTip.Tip="Other words to replace, such as the name of a company or of a project">
+                                        <DropDownButton.Flyout>
+                                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                                <StackPanel Width="320" Margin="4" Spacing="6">
+                                                    <TextBlock Classes="Label" Text="Also replace these words" />
+                                                    <TextBox Text="{Binding PrivateWords, Delay=250}" PlaceholderText="Contoso, Project X" AutomationProperties.Name="Also replace these words" />
+                                                    <TextBlock Classes="Hint" TextWrapping="Wrap" Text="Separated by commas, and replaced inside other words too: Contoso.Orders becomes Name1.Orders. Remembered on this computer." />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+                                </WrapPanel>
+                                <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding PrivateNote}" IsVisible="{Binding HasPrivateNote}" />
+                            </StackPanel>
                             <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding HasSelection}" Margin="0,0,0,2">
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowGroupCommand}" CommandParameter="{Binding SelectedGroup}" IsVisible="{Binding IsRepeated}"
                                         ToolTip.Tip="The list with only the events counted here">Show these events</Button>
