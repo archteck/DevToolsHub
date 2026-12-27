@@ -565,7 +565,7 @@ public sealed class JsonLogsTool : IToolModule
 
     public string Icon => "Logs";
 
-    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter", "folder", "rolling", "errors", "timeline"];
+    public IReadOnlyList<string> Keywords { get; } = ["log", "logs", "json log viewer", "txt", "text log", "serilog", "clef", "json", "nlog", "seq", "structured", "exception", "filter", "folder", "rolling", "errors", "timeline", "request", "trace", "requestid", "traceid", "correlation", "slow", "deploy", "release", "regression", "compare"];
 
     public object CreateViewModel(IToolHost host) => new JsonLogsViewModel(host);
 }

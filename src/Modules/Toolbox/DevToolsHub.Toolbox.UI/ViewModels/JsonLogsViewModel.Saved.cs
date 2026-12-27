@@ -117,9 +117,9 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
-        if (View == LogView.Overview)
+        if (!IsList)
         {
-            View = LogView.Events; // The overview is always of the whole log.
+            View = LogView.Events; // The other views are always of the whole log.
         }
 
         var hidden = filter.HiddenLevels.Split(',');

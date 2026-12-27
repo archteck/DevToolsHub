@@ -15,6 +15,7 @@ public enum LogView
     Repeated,
     Queries,
     Overview,
+    Deploy,
 }
 
 /// <summary>A filter to make from the picked event.</summary>
@@ -88,7 +89,7 @@ public sealed partial class JsonLogsViewModel
 
     public bool HasFilter => Search.Length > 0 || From.Length > 0 || To.Length > 0 || OnlyExceptions || _group is not null || Levels.Any(l => !l.IsChecked);
 
-    public bool IsNothingShown => HasLog && _matches.Count == 0 && !IsAround;
+    public bool IsNothingShown => HasLog && _matches.Count == 0 && !IsDetour;
 
     partial void OnSearchChanged(string value) => ReadSearch();
 
@@ -209,10 +210,14 @@ public sealed partial class JsonLogsViewModel
     [ObservableProperty]
     private IReadOnlyList<LogChoice> _choices = [];
 
+    /// <summary>For the right button: what else there is to see from the event, and then the filters.</summary>
+    [ObservableProperty]
+    private IReadOnlyList<LogChoice> _actions = [];
+
     /// <summary>The list shows everything around the picked event, whatever the filter.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNothingShown))]
-    [NotifyPropertyChangedFor(nameof(CanShowAround))]
+    [NotifyPropertyChangedFor(nameof(CanShowAround), nameof(IsDetour), nameof(IsResults))]
     private bool _isAround;
 
     public bool CanShowAround => !IsAround && Selected is not null;
@@ -221,10 +226,13 @@ public sealed partial class JsonLogsViewModel
     {
         Details = value is null ? string.Empty : JsonLogs.Details(value);
         Choices = value is null ? [] : ChoicesOf(value);
+        SameIds = value is null ? [] : SameIdsOf(value);
+        Actions = value is null ? [] : [.. ActionsOf(value), .. Choices];
         _query = value is null ? null : SqlLog.Of(value);
         OnPropertyChanged(nameof(CanShowAround));
         OnPropertyChanged(nameof(HasPickedException));
         OnPropertyChanged(nameof(HasPickedQuery));
+        PickStep();
     }
 
     private LoggedQuery? _query;
@@ -253,13 +261,32 @@ public sealed partial class JsonLogsViewModel
         }
     }
 
+    private IEnumerable<LogChoice> ActionsOf(LogEntry entry)
+    {
+        if (LogRequests.HasId(entry))
+        {
+            yield return new("The whole request", ShowRequest);
+        }
+
+        if (entry.Timestamp is { } time)
+        {
+            yield return new("Compare the errors before and after this", () => CompareAt(LogTimeRange.Write(ToMilliseconds(time), entry.IsTimeOnly)));
+        }
+    }
+
+    /// <summary>In local time, as precise as <see cref="LogTimeRange.Write"/> is.</summary>
+    private static DateTime ToMilliseconds(DateTimeOffset time)
+    {
+        var local = time.ToLocalTime().DateTime;
+        return new DateTime(local.Ticks / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond);
+    }
+
     private List<LogChoice> ChoicesOf(LogEntry entry)
     {
         var choices = new List<LogChoice>();
         if (entry.Timestamp is { } time)
         {
-            var local = time.ToLocalTime().DateTime;
-            local = new DateTime(local.Ticks / TimeSpan.TicksPerMillisecond * TimeSpan.TicksPerMillisecond);
+            var local = ToMilliseconds(time);
             choices.Add(new("From here on", () => SetWhen(LogTimeRange.Write(local, entry.IsTimeOnly), To)));
             choices.Add(new("Until here", () => SetWhen(From, LogTimeRange.Write(local, entry.IsTimeOnly) + (local.Millisecond == 0 ? ".000" : string.Empty))));
             choices.Add(new("A minute before and after", () => SetWhen(LogTimeRange.Write(local - s_aroundTime, entry.IsTimeOnly), LogTimeRange.Write(local + s_aroundTime, entry.IsTimeOnly))));
@@ -325,6 +352,7 @@ public sealed partial class JsonLogsViewModel
         }
 
         View = LogView.Events;
+        Request = null;
         IsAround = true;
         var around = ordered.Skip(Math.Max(0, at - AroundEvents)).Take(Math.Min(at, AroundEvents) + 1 + AroundEvents).ToList();
         if (SortBy == LogSort.Time && IsDescending)
@@ -343,6 +371,12 @@ public sealed partial class JsonLogsViewModel
     private void LeaveAround()
     {
         IsAround = false;
+        if (IsRequest)
+        {
+            Request = null;
+            View = _requestFrom;
+        }
+
         Arrange();
         ShowPicked?.Invoke(this, EventArgs.Empty);
     }
@@ -429,7 +463,7 @@ public sealed partial class JsonLogsViewModel
     // ------------------------------------------------------------ the views
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsList), nameof(HasWhenNote))]
+    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsDeploy), nameof(IsList), nameof(IsEventList), nameof(HasWhenNote))]
     private LogView _view;
 
     [ObservableProperty]
@@ -491,8 +525,14 @@ public sealed partial class JsonLogsViewModel
         set => Choose(value, LogView.Overview);
     }
 
+    public bool IsDeploy
+    {
+        get => View == LogView.Deploy;
+        set => Choose(value, LogView.Deploy);
+    }
+
     /// <summary>One of the views with the events in it, which the filter is for.</summary>
-    public bool IsList => View != LogView.Overview;
+    public bool IsList => View is not (LogView.Overview or LogView.Deploy);
 
     public bool HasProblems => Overview is { Problems.Count: > 0 };
 
@@ -509,7 +549,16 @@ public sealed partial class JsonLogsViewModel
         }
     }
 
-    partial void OnViewChanged(LogView value) => ShowView();
+    partial void OnViewChanged(LogView value)
+    {
+        if (value != LogView.Events && IsRequest)
+        {
+            Request = null;
+            Arrange();
+        }
+
+        ShowView();
+    }
 
     /// <summary>Works out what the open view shows; the others wait until they are looked at.</summary>
     private void ShowView()
@@ -529,6 +578,10 @@ public sealed partial class JsonLogsViewModel
         else if (View == LogView.Overview)
         {
             Overview = LogOverview.Of(_all);
+        }
+        else if (View == LogView.Deploy)
+        {
+            ShowDeploy();
         }
     }
 
@@ -612,6 +665,7 @@ public sealed partial class JsonLogsViewModel
     private void LeaveFolder()
     {
         _reading?.Cancel();
+        DeployAt = string.Empty; // Of the log that was open.
         _folder = null;
         _folderFiles = [];
         DayChoices = [];
@@ -653,6 +707,7 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
+        DeployAt = string.Empty;
         _folder = folder;
         _folderFiles = files;
         _folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));

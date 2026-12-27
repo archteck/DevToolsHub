@@ -110,7 +110,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private IReadOnlyList<LogEntry> _entries = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanShowRequest))]
     private LogEntry? _selected;
 
     [ObservableProperty]
@@ -542,6 +542,10 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         Queries = [];
         Overview = null;
         Timeline = null;
+        Request = null;
+        SelectedStep = null;
+        Comparison = null;
+        WholeTimeline = null;
         Selected = null;
     }
 
@@ -621,6 +625,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         }
 
         IsAround &= keepAround;
+        Request = keepAround ? Request : null;
         var filter = CurrentFilter();
         Show(JsonLogs.Filter(_all, filter));
         if (!keepAround)
@@ -653,7 +658,11 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private void Show(List<LogEntry> matches)
     {
         _matches = matches;
-        if (!IsAround)
+        if (IsRequest)
+        {
+            ReadRequest();
+        }
+        else if (!IsAround)
         {
             Arrange();
         }

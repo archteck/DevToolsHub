@@ -231,6 +231,8 @@ public sealed record LogTimeline(IReadOnlyList<LogBucket> Buckets, TimeSpan Widt
 public sealed record LogGroup(string Key, int Count, LogEntry First, LogEntry Last)
 {
     public string CountText => Count.ToString("N0", CultureInfo.InvariantCulture);
+
+    public string When => (First.Time, Last.Time) is var (first, last) && first == last ? first : $"{first} → {last}";
 }
 
 public static class LogGroups

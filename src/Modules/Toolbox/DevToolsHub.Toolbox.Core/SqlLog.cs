@@ -177,8 +177,6 @@ public sealed record QueryGroup(string Key, string Summary, int Count, int Faile
 
 public static class LogQueries
 {
-    private static readonly string[] s_requestKeys = ["RequestId", "TraceId", "@tr", "TraceIdentifier", "CorrelationId", "trace_id"];
-
     /// <summary>The queries of the events, the ones that took the most time in all first.</summary>
     public static IReadOnlyList<QueryGroup> Of(IReadOnlyList<LogEntry> entries)
     {
@@ -213,7 +211,7 @@ public static class LogQueries
 
     private static (int Count, bool ByRequest) Burst(List<(LogEntry Entry, LoggedQuery Query, long Time)> runs)
     {
-        var requests = runs.Select(r => RequestOf(r.Entry)).ToList();
+        var requests = runs.Select(r => LogRequests.IdOf(r.Entry)).ToList();
         if (requests.TrueForAll(r => r is not null))
         {
             return (requests.CountBy(r => r!).Max(r => r.Value), true);
@@ -233,7 +231,4 @@ public static class LogQueries
 
         return (most, false);
     }
-
-    private static string? RequestOf(LogEntry entry) =>
-        s_requestKeys.Select(entry.Property).FirstOrDefault(v => !string.IsNullOrEmpty(v));
 }
