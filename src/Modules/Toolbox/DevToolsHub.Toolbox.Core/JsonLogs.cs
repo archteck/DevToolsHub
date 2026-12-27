@@ -265,6 +265,12 @@ public static partial class JsonLogs
                 continue;
             }
 
+            if (key == "Scopes" && value is JsonArray scopes)
+            {
+                AddScopes(scopes, props);
+                continue;
+            }
+
             props.Add(new(key, ValueText(value)));
         }
 
@@ -275,6 +281,27 @@ public static partial class JsonLogs
         }
 
         return new LogEntry(line, time, LevelOf(levelText, obj.ContainsKey("@t")), message, exception, category, props, obj.ToJsonString(JsonPath.Compact), pack);
+    }
+
+    /// <summary>The JSON console of ASP.NET Core has the request in here: a list of objects, each with its text again as "Message".</summary>
+    private static void AddScopes(JsonArray scopes, List<KeyValuePair<string, string>> props)
+    {
+        foreach (var scope in scopes)
+        {
+            if (scope is not JsonObject obj)
+            {
+                props.Add(new("Scope", ValueText(scope)));
+                continue;
+            }
+
+            foreach (var (key, value) in obj)
+            {
+                if (key is not ("Message" or "{OriginalFormat}") && !props.Exists(p => p.Key == key))
+                {
+                    props.Add(new(key, ValueText(value)));
+                }
+            }
+        }
     }
 
     private static string? Take(JsonObject obj, string[] keys, HashSet<string> used)

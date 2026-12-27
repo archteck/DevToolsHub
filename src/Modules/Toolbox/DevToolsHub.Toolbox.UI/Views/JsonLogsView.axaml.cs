@@ -20,6 +20,7 @@ public partial class JsonLogsView : UserControl
     {
         InitializeComponent();
         Chart.Picked += (_, range) => _vm?.ShowBetween(range.Start, range.End);
+        DeployChart.Picked += (_, range) => _vm?.DeployWasAt(range.Start);
     }
 
     // The view model lives as long as the app and the view is made again at each visit: subscribe only while shown.
@@ -62,7 +63,7 @@ public partial class JsonLogsView : UserControl
 
     private void OnEntriesAppended(object? sender, EventArgs e)
     {
-        if (_vm is not { Follow: true, IsAround: false, SortBy: LogSort.Time, Entries.Count: > 0 } vm)
+        if (_vm is not { Follow: true, IsResults: true, SortBy: LogSort.Time, Entries.Count: > 0 } vm)
         {
             return;
         }
@@ -76,7 +77,11 @@ public partial class JsonLogsView : UserControl
 
     private void OnShowPicked(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
     {
-        if (_vm?.Selected is { } picked)
+        if (_vm is { IsRequest: true, SelectedStep: { } step })
+        {
+            StepList.ScrollIntoView(step);
+        }
+        else if (_vm?.Selected is { } picked)
         {
             EntryList.ScrollIntoView(picked);
         }

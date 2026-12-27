@@ -97,6 +97,16 @@ Logs as a table: Serilog text files (`.txt`, `.log`), and JSON logs from Serilog
 
 ![The saved filters of the log viewer](images/log-filters.png)
 
+**The whole request.** On an event that says which request it is of, **The whole request** shows everything the log has of that request, in every file that is open and whatever the filters: how long after the start each event came, how long after the one before it, and a bar with where in the request that wait was. The longest wait stands out: the time went on what the event after it says, more often than not. **Back to the results** goes back to the list, or to **Queries** if you came from there. It goes by `RequestId`, `TraceId` (`@tr` in Serilog's compact JSON) or `CorrelationId`, so with the logs of two apps open it also shows what one asked the other, if both write the trace id. A text log only has them if its `outputTemplate` does: add `{TraceId}` (Serilog 3.1 or later) or `{RequestId}`.
+
+It isn't only for APIs: **Same id...** does the same with any property of the event whose name ends in `Id`, such as the `JobId` of a Windows service or an `OrderId`, as long as the app writes it in each event.
+
+![A request that failed: 2.6 of its 4.3 seconds were one wait](images/log-request.png)
+
+**Before and after a deploy.** In **Deploy**, type when it was, click the chart, or pick one of the times the app started, if the log has them (the right button on an event also takes you there). Every different error of the log is then **new**, **more often**, **the same**, **less often** or **gone**, with how many there were before and after and how many an hour; a click shows its events. More and less often have to show both by the hour and next to how much the app logged, so a quiet night or a busy morning doesn't count as a change, and small differences are left as the same. **Maybe gone** is an error that hasn't come back but was too rare to be sure: look again with more of the log. It only knows the days that are open, and says so when there is less log before the deploy than after it.
+
+![The errors before and after a deploy: one is new and one comes more often](images/log-deploy.png)
+
 **From the log to the code.** On an event with an exception, **Go to the code** opens it in [stack trace](#stack-trace), where each line of your code opens in the editor. On a query of EF Core, **Open the SQL** takes it to [SQL formatter](data-and-sql.md#sql-formatter), with its values in it.
 
 **Queries** counts together the EF Core queries that only differ in their values, for the time and the filters you picked: how many times each ran, how long it took in all and its slowest run. One that ran 10 times or more in one request (or in one second, when the log doesn't say which request) is marked: that is often a query inside a loop (N+1). EF Core logs its queries as `Information`; if there are none, look at the level of `Microsoft.EntityFrameworkCore.Database.Command` in the app's `appsettings.json`.

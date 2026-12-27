@@ -15,6 +15,8 @@ public sealed class LogTimelineView : Control
 {
     public static readonly StyledProperty<LogTimeline?> TimelineProperty = AvaloniaProperty.Register<LogTimelineView, LogTimeline?>(nameof(Timeline));
 
+    public static readonly StyledProperty<DateTime?> MarkProperty = AvaloniaProperty.Register<LogTimelineView, DateTime?>(nameof(Mark));
+
     private const double LabelHeight = 16;
     private const double WidestBar = 24;
     private const double FontSize = 10.5;
@@ -22,7 +24,7 @@ public sealed class LogTimelineView : Control
     private int _hot = -1;
     private int _from = -1;
 
-    static LogTimelineView() => AffectsRender<LogTimelineView>(TimelineProperty);
+    static LogTimelineView() => AffectsRender<LogTimelineView>(TimelineProperty, MarkProperty);
 
     public LogTimelineView()
     {
@@ -39,6 +41,13 @@ public sealed class LogTimelineView : Control
     {
         get => GetValue(TimelineProperty);
         set => SetValue(TimelineProperty, value);
+    }
+
+    /// <summary>A moment to show with a line, such as a deploy.</summary>
+    public DateTime? Mark
+    {
+        get => GetValue(MarkProperty);
+        set => SetValue(MarkProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -168,6 +177,12 @@ public sealed class LogTimelineView : Control
         }
 
         context.FillRectangle(Brush("DividerBrush"), new Rect(0, height, Bounds.Width, 1));
+        if (Mark is { } mark && mark >= buckets[0].Start && mark <= timeline.End)
+        {
+            var x = (mark - buckets[0].Start) / (timeline.End - buckets[0].Start) * Bounds.Width;
+            context.FillRectangle(Brush("AccentTextBrush"), new Rect(Math.Clamp(x - 1, 0, Bounds.Width - 2), 0, 2, height + 4));
+        }
+
         RenderLabels(context, timeline, height + 3, errors, warnings, others);
     }
 

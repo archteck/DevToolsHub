@@ -128,6 +128,44 @@ public sealed record LogEntry
     /// <summary>The message is about a query that EF Core ran.</summary>
     internal bool IsAboutCommand => _text.Bytes(MessageText).IndexOf("DbCommand"u8) >= 0;
 
+    /// <summary>The message is the one of the .NET host when an app has started.</summary>
+    internal bool IsAboutStart => _text.Bytes(MessageText).StartsWith("Application started"u8);
+
+    /// <summary>The event has one of these ids of a request (see <see cref="LogRequests.IdsOf"/>).</summary>
+    internal bool IsOfRequest(IReadOnlySet<string> ids)
+    {
+        var names = _text.Names;
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (LogRequests.IsName(names[i]))
+            {
+                var value = LogRequests.IdIn(_text.Chars(FirstProperty + i));
+                foreach (var id in ids)
+                {
+                    if (value.SequenceEqual(id))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The ids of a request that the event has, with the names of their properties; only these are read.</summary>
+    internal IEnumerable<KeyValuePair<string, string>> RequestIds()
+    {
+        var names = _text.Names;
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (LogRequests.IsName(names[i]) && _text.Read(FirstProperty + i) is var value && LogRequests.IsId(value))
+            {
+                yield return new(names[i], LogRequests.IdIn(value).ToString());
+            }
+        }
+    }
+
     /// <summary>The value of a property, by its exact name.</summary>
     public string? Property(string name)
     {

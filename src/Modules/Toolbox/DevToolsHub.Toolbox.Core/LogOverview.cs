@@ -29,7 +29,7 @@ public sealed record LogDay(DateTime Day, string Name, int Events, int Errors, i
 /// <param name="IsNew">Only on the last day, in a log that has more days.</param>
 public sealed record LogProblem(LogGroup Group, int Days, bool IsNew)
 {
-    public string When => (Group.First.Time, Group.Last.Time) is var (first, last) && first == last ? first : $"{first} → {last}";
+    public string When => Group.When;
 }
 
 /// <summary>What a log says at a glance: how each day went, hour by hour, and which errors it has.</summary>

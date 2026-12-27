@@ -106,6 +106,36 @@ public sealed partial record LogTimeRange(DateTimeOffset? From, DateTimeOffset? 
         return (new(Local(first), Local(after), null, null, Words(start is null ? null : Show(start), end is null ? null : Show(end))), null);
     }
 
+    /// <summary>
+    /// Reads one moment, written like the start of a range. Only a time of day is the last time it was that time in the
+    /// log, and only a date is where that day starts. No moment and no error when it is empty.
+    /// </summary>
+    /// <param name="text">What was typed.</param>
+    /// <param name="newest">The newest event, in local time.</param>
+    /// <param name="timeOnly">The log has times and no dates.</param>
+    /// <param name="now">For "today" and "yesterday".</param>
+    public static (DateTime? Moment, string? Error) ParseMoment(string text, DateTime newest, bool timeOnly, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (!TryPoint(text, newest, now.ToLocalTime().Date, out var point))
+        {
+            return (null, $"Can't read \"{text.Trim()}\" as a time.");
+        }
+
+        if (point is null)
+        {
+            return (null, null);
+        }
+
+        if (timeOnly && point is { Date: not null, IsRelative: false })
+        {
+            return (null, "This log has times and no dates: type only the time.");
+        }
+
+        var clock = point.Clock ?? TimeSpan.Zero;
+        return (point.Date is { } date ? date + clock : clock > newest.TimeOfDay ? newest.Date.AddDays(-1) + clock : newest.Date + clock, null);
+    }
+
     /// <summary>A moment as <see cref="Parse"/> reads it back; without the date for a log that has none.</summary>
     public static string Write(DateTime local, bool timeOnly) =>
         local.ToString((timeOnly ? string.Empty : "yyyy-MM-dd ") + (local.Ticks % TimeSpan.TicksPerSecond == 0 ? "HH:mm:ss" : "HH:mm:ss.fff"), CultureInfo.InvariantCulture);
