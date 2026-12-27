@@ -80,6 +80,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     {
         Levels = [.. Enum.GetValues<LogLevel>().Select(l => new LevelToggle(this, l))];
         var saved = host.Settings.Load(SettingsId, LogViewerJsonContext.Default.LogViewerSettings);
+        _silencesFrom = LeastSilences[0];
         _outputTemplate = _savedTemplate = saved?.OutputTemplate ?? string.Empty;
         _isDescending = saved?.NewestFirst ?? false;
         _saved = saved?.Filters ?? [];
@@ -116,7 +117,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     private IReadOnlyList<LogEntry> _entries = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanShowRequest))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanShowRequest), nameof(Picked))]
     private LogEntry? _selected;
 
     [ObservableProperty]
@@ -316,11 +317,12 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
 
     private void Load(IReadOnlyList<LogEntry> entries, int skipped, string format, string source)
     {
-        _group = null;
-        _scrubber = null;
+        KeepMarks();
+        (_group, _endpoint) = (null, null);
         _dropped = 0;
         _all.Clear();
         _all.AddRange(entries);
+        FindMarks();
         _all.TrimExcess(); // An empty one gives back the room of a big log.
         _limit = LimitFor(_all.Count);
         _skipped = skipped;
@@ -466,6 +468,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
             }
         }
 
+        GrowMarks();
         if (read.Exists(r => r.Update.Change == TailChange.Restarted))
         {
             _limit = LimitFor(_all.Count);
@@ -563,6 +566,10 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         Timeline = null;
         Request = null;
         SelectedStep = null;
+        Endpoints = [];
+        Silences = null;
+        SelectedSilence = null;
+        SetMarks([]);
         Comparison = null;
         WholeTimeline = null;
         Selected = null;
@@ -672,6 +679,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
         When = _range,
         Pattern = _pattern,
         Group = _group?.Key,
+        Endpoint = _endpoint,
     };
 
     private void Show(List<LogEntry> matches)
@@ -703,7 +711,7 @@ public sealed partial class JsonLogsViewModel : SmallToolViewModel, IDisposable,
     {
         var previous = Selected is { } picked && _grown.TryGetValue(picked, out var grown) ? grown : Selected;
         Entries = entries;
-        Selected = previous is not null && entries.Any(e => ReferenceEquals(e, previous)) ? previous : null;
+        Selected = previous is not null && (entries.Any(e => ReferenceEquals(e, previous)) || (IsMarks && Marked.Contains(previous))) ? previous : null;
     }
 
     public string ShownText => HasLog ? $"{_matches.Count:N0} of {_all.Count:N0} shown" : string.Empty;

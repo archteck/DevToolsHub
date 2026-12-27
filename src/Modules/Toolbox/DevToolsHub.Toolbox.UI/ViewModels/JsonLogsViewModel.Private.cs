@@ -65,7 +65,7 @@ public sealed partial class JsonLogsViewModel
         }
 
         _savedWords = words;
-        _scrubber = null;
+        _scrubber = _scrubber is null ? null : new(LogScrubber.SplitWords(value), _scrubber);
         SaveSettings();
         ShowDetails();
     }
@@ -105,6 +105,8 @@ public sealed partial class JsonLogsViewModel
 
         var (scrubber, report) = (Scrubber, new ScrubReport());
         var lines = await Task.Run(() => scrubber.ScrubRaw(entries, report)).ConfigureAwait(true);
-        return (lines, " " + (report.IsEmpty ? NothingPrivate : $"Replaced: {report}. Read it before you share it."));
+        return (lines, PrivateReport(report));
     }
+
+    private static string PrivateReport(ScrubReport report) => " " + (report.IsEmpty ? NothingPrivate : $"Replaced: {report}. Read it before you share it.");
 }

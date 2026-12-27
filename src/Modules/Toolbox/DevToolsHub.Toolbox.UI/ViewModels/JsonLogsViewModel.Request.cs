@@ -14,7 +14,7 @@ public sealed partial class JsonLogsViewModel
 
     /// <summary>The request that takes the place of the list of events; null when none does.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRequest), nameof(IsEventList), nameof(IsDetour), nameof(IsResults), nameof(CanShowRequest), nameof(IsNothingShown))]
+    [NotifyPropertyChangedFor(nameof(IsRequest), nameof(IsEventList), nameof(IsDetour), nameof(IsResults), nameof(IsFilterShown), nameof(CanShowRequest), nameof(IsNothingShown))]
     private LogRequest? _request;
 
     /// <summary>The step of the picked event.</summary>
@@ -32,7 +32,7 @@ public sealed partial class JsonLogsViewModel
     public bool IsResults => !IsDetour;
 
     /// <summary>Also for an event of a log without any id, to say what is missing.</summary>
-    public bool CanShowRequest => !IsRequest && Selected is { } picked && (!HasSameIds || LogRequests.HasId(picked));
+    public bool CanShowRequest => !IsRequest && Selected is { } picked && !_isPickedElsewhere && (!HasSameIds || LogRequests.HasId(picked));
 
     /// <summary>What else the picked event can be followed by: the JobId of a service, the OrderId of an order.</summary>
     [ObservableProperty]
@@ -76,11 +76,13 @@ public sealed partial class JsonLogsViewModel
 
     private void ShowSame(Func<LogRequest?> read)
     {
+        var picked = Selected;
         var from = IsRequest ? _requestFrom : View;
         View = LogView.Events;
         IsAround = false;
         (_readRequest, _requestFrom) = (read, from);
         ReadRequest();
+        Selected ??= Entries.FirstOrDefault(e => ReferenceEquals(e, picked)); // The list dropped it if the filter hid it.
         ShowPicked?.Invoke(this, EventArgs.Empty);
     }
 

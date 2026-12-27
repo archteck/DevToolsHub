@@ -14,8 +14,11 @@ public enum LogView
     Events,
     Repeated,
     Queries,
+    Requests,
+    Silences,
     Overview,
     Deploy,
+    Marks,
 }
 
 /// <summary>A filter to make from the picked event.</summary>
@@ -83,13 +86,13 @@ public sealed partial class JsonLogsViewModel
 
     public bool HasSearchError => SearchError.Length > 0;
 
-    public bool HasGroup => _group is not null;
+    public bool HasGroup => _group is not null || _endpoint is not null;
 
-    public string GroupText => _group is null ? string.Empty : "Like: " + _group.Last.Summary;
+    public string GroupText => _endpoint ?? (_group is null ? string.Empty : "Like: " + _group.Last.Summary);
 
-    public bool HasFilter => Search.Length > 0 || From.Length > 0 || To.Length > 0 || OnlyExceptions || _group is not null || Levels.Any(l => !l.IsChecked);
+    public bool HasFilter => Search.Length > 0 || From.Length > 0 || To.Length > 0 || OnlyExceptions || HasGroup || Levels.Any(l => !l.IsChecked);
 
-    public bool IsNothingShown => HasLog && _matches.Count == 0 && !IsDetour;
+    public bool IsNothingShown => HasLog && _matches.Count == 0 && !IsDetour && !IsMarks;
 
     partial void OnSearchChanged(string value) => ReadSearch();
 
@@ -190,7 +193,7 @@ public sealed partial class JsonLogsViewModel
         (Search, From, To) = (string.Empty, string.Empty, string.Empty);
         UseRegex = false;
         OnlyExceptions = false;
-        _group = null;
+        (_group, _endpoint) = (null, null);
         foreach (var level in Levels)
         {
             level.IsChecked = true;
@@ -200,7 +203,7 @@ public sealed partial class JsonLogsViewModel
     [RelayCommand]
     private void ClearGroup()
     {
-        _group = null;
+        (_group, _endpoint) = (null, null);
         Refilter();
     }
 
@@ -220,20 +223,40 @@ public sealed partial class JsonLogsViewModel
     [NotifyPropertyChangedFor(nameof(CanShowAround), nameof(IsDetour), nameof(IsResults))]
     private bool _isAround;
 
-    public bool CanShowAround => !IsAround && Selected is not null;
+    public bool CanShowAround => !IsAround && Selected is not null && !_isPickedElsewhere;
+
+    /// <summary>The picked event is a marked one of a log that isn't open any more.</summary>
+    private bool _isPickedElsewhere;
+
+    /// <summary>What the list of events has picked. The other views may pick an event that it doesn't have, which it would drop.</summary>
+    public LogEntry? Picked
+    {
+        get => IsEvents ? Selected : null;
+        set
+        {
+            if (IsEvents)
+            {
+                Selected = value;
+            }
+        }
+    }
 
     partial void OnSelectedChanged(LogEntry? value)
     {
         ShowDetails();
+        PickMark();
+        _isPickedElsewhere = PickedMark is not null && !_all.Exists(e => ReferenceEquals(e, value));
         Choices = value is null ? [] : ChoicesOf(value);
-        SameIds = value is null ? [] : SameIdsOf(value);
-        Actions = value is null ? [] : [.. ActionsOf(value), .. Choices];
+        SameIds = value is null || _isPickedElsewhere ? [] : SameIdsOf(value);
+        ShowActions();
         _query = value is null ? null : SqlLog.Of(value);
         OnPropertyChanged(nameof(CanShowAround));
         OnPropertyChanged(nameof(HasPickedException));
         OnPropertyChanged(nameof(HasPickedQuery));
         PickStep();
     }
+
+    private void ShowActions() => Actions = Selected is not { } picked || _isPickedElsewhere ? [] : [.. ActionsOf(picked), .. Choices];
 
     private LoggedQuery? _query;
 
@@ -263,6 +286,7 @@ public sealed partial class JsonLogsViewModel
 
     private IEnumerable<LogChoice> ActionsOf(LogEntry entry)
     {
+        yield return new(IsPickedMarked ? "Remove the mark" : "Mark it", () => ToggleMarkCommand.Execute(null));
         if (LogRequests.HasId(entry))
         {
             yield return new("The whole request", ShowRequest);
@@ -332,14 +356,22 @@ public sealed partial class JsonLogsViewModel
 
     /// <summary>What happened right before and after the picked event, also what the filter hides.</summary>
     [RelayCommand]
-    private void ShowAround()
+    private void ShowAround() => ShowAround(app: null);
+
+    /// <summary>What the list has while it shows what is around an event.</summary>
+    [ObservableProperty]
+    private string _aroundText = string.Empty;
+
+    /// <param name="app">Only its events, when several logs are open (see <see cref="LogFolder.AppInName"/>).</param>
+    private void ShowAround(string? app)
     {
         if (Selected is not { } picked)
         {
             return;
         }
 
-        var ordered = LogOrder.Sort(_all, LogSort.Time, descending: false);
+        var files = app is null ? null : _all.Select(e => e.File).OfType<string>().Distinct(StringComparer.Ordinal).Where(f => LogFolder.AppInName(f).Equals(app, StringComparison.OrdinalIgnoreCase)).ToHashSet(StringComparer.Ordinal);
+        var ordered = LogOrder.Sort(files is null ? _all : _all.FindAll(e => e.File is { } file && files.Contains(file)), LogSort.Time, descending: false);
         var at = 0;
         while (at < ordered.Count && !ReferenceEquals(ordered[at], picked))
         {
@@ -351,6 +383,8 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
+        AroundText = app is null ? "Everything around the picked event, whatever the filter" : $"Around the picked event, only {app}";
+        _aroundFrom = IsRequest ? _requestFrom : View;
         View = LogView.Events;
         Request = null;
         IsAround = true;
@@ -361,8 +395,11 @@ public sealed partial class JsonLogsViewModel
         }
 
         SetEntries(around);
+        Selected = picked; // The list drops one that the filter hid, before it has the events around it.
         ShowPicked?.Invoke(this, EventArgs.Empty);
     }
+
+    private LogView _aroundFrom;
 
     /// <summary>The list is another one: the view scrolls to the picked event, or to the first.</summary>
     public event EventHandler? ShowPicked;
@@ -370,13 +407,10 @@ public sealed partial class JsonLogsViewModel
     [RelayCommand]
     private void LeaveAround()
     {
+        var from = IsRequest ? _requestFrom : _aroundFrom;
         IsAround = false;
-        if (IsRequest)
-        {
-            Request = null;
-            View = _requestFrom;
-        }
-
+        Request = null;
+        View = from;
         Arrange();
         ShowPicked?.Invoke(this, EventArgs.Empty);
     }
@@ -465,7 +499,7 @@ public sealed partial class JsonLogsViewModel
     // ------------------------------------------------------------ the views
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsOverview), nameof(IsDeploy), nameof(IsList), nameof(IsEventList), nameof(HasWhenNote))]
+    [NotifyPropertyChangedFor(nameof(IsEvents), nameof(IsRepeated), nameof(IsQueries), nameof(IsRequests), nameof(IsSilences), nameof(IsOverview), nameof(IsDeploy), nameof(IsMarks), nameof(IsList), nameof(HasEventPane), nameof(IsFilterShown), nameof(IsEventList), nameof(HasWhenNote), nameof(IsNothingShown), nameof(Picked))]
     private LogView _view;
 
     [ObservableProperty]
@@ -521,6 +555,24 @@ public sealed partial class JsonLogsViewModel
         set => Choose(value, LogView.Queries);
     }
 
+    public bool IsRequests
+    {
+        get => View == LogView.Requests;
+        set => Choose(value, LogView.Requests);
+    }
+
+    public bool IsSilences
+    {
+        get => View == LogView.Silences;
+        set => Choose(value, LogView.Silences);
+    }
+
+    public bool IsMarks
+    {
+        get => View == LogView.Marks;
+        set => Choose(value, LogView.Marks);
+    }
+
     public bool IsOverview
     {
         get => View == LogView.Overview;
@@ -534,7 +586,13 @@ public sealed partial class JsonLogsViewModel
     }
 
     /// <summary>One of the views with the events in it, which the filter is for.</summary>
-    public bool IsList => View is not (LogView.Overview or LogView.Deploy);
+    public bool IsList => View is not (LogView.Overview or LogView.Deploy or LogView.Silences or LogView.Marks);
+
+    /// <summary>One of the views with the picked event at its side.</summary>
+    public bool HasEventPane => IsList || IsMarks;
+
+    /// <summary>The chart and the counts of what the filter lets through.</summary>
+    public bool IsFilterShown => IsList && !IsRequest;
 
     public bool HasProblems => Overview is { Problems.Count: > 0 };
 
@@ -585,6 +643,18 @@ public sealed partial class JsonLogsViewModel
         {
             ShowDeploy();
         }
+        else if (View == LogView.Requests)
+        {
+            ShowEndpoints(LogEndpoints.Of(_matches));
+        }
+        else if (View == LogView.Silences)
+        {
+            ShowSilences();
+        }
+        else if (View == LogView.Marks)
+        {
+            PickMark();
+        }
     }
 
     partial void OnSelectedGroupChanged(LogGroup? value)
@@ -604,7 +674,7 @@ public sealed partial class JsonLogsViewModel
         }
 
         View = LogView.Events;
-        _group = group;
+        (_group, _endpoint) = (group, null);
         Refilter();
     }
 
@@ -881,6 +951,9 @@ public sealed partial class JsonLogsViewModel
 
     // ------------------------------------------------------------ out
 
+    private bool IsOpenLog(string path) =>
+        _logs.Select(l => l.Path).Concat(_files.Select(f => f.Path)).Any(f => Path.GetFullPath(f).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Saves the events the list shows, as the log has them.</summary>
     [RelayCommand]
     private async Task SaveShownAsync()
@@ -891,8 +964,7 @@ public sealed partial class JsonLogsViewModel
             return;
         }
 
-        var open = _logs.Select(l => l.Path).Concat(_files.Select(f => f.Path));
-        if (open.Any(f => Path.GetFullPath(f).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)))
+        if (IsOpenLog(path))
         {
             Host.Notifier.ShowError("That is the log that is open: pick another name, so it isn't lost.");
             return;
