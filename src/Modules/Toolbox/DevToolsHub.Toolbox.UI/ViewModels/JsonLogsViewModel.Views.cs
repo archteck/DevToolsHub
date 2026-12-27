@@ -224,7 +224,7 @@ public sealed partial class JsonLogsViewModel
 
     partial void OnSelectedChanged(LogEntry? value)
     {
-        Details = value is null ? string.Empty : JsonLogs.Details(value);
+        ShowDetails();
         Choices = value is null ? [] : ChoicesOf(value);
         SameIds = value is null ? [] : SameIdsOf(value);
         Actions = value is null ? [] : [.. ActionsOf(value), .. Choices];
@@ -458,6 +458,8 @@ public sealed partial class JsonLogsViewModel
         OutputTemplate = _savedTemplate,
         NewestFirst = SortBy == LogSort.Time && IsDescending,
         Filters = [.. _saved],
+        HidePrivate = HidePrivate,
+        PrivateWords = _savedWords,
     }, LogViewerJsonContext.Default.LogViewerSettings);
 
     // ------------------------------------------------------------ the views
@@ -898,9 +900,9 @@ public sealed partial class JsonLogsViewModel
 
         try
         {
-            var entries = Entries;
-            await File.WriteAllLinesAsync(path, entries.Select(e => e.Raw), new UTF8Encoding(false)).ConfigureAwait(true);
-            Host.Notifier.ShowInfo($"Saved {entries.Count:N0} events to {path}.");
+            var (lines, note) = await ReadShownAsync().ConfigureAwait(true);
+            await File.WriteAllLinesAsync(path, lines, new UTF8Encoding(false)).ConfigureAwait(true);
+            Host.Notifier.ShowInfo($"Saved {lines.Count:N0} events to {path}.{note}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
