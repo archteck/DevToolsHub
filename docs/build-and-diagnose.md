@@ -119,6 +119,20 @@ It goes by the names of the properties and the shape of the values, so it is a g
 
 ![The queries of a log: the slowest, and one that ran 24 times in a second](images/log-queries.png)
 
+**Requests** counts together the requests to each endpoint (`GET /api/orders/{id}`), for the time and the filters you picked: how many, how long they took on average, the slowest one, and how many were answered with a 5xx. Click a title to order by it, and pick a row for its slowest request; from there, **The whole request** shows where its time went, and **Show these requests** lists them all. It reads the event that Serilog's `app.UseSerilogRequestLogging()` writes for each request, or the one of ASP.NET Core itself (`Information`, from `Microsoft.AspNetCore.Hosting.Diagnostics`); with both, each request counts once. Numbers and GUIDs in a path are taken as ids, but a name in it (`/books/dune`) makes an endpoint of its own. WebSockets, such as the ones of Blazor Server, count but have no time: they are open for as long as the page is.
+
+![The endpoints of an API: the slowest on average, and how many requests failed](images/log-requests.png)
+
+**Silences** shows when an app stopped writing, and when it started again. It is made for Windows services, which can stop without an error: **Went down** is an app that started again and never said that it was stopping (a crash, a killed process); **Restarted** is one that did say it; **Silent** is one that wrote nothing for a while and then went on; and **Nothing since** is one whose log ends while the others that are open go on. Click what it said last to see what came right before and after, of that app alone. **Longer than usual** goes by the pace of each log; pick a length to choose it yourself. If the log has other days, it says how much the app usually writes at that time, so a quiet night isn't taken for a problem.
+
+It knows that an app started or is stopping from what the .NET host writes (`Application started`, `Application is shutting down`), or from messages like `Service started`. If your log has neither, the silences are still there, but not why. A service that had nothing to do and one that was stuck look the same: one line now and then that says it is alive tells them apart.
+
+![A Windows service that went down for almost two hours](images/log-silences.png)
+
+**Marked.** While you look for what happened, mark the events that matter (**Mark**, or **Ctrl+M**) and write a note on each. **Marked** has them in order, with the time between them, and **Copy all** copies them with your notes as text for a work item, or as Markdown in **More**. With **Replace private data**, the notes go without it too. The marks stay when you pick other days or open another log, but only in memory: copy or save them before you close the app.
+
+![The marked events, with notes, ready to copy](images/log-marked.png)
+
 **A log for each day.** **Open folder...**, or a folder dropped on the window, reads the files of a folder where an app writes a new log every day (`app-20261223.log`) as one log, by the date in their names, or the one they were written if there is none. It starts with the last 3 days; pick today, 7 or 30 days, or a single day, and if you type a date that wasn't read it offers to read it. **Overview** has each day hour by hour, and every different error with how often and when it happened, and which ones only appeared on the last day. A click on a day, an hour or an error shows its events. **Open...** also takes several files, to read the logs of two apps as one.
 
 ![Three days of logs: errors by hour, and the one that is new](images/log-overview.png)

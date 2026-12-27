@@ -131,6 +131,20 @@ public sealed record LogEntry
     /// <summary>The message is the one of the .NET host when an app has started.</summary>
     internal bool IsAboutStart => _text.Bytes(MessageText).StartsWith("Application started"u8);
 
+    /// <summary>The message is the one of the .NET host when an app is told to stop.</summary>
+    internal bool IsAboutStop => _text.Bytes(MessageText).StartsWith("Application is shutting down"u8);
+
+    /// <summary>The message is one short line with this in it: worth a closer look.</summary>
+    internal bool IsShort(ReadOnlySpan<byte> with) => _text.Bytes(MessageText) is { Length: <= 120 } message && message.IndexOf(with) >= 0;
+
+    /// <summary>The event may be the one that says how a request ended: worth a closer look.</summary>
+    internal bool MayEndRequest =>
+        _text.Bytes(MessageText) is var message && (message.StartsWith("Request finished"u8) || message.IndexOf(" responded "u8) >= 0
+            || (Array.IndexOf(_text.Names, "StatusCode") >= 0 && (Array.IndexOf(_text.Names, "Elapsed") >= 0 || Array.IndexOf(_text.Names, "ElapsedMilliseconds") >= 0)));
+
+    /// <summary>The same event with its texts on their own: it no longer keeps those of the rest of its log in memory.</summary>
+    public LogEntry Alone() => new(this, LogPack.Write(null, Raw, Message, Exception, Properties));
+
     /// <summary>The event has one of these ids of a request (see <see cref="LogRequests.IdsOf"/>).</summary>
     internal bool IsOfRequest(IReadOnlySet<string> ids)
     {

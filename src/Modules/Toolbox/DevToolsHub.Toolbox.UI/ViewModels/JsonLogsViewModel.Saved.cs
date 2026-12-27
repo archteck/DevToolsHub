@@ -125,7 +125,7 @@ public sealed partial class JsonLogsViewModel
         var hidden = filter.HiddenLevels.Split(',');
         Change(() =>
         {
-            _group = null;
+            (_group, _endpoint) = (null, null);
             (Search, UseRegex, OnlyExceptions, From, To) = (filter.Search, filter.UseRegex, filter.OnlyExceptions, filter.From, filter.To);
             foreach (var level in Levels)
             {
@@ -168,7 +168,7 @@ public sealed partial class JsonLogsViewModel
             : string.Empty;
 
         // This runs at every change of the filter and, following a log, at every read of it.
-        var active = _group is null ? _saved.Find(f => f with { Name = string.Empty } == now) : null;
+        var active = !HasGroup ? _saved.Find(f => f with { Name = string.Empty } == now) : null;
         if (SavedFilters.Count != _saved.Count || SavedFilters.Any(i => i.IsActive != (i.Filter == active)) || SavedFilters.Where((item, i) => item.Filter != _saved[i]).Any())
         {
             SavedFilters = [.. _saved.Select(f => new SavedLogFilterItem(f, f == active))];

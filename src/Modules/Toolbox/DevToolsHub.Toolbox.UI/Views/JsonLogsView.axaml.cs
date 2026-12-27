@@ -14,12 +14,26 @@ public partial class JsonLogsView : UserControl
     /// <summary>The saved filter in use stands out.</summary>
     public static readonly IValueConverter ActiveWeight = new FuncValueConverter<bool, FontWeight>(active => active ? FontWeight.SemiBold : FontWeight.Normal);
 
+    /// <summary>Is the event one of the marked ones?</summary>
+    public static readonly IMultiValueConverter IsMarked = new FuncMultiValueConverter<object?, bool>(
+        values => values.ToList() is [LogEntry entry, IReadOnlySet<LogEntry> marked] && marked.Contains(entry));
+
+    private const int RowsAfter = 5;
+
     private JsonLogsViewModel? _vm;
 
     public JsonLogsView()
     {
         InitializeComponent();
         Chart.Picked += (_, range) => _vm?.ShowBetween(range.Start, range.End);
+        SilenceChart.Picked += (_, range) =>
+        {
+            if (_vm is not null)
+            {
+                _vm.View = LogView.Events;
+                _vm.ShowBetween(range.Start, range.End);
+            }
+        };
         DeployChart.Picked += (_, range) => _vm?.DeployWasAt(range.Start);
     }
 
@@ -83,6 +97,18 @@ public partial class JsonLogsView : UserControl
         }
         else if (_vm?.Selected is { } picked)
         {
+            if (_vm.IsAround)
+            {
+                // What came next has to be seen too: after a silence, it is all there is to see.
+                var at = 0;
+                while (at < _vm.Entries.Count && !ReferenceEquals(_vm.Entries[at], picked))
+                {
+                    at++;
+                }
+
+                EntryList.ScrollIntoView(Math.Min(at + RowsAfter, _vm.Entries.Count - 1));
+            }
+
             EntryList.ScrollIntoView(picked);
         }
         else if (_vm is { Entries.Count: > 0 })

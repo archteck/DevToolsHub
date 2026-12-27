@@ -22,6 +22,9 @@ public sealed record LogFilter(IReadOnlySet<LogLevel> Levels, string Text = "", 
 
     /// <summary>Only the events of this group (see <see cref="LogGroups.KeyOf"/>).</summary>
     public string? Group { get; init; }
+
+    /// <summary>Only the requests of this endpoint (see <see cref="LoggedRequest.Endpoint"/>).</summary>
+    public string? Endpoint { get; init; }
 }
 
 /// <summary>
@@ -439,7 +442,8 @@ public static partial class JsonLogs
             }
         }
 
-        return filter.Group is null || filter.Group == LogGroups.KeyOf(entry);
+        return (filter.Group is null || filter.Group == LogGroups.KeyOf(entry))
+            && (filter.Endpoint is null || filter.Endpoint.Equals(LogEndpoints.Read(entry)?.Endpoint, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Could the word be part of a time, such as 14:30 or 2026-12-23? Only then are the times written out to look.</summary>

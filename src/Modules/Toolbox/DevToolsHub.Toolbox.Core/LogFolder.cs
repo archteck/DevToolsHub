@@ -47,6 +47,22 @@ public static partial class LogFolder
         return null;
     }
 
+    /// <summary>What the files of one app have in common: "orders" in orders-20261223.log and orders-20261224_001.log.</summary>
+    public static string AppInName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var stem = Path.ChangeExtension(name, null);
+        var app = DayInName(stem) is null ? Part().Replace(stem, string.Empty) : DayAndPart().Replace(stem, string.Empty).Trim('-', '_', '.', ' ');
+        return app.Length == 0 ? stem : app;
+    }
+
+    [GeneratedRegex(@"(?<!\d)20\d{2}(?<s>[-_.]?)\d{2}\k<s>\d{2}(?:\d{2}){0,3}(?!\d)(?:[-_.]\d{1,3}$)?")]
+    private static partial Regex DayAndPart();
+
+    // Serilog's second file when the first got too big.
+    [GeneratedRegex(@"_\d{3}$")]
+    private static partial Regex Part();
+
     [GeneratedRegex(@"(?<!\d)(?<y>20\d{2})(?<s>[-_.]?)(?<m>\d{2})\k<s>(?<d>\d{2})(?:\d{2}){0,3}(?!\d)")]
     private static partial Regex Day();
 }

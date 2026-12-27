@@ -127,6 +127,20 @@ public sealed partial class LogScrubber
     public LogScrubber(IEnumerable<string>? words = null) =>
         _words = [.. (words ?? []).Select(w => w.Trim()).Where(w => w.Length > 1).Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(w => w.Length)];
 
+    /// <summary>With other words, and everything that <paramref name="known"/> learned: its logs may no longer be open.</summary>
+    public LogScrubber(IEnumerable<string>? words, LogScrubber known)
+        : this(words)
+    {
+        ArgumentNullException.ThrowIfNull(known);
+        lock (known._lock)
+        {
+            // The name of a property may be in a made-up one, and be one of the words now.
+            _fakes = new(known._fakes.Where(f => !Array.Exists(_words, w => f.Value.Fake.Contains(w, StringComparison.OrdinalIgnoreCase))), known._fakes.Comparer);
+            _counters = new(known._counters, known._counters.Comparer);
+            _learned = new(known._learned, known._learned.Comparer);
+        }
+    }
+
     /// <summary>"Contoso, Project X" typed in one line.</summary>
     public static IReadOnlyList<string> SplitWords(string text)
     {

@@ -8,6 +8,7 @@
              x:Name="Root"
              x:DataType="vm:JsonLogsViewModel">
     <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+M" Command="{Binding ToggleMarkCommand}" />
         <KeyBinding Gesture="F8" Command="{Binding NextErrorCommand}" />
         <KeyBinding Gesture="Shift+F8" Command="{Binding PreviousErrorCommand}" />
     </UserControl.KeyBindings>
@@ -78,7 +79,7 @@
                     <CheckBox Grid.Column="3" Margin="10,0,0,0" IsChecked="{Binding OnlyExceptions}" IsEnabled="{Binding IsList}">With exception</CheckBox>
                 </Grid>
                 <TextBlock Classes="Hint" Text="{Binding SearchError}" IsVisible="{Binding HasSearchError}" Foreground="{DynamicResource BadBrush}" TextWrapping="Wrap" />
-                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasLog}">
+                <Grid IsVisible="{Binding HasLog}">
                     <Grid IsEnabled="{Binding IsList}" ColumnSpacing="6">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -152,14 +153,17 @@
                             </DropDownButton.Flyout>
                         </DropDownButton>
                     </Grid>
-                    <StackPanel Grid.Column="1" Classes="Segments" Margin="10,0,0,0">
-                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsEvents}">Events</RadioButton>
-                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsRepeated}" ToolTip.Tip="Messages that only differ in numbers and ids, counted together">Repeated</RadioButton>
-                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsQueries}" ToolTip.Tip="The queries EF Core ran in the time you picked: the slowest, and the same one again and again">Queries</RadioButton>
-                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsOverview}" ToolTip.Tip="How each day and hour went, and which errors the whole log has">Overview</RadioButton>
-                        <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsDeploy}" ToolTip.Tip="The errors before and after a deploy: which are new, which are gone and which come more often">Deploy</RadioButton>
-                    </StackPanel>
                 </Grid>
+                <StackPanel Classes="Segments" IsVisible="{Binding HasLog}" HorizontalAlignment="Left">
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsEvents}">Events</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsRepeated}" ToolTip.Tip="Messages that only differ in numbers and ids, counted together">Repeated</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsQueries}" ToolTip.Tip="The queries EF Core ran in the time you picked: the slowest, and the same one again and again">Queries</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsRequests}" ToolTip.Tip="The requests to each endpoint in the time you picked: how many, how long they took and how many failed">Requests</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsOverview}" ToolTip.Tip="How each day and hour went, and which errors the whole log has">Overview</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsDeploy}" ToolTip.Tip="The errors before and after a deploy: which are new, which are gone and which come more often">Deploy</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsSilences}" ToolTip.Tip="When the app stopped writing, and when it started again">Silences</RadioButton>
+                    <RadioButton Classes="Seg" GroupName="LogView" IsChecked="{Binding IsMarks}" Content="{Binding MarksTitle}" ToolTip.Tip="The events you marked, with your notes, to copy to a work item" />
+                </StackPanel>
                 <Panel IsVisible="{Binding HasWhenNote}">
                     <TextBlock Classes="Hint" IsVisible="{Binding !HasMissingDays}" Classes.Wrong="{Binding IsWhenWrong}" Text="{Binding WhenNote}" VerticalAlignment="Center" TextWrapping="Wrap">
                         <TextBlock.Styles>
@@ -192,20 +196,36 @@
             </Border>
 
             <Panel IsVisible="{Binding HasLog}">
-                <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding IsList}">
+                <Grid ColumnDefinitions="3*,12,2*" IsVisible="{Binding HasEventPane}">
                     <hub:PaneSplitter Grid.Column="1" Key="JsonLogs" ResizeDirection="Columns" Background="Transparent" />
                     <Border Classes="Card" Padding="8">
                         <DockPanel>
-                            <Panel DockPanel.Dock="Top" IsVisible="{Binding !IsRequest}">
+                            <Panel DockPanel.Dock="Top" IsVisible="{Binding IsFilterShown}">
                                 <views:LogTimelineView x:Name="Chart" Height="64" Margin="6,2,6,8" Timeline="{Binding Timeline}"
                                                        IsVisible="{Binding Timeline, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             </Panel>
-                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="6,0,6,8">
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="6,4,6,8" IsVisible="{Binding IsMarks}">
+                                <TextBlock Classes="Hint" Text="{Binding MarksText}" TextWrapping="Wrap" IsVisible="{Binding HasMarks}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="10,0,0,0" IsVisible="{Binding HasMarks}" VerticalAlignment="Center">
+                                    <Button Classes="Small" Command="{Binding CopyMarksCommand}" ToolTip.Tip="All of them in order, with your notes, as text for a work item or an email. With Replace private data, without it">Copy all</Button>
+                                    <DropDownButton Content="More" FontSize="12" Padding="10,4">
+                                        <DropDownButton.Flyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="Copy as Markdown" Command="{Binding CopyMarksAsMarkdownCommand}" />
+                                                <MenuItem Header="Save..." Command="{Binding SaveMarksCommand}" />
+                                                <Separator />
+                                                <MenuItem Header="Remove all the marks..." Command="{Binding ClearMarksCommand}" />
+                                            </MenuFlyout>
+                                        </DropDownButton.Flyout>
+                                    </DropDownButton>
+                                </StackPanel>
+                            </Grid>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="6,0,6,8" IsVisible="{Binding !IsMarks}">
                                 <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsResults}">
                                     <TextBlock Classes="Hint" Text="{Binding ShownText}" VerticalAlignment="Center" />
                                     <Button Classes="Small" IsVisible="{Binding HasFilter}" Command="{Binding ClearFiltersCommand}">Clear filters</Button>
                                 </StackPanel>
-                                <TextBlock Classes="Hint" Text="Everything around the picked event, whatever the filter" IsVisible="{Binding IsAround}" VerticalAlignment="Center"
+                                <TextBlock Classes="Hint" Text="{Binding AroundText}" IsVisible="{Binding IsAround}" VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
                                 <StackPanel IsVisible="{Binding IsRequest}" Spacing="2" Margin="0,0,10,0">
                                     <TextBlock FontWeight="SemiBold" Text="{Binding Request.Title}" TextTrimming="CharacterEllipsis" />
@@ -247,7 +267,17 @@
                                                     </Border>
                                                     <TextBlock Grid.Column="4" Classes="Hint" FontSize="11" Text="{Binding Entry.ShortCategory}" ToolTip.Tip="{Binding Entry.Category}"
                                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="5" FontSize="12" Text="{Binding Entry.Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <DockPanel Grid.Column="5">
+                                                        <TextBlock Text="★" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="Marked">
+                                                            <TextBlock.IsVisible>
+                                                                <MultiBinding Converter="{x:Static views:JsonLogsView.IsMarked}">
+                                                                    <Binding Path="Entry" />
+                                                                    <Binding Path="#Root.((vm:JsonLogsViewModel)DataContext).Marked" />
+                                                                </MultiBinding>
+                                                            </TextBlock.IsVisible>
+                                                        </TextBlock>
+                                                        <TextBlock FontSize="12" Text="{Binding Entry.Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </DockPanel>
                                                 </hub:TableRow>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -268,7 +298,7 @@
                                     </hub:TableHeader>
                                     <!-- The view scrolls by itself (ShowPicked): left to the list, a picked event far down is looked for while the events change, and a
                                          row is made for each one before it. -->
-                                    <ListBox x:Name="EntryList" Classes="Plain" AutoScrollToSelectedItem="False" ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}">
+                                    <ListBox x:Name="EntryList" Classes="Plain" AutoScrollToSelectedItem="False" ItemsSource="{Binding Entries}" SelectedItem="{Binding Picked}">
                                         <ListBox.ContextFlyout>
                                             <MenuFlyout ItemsSource="{Binding Actions}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
                                         </ListBox.ContextFlyout>
@@ -281,7 +311,17 @@
                                                     </Border>
                                                     <TextBlock Grid.Column="2" Classes="Hint" FontSize="11" Text="{Binding ShortCategory}" ToolTip.Tip="{Binding Category}"
                                                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                    <TextBlock Grid.Column="3" FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <DockPanel Grid.Column="3">
+                                                        <TextBlock Text="★" FontSize="12" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,6,0" VerticalAlignment="Center" AutomationProperties.Name="Marked">
+                                                            <TextBlock.IsVisible>
+                                                                <MultiBinding Converter="{x:Static views:JsonLogsView.IsMarked}">
+                                                                    <Binding Path="." />
+                                                                    <Binding Path="#Root.((vm:JsonLogsViewModel)DataContext).Marked" />
+                                                                </MultiBinding>
+                                                            </TextBlock.IsVisible>
+                                                        </TextBlock>
+                                                        <TextBlock FontSize="12" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </DockPanel>
                                                 </hub:TableRow>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -345,6 +385,73 @@
                                     <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasQueries}"
                                                     Text="No EF Core queries in these events. EF Core logs them as Information, from Microsoft.EntityFrameworkCore.Database.Command: check the level of that source in the app's appsettings, and the filters above." />
                                 </Panel>
+                                <Panel IsVisible="{Binding IsRequests}">
+                                    <DockPanel IsVisible="{Binding HasEndpoints}">
+                                        <TextBlock DockPanel.Dock="Top" Classes="Hint" Text="{Binding EndpointsText}" Margin="6,0,6,6" TextTrimming="CharacterEllipsis" />
+                                        <hub:TableHeader DockPanel.Dock="Top" Key="JsonLogsEndpoints" Columns="auto:70-110,auto:80-130,auto:80-130,auto:50-90,*:200" List="{Binding #EndpointList}" Margin="0,2,0,6">
+                                            <Button Classes="Subtle Order" Command="{Binding SortEndpointsCommand}" CommandParameter="{x:Static core:EndpointSort.Count}" ToolTip.Tip="How many requests; the most first">
+                                                <TextBlock Classes="Section" Text="{Binding CountTitle}" />
+                                            </Button>
+                                            <Button Grid.Column="1" Classes="Subtle Order" Command="{Binding SortEndpointsCommand}" CommandParameter="{x:Static core:EndpointSort.Average}" ToolTip.Tip="How long they take on average; the slowest first">
+                                                <TextBlock Classes="Section" Text="{Binding AverageTitle}" />
+                                            </Button>
+                                            <Button Grid.Column="2" Classes="Subtle Order" Command="{Binding SortEndpointsCommand}" CommandParameter="{x:Static core:EndpointSort.Slowest}" ToolTip.Tip="How long the slowest one took; pick a row to see it">
+                                                <TextBlock Classes="Section" Text="{Binding SlowestTitle}" />
+                                            </Button>
+                                            <Button Grid.Column="3" Classes="Subtle Order" Command="{Binding SortEndpointsCommand}" CommandParameter="{x:Static core:EndpointSort.Failed}" ToolTip.Tip="How many were answered with 500 or another 5xx; the most first">
+                                                <TextBlock Classes="Section" Text="{Binding FailedTitle}" />
+                                            </Button>
+                                            <TextBlock Grid.Column="4" Classes="Section" Text="ENDPOINT" />
+                                        </hub:TableHeader>
+                                        <ListBox x:Name="EndpointList" Classes="Plain" AutoScrollToSelectedItem="False" ItemsSource="{Binding Endpoints}" SelectedItem="{Binding SelectedEndpoint}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="core:EndpointGroup">
+                                                    <hub:TableRow>
+                                                        <TextBlock Classes="Mono" FontSize="12" Text="{Binding CountText}" ToolTip.Tip="{Binding Statuses}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding AverageText}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding SlowestText}" VerticalAlignment="Center" />
+                                                        <Border Grid.Column="3" Classes="Pill bad" IsVisible="{Binding HasFailed}" HorizontalAlignment="Left" Padding="5,1" VerticalAlignment="Center" ToolTip.Tip="{Binding Statuses}">
+                                                            <TextBlock Text="{Binding FailedText}" FontSize="10" />
+                                                        </Border>
+                                                        <TextBlock Grid.Column="4" Classes="Mono" FontSize="12" Text="{Binding Endpoint}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </hub:TableRow>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasEndpoints}"
+                                                    Text="No request that ended in these events. With Serilog, app.UseSerilogRequestLogging() writes one event for each; without it, ASP.NET Core writes them as Information, from Microsoft.AspNetCore.Hosting.Diagnostics. Check the level of that source in the app's appsettings, and the filters above." />
+                                </Panel>
+                                <Panel IsVisible="{Binding IsMarks}">
+                                    <DockPanel IsVisible="{Binding HasMarks}">
+                                        <hub:TableHeader DockPanel.Dock="Top" Key="JsonLogsMarks" Columns="auto:90-200,auto:58-80,*:220" List="{Binding #MarkList}" Margin="0,2,0,6">
+                                            <TextBlock Classes="Section" Text="TIME" />
+                                            <TextBlock Grid.Column="1" Classes="Section" Text="LEVEL" />
+                                            <TextBlock Grid.Column="2" Classes="Section" Text="MESSAGE AND NOTE" />
+                                        </hub:TableHeader>
+                                        <ListBox x:Name="MarkList" Classes="Plain" AutoScrollToSelectedItem="False" ItemsSource="{Binding Marks}" SelectedItem="{Binding SelectedMark}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:LogMark">
+                                                    <hub:TableRow>
+                                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                            <TextBlock Classes="Mono" FontSize="11" Text="{Binding Entry.Time}" />
+                                                            <TextBlock Classes="Hint" FontSize="11" Text="{Binding WaitText}" IsVisible="{Binding WaitText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="Since the marked event before" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="1" Classes="Pill" Classes.bad="{Binding Entry.IsBad}" Classes.warn="{Binding Entry.IsWarning}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="4,1">
+                                                            <TextBlock Text="{Binding Entry.LevelText}" FontSize="10" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                                                            <TextBlock FontSize="12" Text="{Binding Entry.Summary}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock FontSize="12" Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="{DynamicResource AccentTextBrush}" TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </hub:TableRow>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                    <hub:EmptyState Classes="Pane" IsVisible="{Binding !HasMarks}"
+                                                    Text="Nothing marked yet. While you look for what happened, pick an event and press Mark (Ctrl+M), and write what it tells you. Here they are in order, to copy to a work item." />
+                                </Panel>
                                 <hub:EmptyState Classes="Pane" IsVisible="{Binding IsNothingShown}" Text="No event fits the filters.">
                                     <Button Classes="Small" Command="{Binding ClearFiltersCommand}">Clear filters</Button>
                                 </hub:EmptyState>
@@ -386,7 +493,13 @@
                                 </WrapPanel>
                                 <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding PrivateNote}" IsVisible="{Binding HasPrivateNote}" />
                             </StackPanel>
+                            <TextBox DockPanel.Dock="Top" Text="{Binding PickedMark.Note}" IsVisible="{Binding IsPickedMarked}" PlaceholderText="Your note about this event" AutomationProperties.Name="Your note about this event"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="110" Margin="0,0,0,8" />
                             <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding HasSelection}" Margin="0,0,0,2">
+                                <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ToggleMarkCommand}" Content="{Binding MarkText}"
+                                        ToolTip.Tip="Keep this event, with a note, in Marked (Ctrl+M). Again takes the mark away" />
+                                <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowEndpointCommand}" CommandParameter="{Binding SelectedEndpoint}" IsVisible="{Binding IsRequests}"
+                                        ToolTip.Tip="The list with only the requests to this endpoint">Show these requests</Button>
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowGroupCommand}" CommandParameter="{Binding SelectedGroup}" IsVisible="{Binding IsRepeated}"
                                         ToolTip.Tip="The list with only the events counted here">Show these events</Button>
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding OpenExceptionCommand}" IsVisible="{Binding HasPickedException}"
@@ -403,7 +516,7 @@
                                 </DropDownButton>
                                 <Button Classes="Small" Margin="0,0,6,6" Command="{Binding ShowAroundCommand}" IsVisible="{Binding CanShowAround}"
                                         ToolTip.Tip="The 100 events before and after this one, also those the filters hide">What happened around it</Button>
-                                <DropDownButton Content="Filter by..." FontSize="12" Padding="10,4" Margin="0,0,6,6"
+                                <DropDownButton Content="Filter by..." IsVisible="{Binding IsList}" FontSize="12" Padding="10,4" Margin="0,0,6,6"
                                                 ToolTip.Tip="Its time, level, source or a property. Also with the right button in the list">
                                     <DropDownButton.Flyout>
                                         <MenuFlyout ItemsSource="{Binding Choices}" ItemContainerTheme="{StaticResource LogChoiceItem}" />
@@ -488,6 +601,53 @@
                                                 <TextBlock FontSize="12" Text="{Binding Group.Last.Summary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentTextBrush}" />
                                             </Button>
                                             <TextBlock Grid.Column="5" Classes="Mono" FontSize="11" Text="{Binding When}" VerticalAlignment="Center" />
+                                        </hub:TableRow>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <Grid RowDefinitions="Auto,12,*" IsVisible="{Binding IsSilences}">
+                    <Border Classes="Card" Padding="14,12">
+                        <StackPanel Spacing="10">
+                            <WrapPanel>
+                                <TextBlock Classes="Label" Text="Silences" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <ComboBox ItemsSource="{Binding LeastSilences}" SelectedItem="{Binding SilencesFrom}" MinWidth="180" Margin="0,0,10,0" AutomationProperties.Name="The shortest silence to show"
+                                          ToolTip.Tip="The shortest silence to show. The times the app started again are always here" />
+                                <TextBlock Classes="Hint" Text="{Binding SilencesHint}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </WrapPanel>
+                            <views:LogTimelineView x:Name="SilenceChart" Height="72" Timeline="{Binding WholeTimeline}" Mark="{Binding SilenceMark}"
+                                                   IsVisible="{Binding WholeTimeline, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="Hint" TextWrapping="Wrap" Text="{Binding SilencesText}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="2" Classes="Card" Padding="8" IsVisible="{Binding HasSilences}">
+                        <DockPanel>
+                            <hub:TableHeader DockPanel.Dock="Top" Key="JsonLogsSilences" Columns="auto:100-130,auto:140-180,auto:90-130,auto:50-200,*:240,auto:120-300" List="{Binding #SilenceList}" Margin="0,2,0,6">
+                                <TextBlock Classes="Section" Text="WHAT" />
+                                <TextBlock Grid.Column="1" Classes="Section" Text="FROM" />
+                                <TextBlock Grid.Column="2" Classes="Section" Text="FOR" />
+                                <TextBlock Grid.Column="3" Classes="Section" Text="LOG" />
+                                <TextBlock Grid.Column="4" Classes="Section" Text="LAST THING IT SAID" />
+                                <TextBlock Grid.Column="5" Classes="Section" Text="NOTE" />
+                            </hub:TableHeader>
+                            <ListBox x:Name="SilenceList" Classes="Plain" ItemsSource="{Binding Silences.Items}" SelectedItem="{Binding SelectedSilence}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="core:LogSilence">
+                                        <hub:TableRow>
+                                            <Border Classes="Pill" Classes.bad="{Binding IsBad}" Classes.warn="{Binding IsWarning}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="5,1" ToolTip.Tip="{Binding KindTip}">
+                                                <TextBlock Text="{Binding KindText}" FontSize="10" />
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding FromText}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Classes="Mono" FontSize="12" Text="{Binding LengthText}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Classes="Hint" FontSize="11" Text="{Binding App}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <Button Grid.Column="4" Classes="Subtle Order" Command="{Binding $parent[ListBox].((vm:JsonLogsViewModel)DataContext).ShowSilenceCommand}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Show what came right before and after" HorizontalContentAlignment="Left">
+                                                <TextBlock FontSize="12" Text="{Binding Edge.Summary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Button>
+                                            <TextBlock Grid.Column="5" Classes="Hint" FontSize="11" Text="{Binding Note}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         </hub:TableRow>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
