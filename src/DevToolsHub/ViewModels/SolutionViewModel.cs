@@ -294,8 +294,12 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
     {
         if (Path is null)
         {
-            await LookAsync().ConfigureAwait(true);
-            return;
+            if (!await LookAsync().ConfigureAwait(true) || OnlyOne() is not { } only || Path is not null)
+            {
+                return;
+            }
+
+            Take(only);
         }
 
         ReadKept();
@@ -347,7 +351,36 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task LookAsync()
+    /// <summary>
+    /// The workspace is another folder: the only solution in it becomes the one of the page. With several, or none, it stays
+    /// the one that was, for the user to pick.
+    /// </summary>
+    /// <param name="isShown">The page is in view: it reads the solution now, and not when it shows.</param>
+    public async Task FollowWorkspaceAsync(Func<bool> isShown)
+    {
+        ArgumentNullException.ThrowIfNull(isShown);
+        if (!await LookAsync().ConfigureAwait(true) || OnlyOne() is not { } only || _found.Any(c => Workspace.SamePath(c.Path, Path)))
+        {
+            return;
+        }
+
+        Take(only);
+        Host?.Notifier.ShowInfo($"Solution: {SideText}, the only one in the workspace.");
+        if (isShown())
+        {
+            await ShowAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>The solution of the workspace when there is no other; its filters (.slnf) are parts of it, and don't count.</summary>
+    private string? OnlyOne()
+    {
+        var whole = _found.Where(c => !c.Path.EndsWith(".slnf", StringComparison.OrdinalIgnoreCase)).ToList();
+        return whole.Count == 1 ? whole[0].Path : whole.Count == 0 && _found.Count == 1 ? _found[0].Path : null;
+    }
+
+    /// <summary>Lists the solutions of the workspace. False when it didn't get to the end, or there is no workspace.</summary>
+    private async Task<bool> LookAsync()
     {
         _looking?.Cancel();
         if (_workspace.Folder is not { } folder || !Directory.Exists(folder))
@@ -355,7 +388,7 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
             _found = [];
             ShowChoices();
             ChoicesText = "Choose the workspace in the side bar to list its solutions, or browse for one.";
-            return;
+            return false;
         }
 
         using var looking = new CancellationTokenSource();
@@ -368,10 +401,12 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
                 .Select(p => new SolutionChoice(p, System.IO.Path.GetFileName(p), FolderWalker.Relative(folder, System.IO.Path.GetDirectoryName(p)!)))], looking.Token).ConfigureAwait(true);
             ShowChoices();
             ChoicesText = _found.Count == 0 ? $"No .slnx, .sln or .slnf in {folder}." : $"{Plural(_found.Count, "solution")} in {folder}";
+            return true;
         }
         catch (OperationCanceledException)
         {
-            // Another search took its place, or the app closes.
+            // Another search took its place, a solution was picked, or the app closes.
+            return false;
         }
         finally
         {
@@ -398,10 +433,27 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
     public async Task OpenAsync(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+        Take(path);
+        await ShowAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Makes it the solution of the page, with nothing read yet.</summary>
+    private void Take(string path)
+    {
+        // A search still running would put another one in its place.
+        _looking?.Cancel();
         IsChoosing = false;
         if (!Workspace.SamePath(path, Path))
         {
+            // What was being read is of the other one: the page doesn't wait for it to stop.
             _reading?.Cancel();
+            _reading = null;
+            IsReading = false;
+            foreach (var row in Checks)
+            {
+                row.IsReading = false;
+            }
+
             Path = System.IO.Path.GetFullPath(path);
             _save(Path);
             _solution = null;
@@ -417,8 +469,6 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
             _filling = false;
             Show();
         }
-
-        await ShowAsync().ConfigureAwait(true);
     }
 
     // ------------------------------------------------------------ reading

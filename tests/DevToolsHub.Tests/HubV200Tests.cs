@@ -411,6 +411,82 @@ public sealed class HubV200Tests : IDisposable
         next.CloseTools();
     });
 
+    [Fact]
+    public async Task A_workspace_with_one_solution_brings_it_to_the_page() => await SingleThread.RunAsync(async () =>
+    {
+        var one = Write("one/Books.slnx", Solution());
+        var filter = Write("one/Api.slnf", """{ "solution": { "path": "Books.slnx", "projects": [] } }""");
+        Write("two/A.slnx", Solution());
+        Write("two/B.slnx", Solution());
+        Directory.CreateDirectory(At("none"));
+        var other = Write("other/src/Old.sln", string.Empty);
+        var store = new HubSettingsStore(At("settings.json"));
+        var shell = new MainWindowViewModel(ModuleCatalog.All, store, Substitute.For<IUpdateService>());
+        shell.Host = new ToolHost(store, new TestHost.NoDialogs(), new TestHost.MemoryClipboard(), shell, new TestHost.FakeShortcuts(), tools: shell);
+        var page = shell.Solution;
+
+        shell.Workspace.SetFolder(At("one"));
+        await UntilAsync(() => page.Path == one);
+        Assert.Contains("Books.slnx", shell.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal(one, new HubSettingsStore(At("settings.json")).LoadShell().Solution);
+        Assert.Empty(page.Projects); // nothing is read until the page shows
+
+        // With several, or none, the user picks.
+        shell.Workspace.SetFolder(At("two"));
+        await UntilAsync(() => page.Choices.Count == 2);
+        Assert.Equal(one, page.Path);
+        shell.Workspace.SetFolder(At("none"));
+        await UntilAsync(() => page.Choices.Count == 0 && !page.IsLooking);
+        Assert.Equal(one, page.Path);
+
+        // The page in view reads it at once.
+        shell.GoSolutionCommand.Execute(null);
+        shell.Workspace.SetFolder(At("other"));
+        await UntilAsync(() => page.Path == other && page.Projects.Count == 1 && !page.IsReading);
+
+        // A filter of the only solution was picked: it stays.
+        await page.OpenAsync(filter);
+        shell.Workspace.SetFolder(At("one"));
+        await UntilAsync(() => page.Choices.Count == 2 && !page.IsLooking);
+        Assert.Equal(filter, page.Path);
+        shell.CloseTools();
+    });
+
+    [Fact]
+    public async Task Picking_another_solution_while_one_is_read_reads_it() => await SingleThread.RunAsync(async () =>
+    {
+        var first = await CommitShopAsync();
+        var second = Write("second/Second.slnx", Solution());
+        var page = Page(new HubSettingsStore(At("settings.json")), TestHost.Memory());
+        var reading = page.OpenAsync(first);
+        Assert.True(page.IsReading);
+        await page.OpenAsync(second);
+        await reading;
+        Assert.Equal(second, page.Path);
+        Assert.False(page.IsReading);
+        Assert.Single(page.Projects);
+        Assert.Contains("0 projects", page.Summary, StringComparison.Ordinal);
+        page.Dispose();
+    });
+
+    [Fact]
+    public async Task Closing_the_app_keeps_the_tool_that_was_in_use_as_the_last_one()
+    {
+        var store = new HubSettingsStore(At("settings.json"));
+        var shell = new MainWindowViewModel(ModuleCatalog.All, store, Substitute.For<IUpdateService>());
+        shell.Host = new ToolHost(store, new TestHost.NoDialogs(), new TestHost.MemoryClipboard(), shell, new TestHost.FakeShortcuts(), tools: shell);
+        shell.SelectedTool = shell.Tools.First(t => t.Id == MassUpgradeViewModel.ToolId);
+        shell.SelectedTool = shell.Tools.First(t => t.Id == "json-logs");
+
+        // Each tool with work that can be lost is asked, and shown for it.
+        Assert.True(await shell.CanCloseAsync());
+        shell.CloseTools();
+
+        var saved = new HubSettingsStore(At("settings.json")).LoadShell();
+        Assert.Equal("json-logs", saved.LastToolId);
+        Assert.Equal("json-logs", saved.Recent[0]);
+    }
+
     private static async Task UntilAsync(Func<bool> done)
     {
         for (var i = 0; i < 1000 && !done(); i++)
