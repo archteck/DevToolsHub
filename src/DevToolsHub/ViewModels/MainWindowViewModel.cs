@@ -70,6 +70,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             _settings.Solution = solution;
             _settingsStore.SaveShell(_settings);
         });
+        Workspace.FolderChanged += (_, _) => _ = Solution.FollowWorkspaceAsync(() => IsSolution);
         _everyTool = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)
@@ -985,6 +986,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
     /// <summary>Asks the open tools with work that can be lost (unsaved files) whether the window may close.</summary>
     public async Task<bool> CanCloseAsync()
     {
+        // Asking a tool shows it, but it isn't the one the user was in: the next start opens that one.
+        var (last, recent, collapsed) = (_settings.LastToolId, _settings.Recent.ToList(), _settings.CollapsedGroups.ToList());
         foreach (var (id, tool) in _openTools.ToList())
         {
             if (tool is not IClosingGuard guard)
@@ -1003,6 +1006,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             }
         }
 
+        (_settings.LastToolId, _settings.Recent, _settings.CollapsedGroups) = (last, recent, collapsed);
+        _settingsStore.SaveShell(_settings);
         return true;
     }
 
