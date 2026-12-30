@@ -58,6 +58,8 @@ What needs a look in all your repositories and the ones of your organizations, i
 - the ones that any pull request ever went into, open or not: that is looked at just before deleting, and the result says so;
 - the ones with commits that came after the merge.
 
+A new branch with the name of one that was merged and deleted isn't on the list: it is another branch, and its work may still be ahead.
+
 Each branch is looked at again just before it is deleted, and GitHub only deletes it if it is still at the commit that was seen. Your local branches stay, and GitHub can restore a deleted one from the page of its pull request.
 
 ## Upgrade all repositories

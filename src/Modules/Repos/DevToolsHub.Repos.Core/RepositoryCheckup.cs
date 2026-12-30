@@ -147,7 +147,9 @@ public static partial class CheckupReader
                   open: associatedPullRequests(first: 1, states: [OPEN]) { totalCount }
                   merged: associatedPullRequests(first: 1, states: [MERGED], orderBy: { field: CREATED_AT, direction: DESC }) {
                     totalCount
-                    nodes { number title url mergedAt createdAt headRefName headRefOid baseRefName isCrossRepository author { login } }
+                    nodes { number title url mergedAt createdAt headRefName headRefOid baseRefName isCrossRepository author { login }
+                      timelineItems(last: 1, itemTypes: [HEAD_REF_DELETED_EVENT, HEAD_REF_RESTORED_EVENT]) { nodes { __typename } }
+                    }
                   }
                 }
               }
@@ -239,7 +241,8 @@ public static partial class CheckupReader
         {
             if (PullRequestReader.Text(node, "name") is not { } branch || PullRequestReader.Object(node, "target") is not { } target || PullRequestReader.Text(target, "oid") is not { } tip
                 || IsKept(node) || PullRequestReader.Object(node, "merged") is not { } merged || PullRequestReader.Nodes(merged).FirstOrDefault() is not { ValueKind: JsonValueKind.Object } pr
-                || PullRequestReader.Text(pr, "headRefOid") is not { } head || Date(pr, "mergedAt") is not { } mergedAt || PullRequestReader.Text(pr, "headRefName") != branch)
+                || PullRequestReader.Text(pr, "headRefOid") is not { } head || Date(pr, "mergedAt") is not { } mergedAt || PullRequestReader.Text(pr, "headRefName") != branch
+                || IsAnotherBranch(pr))
             {
                 continue;
             }
@@ -269,6 +272,14 @@ public static partial class CheckupReader
     /// <summary>A rule of the repository keeps it, an open pull request comes from it, or it was merged more than once, as the ones of environments are.</summary>
     private static bool IsKept(JsonElement branch) =>
         PullRequestReader.IsKeptByRule(branch) || PullRequestReader.Count(branch, "open") is not 0 || PullRequestReader.Count(branch, "merged") is not 1;
+
+    /// <summary>
+    /// GitHub finds the pull requests of a branch by its name. When the one that was merged was deleted, and not restored, the
+    /// branch that is there now is another one that got the same name.
+    /// </summary>
+    private static bool IsAnotherBranch(JsonElement pullRequest) =>
+        PullRequestReader.Object(pullRequest, "timelineItems") is { } events && PullRequestReader.Nodes(events).LastOrDefault() is { ValueKind: JsonValueKind.Object } last
+        && PullRequestReader.Text(last, "__typename") == "HeadRefDeletedEvent";
 
     private static DateTimeOffset? Date(JsonElement node, string name) =>
         node.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.TryGetDateTimeOffset(out var date) ? date : null;

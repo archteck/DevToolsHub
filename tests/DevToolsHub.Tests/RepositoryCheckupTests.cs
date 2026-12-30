@@ -203,6 +203,22 @@ public sealed class RepositoryCheckupTests
     }
 
     [Fact]
+    public async Task A_new_branch_with_the_name_of_one_that_was_merged_and_deleted_is_not_offered()
+    {
+        static void Last(JsonObject branch, string? type) => branch["merged"]!["nodes"]![0]!["timelineItems"] =
+            new JsonObject { ["nodes"] = type is null ? new JsonArray() : new JsonArray(new JsonObject { ["__typename"] = type }) };
+
+        AddMerged("shop/a", 1, change: b => Last(b, null));
+        AddMerged("shop/a", 2, tip: "later", change: b => Last(b, null));
+        AddMerged("shop/a", 3, tip: "another", change: b => Last(b, "HeadRefDeletedEvent"));
+        AddMerged("shop/a", 4, change: b => Last(b, "HeadRefDeletedEvent"));
+        AddMerged("shop/a", 5, change: b => Last(b, "HeadRefRestoredEvent"));
+
+        Assert.Equal([("feature/1", false), ("feature/2", true), ("feature/5", false)], (await BranchesAsync()).Select(b => (b.PullRequest.HeadBranch, b.HasNewCommits)));
+        Assert.Contains("timelineItems(last: 1, itemTypes: [HEAD_REF_DELETED_EVENT, HEAD_REF_RESTORED_EVENT])", CheckupReader.BranchesQuery(1), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Each_branch_is_looked_at_again_just_before_and_the_changed_ones_stay()
     {
         AddMerged("shop/a", 1);
