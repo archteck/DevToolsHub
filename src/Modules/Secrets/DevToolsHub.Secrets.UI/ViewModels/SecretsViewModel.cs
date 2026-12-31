@@ -222,13 +222,13 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, ISh
             return;
         }
 
-        IsBusy = true;
         if (root is not null && !Workspace.SamePath(root, _visited))
         {
             // Before the scan: at its end it would undo a folder picked meanwhile.
             _host.Workspace.SetFolder(root);
         }
 
+        IsBusy = true;
         StatusMessage = string.Empty;
         try
         {

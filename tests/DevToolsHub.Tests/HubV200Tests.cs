@@ -502,11 +502,9 @@ public sealed class HubV200Tests : IDisposable
         var secrets = new SecretsViewModel(host, new UserSecretsPaths(At("secrets")));
         var packages = new PackagesViewModel(host, Substitute.For<IPackageSource>());
         var migrations = new EfMigrationsViewModel(host, Substitute.For<IEfRunner>());
-        Task[] scans = [secrets.InitializeAsync(), packages.InitializeAsync(), migrations.InitializeAsync()];
-        Assert.True(secrets.IsBusy && packages.IsBusy && migrations.IsScanning);
-        workspace.SetFolder(At("two"));
-        await Task.WhenAll(scans);
-        Assert.Equal(At("two"), workspace.Folder);
+        await PickWhileScanningAsync(secrets, nameof(secrets.IsBusy), secrets.InitializeAsync);
+        await PickWhileScanningAsync(packages, nameof(packages.IsBusy), packages.InitializeAsync);
+        await PickWhileScanningAsync(migrations, nameof(migrations.IsScanning), migrations.InitializeAsync);
 
         // What another page opens outside the workspace is only for that tool.
         await secrets.ShowAsync(new ToolTarget("user-secrets", At("three")));
@@ -521,6 +519,24 @@ public sealed class HubV200Tests : IDisposable
         Assert.Equal(At("one"), workspace.Folder);
         packages.Dispose();
         migrations.Dispose();
+
+        // The other folder is picked as the scan starts: these ones are too short to pick it in the middle.
+        async Task PickWhileScanningAsync(System.ComponentModel.INotifyPropertyChanged tool, string busy, Func<Task> scan)
+        {
+            workspace.SetFolder(At("one"));
+            var picked = false;
+            tool.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == busy && !picked)
+                {
+                    picked = true;
+                    workspace.SetFolder(At("two"));
+                }
+            };
+            await scan();
+            Assert.True(picked);
+            Assert.Equal(At("two"), workspace.Folder);
+        }
     });
 
     [Fact]

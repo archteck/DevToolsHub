@@ -369,13 +369,13 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         }
 
         root = Path.GetFullPath(root);
-        IsBusy = true;
         if (!Workspace.SamePath(root, _visited))
         {
             // Before the scan: at its end it would undo a folder picked meanwhile.
             _host.Workspace.SetFolder(root);
         }
 
+        IsBusy = true;
         StatusMessage = $"Scanning {root}...";
         var generation = ++_generation;
         _configs.ClearCache();
