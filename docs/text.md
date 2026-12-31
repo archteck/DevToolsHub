@@ -55,4 +55,4 @@ Formats or minifies XML (`.csproj`, `web.config`, `.resx`, SOAP) and runs XPath 
 
 ## Text and lists
 
-Case for each line (camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE...), sort, remove duplicates or empty lines, trim, number; counts of characters, words, lines and bytes. **Compare lists** shows what is only in A, only in B and in both.
+Case for each line (camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE...), sort, remove duplicates or empty lines, trim, number; counts of characters, words, lines and bytes. **Undo** and **Redo** (Ctrl+Z, Ctrl+Y) go back and forward through what you typed and what the buttons did. **Compare lists** shows what is only in A, only in B and in both.

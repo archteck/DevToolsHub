@@ -7,6 +7,11 @@
     <TabControl Classes="Pages" Padding="0,12,0,0">
         <TabItem Header="Case and lines">
             <Border Classes="Card" Padding="16,12">
+                <Border.KeyBindings>
+                    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+                    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+                    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+                </Border.KeyBindings>
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
                         <Grid ColumnDefinitions="Auto,*,Auto">
@@ -28,6 +33,8 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                                <Button Classes="Small" Command="{Binding UndoCommand}" Click="OnHistoryClick" ToolTip.Tip="Undo (Ctrl+Z)">Undo</Button>
+                                <Button Classes="Small" Command="{Binding RedoCommand}" Click="OnHistoryClick" ToolTip.Tip="Redo (Ctrl+Y)">Redo</Button>
                                 <Button Classes="Small" Command="{Binding PasteCommand}">Paste</Button>
                                 <Button Classes="Small accent" Command="{Binding CopyCommand}" CommandParameter="{Binding Text}">Copy</Button>
                             </StackPanel>
@@ -45,7 +52,9 @@
                         </StackPanel>
                     </StackPanel>
                     <TextBlock DockPanel.Dock="Bottom" Classes="Hint" Margin="0,8,0,0" Text="{Binding Stats}" />
-                    <TextBox Classes="Mono" Text="{Binding Text}" AcceptsReturn="True" AcceptsTab="True"
+                    <!-- Its own undo forgets everything when a button changes the text: the tool keeps the history. -->
+                    <TextBox Name="Input" Classes="Mono" Text="{Binding Text}" CaretIndex="{Binding Caret}" IsUndoEnabled="False"
+                             AcceptsReturn="True" AcceptsTab="True"
                              PlaceholderText="Paste text: each line is converted on its own (OrderItemId → order_item_id)" />
                 </DockPanel>
             </Border>
