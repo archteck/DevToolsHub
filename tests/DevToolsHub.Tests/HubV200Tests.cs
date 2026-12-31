@@ -1,9 +1,13 @@
 using DevToolsHub.Abstractions;
 using DevToolsHub.Collector.Core.Services;
+using DevToolsHub.EfMigrations.Core.Services;
 using DevToolsHub.EfMigrations.UI.ViewModels;
 using DevToolsHub.Packages.Core.Services;
+using DevToolsHub.Packages.UI.ViewModels;
 using DevToolsHub.Repos.Core;
 using DevToolsHub.Repos.UI.ViewModels;
+using DevToolsHub.Secrets.Core.Services;
+using DevToolsHub.Secrets.UI.ViewModels;
 using DevToolsHub.Services;
 using DevToolsHub.Toolbox.Core;
 using DevToolsHub.ViewModels;
@@ -431,25 +435,113 @@ public sealed class HubV200Tests : IDisposable
         Assert.Equal(one, new HubSettingsStore(At("settings.json")).LoadShell().Solution);
         Assert.Empty(page.Projects); // nothing is read until the page shows
 
-        // With several, or none, the user picks.
+        // With several, or none, the user picks: the one of the other folder goes at once, also from the settings.
         shell.Workspace.SetFolder(At("two"));
-        await UntilAsync(() => page.Choices.Count == 2);
-        Assert.Equal(one, page.Path);
+        Assert.Null(page.Path);
+        Assert.Null(new HubSettingsStore(At("settings.json")).LoadShell().Solution);
+        await UntilAsync(() => page.Choices.Count == 2 && !page.IsLooking);
+        Assert.Null(page.Path);
+        Assert.True(page.ShowsChoices);
         shell.Workspace.SetFolder(At("none"));
         await UntilAsync(() => page.Choices.Count == 0 && !page.IsLooking);
-        Assert.Equal(one, page.Path);
+        Assert.Null(page.Path);
 
         // The page in view reads it at once.
         shell.GoSolutionCommand.Execute(null);
         shell.Workspace.SetFolder(At("other"));
         await UntilAsync(() => page.Path == other && page.Projects.Count == 1 && !page.IsReading);
 
-        // A filter of the only solution was picked: it stays.
+        // A filter is only a part of the solution: the whole one opens.
         await page.OpenAsync(filter);
         shell.Workspace.SetFolder(At("one"));
-        await UntilAsync(() => page.Choices.Count == 2 && !page.IsLooking);
-        Assert.Equal(filter, page.Path);
+        await UntilAsync(() => page.Choices.Count == 2 && !page.IsLooking && !page.IsReading);
+        Assert.Equal(one, page.Path);
         shell.CloseTools();
+    });
+
+    [Fact]
+    public async Task A_new_workspace_stops_the_reading_of_the_solution_before() => await SingleThread.RunAsync(async () =>
+    {
+        var solution = await CommitShopAsync();
+        Write("two/A.slnx", Solution());
+        Write("two/B.slnx", Solution());
+        var store = new HubSettingsStore(At("settings.json"));
+        var shell = new MainWindowViewModel(ModuleCatalog.All, store, Substitute.For<IUpdateService>());
+        shell.Host = new ToolHost(store, new TestHost.NoDialogs(), new TestHost.MemoryClipboard(), shell, new TestHost.FakeShortcuts(), tools: shell);
+        var page = shell.Solution;
+        shell.GoSolutionCommand.Execute(null);
+        var reading = page.OpenAsync(solution);
+        Assert.True(page.IsReading);
+
+        shell.Workspace.SetFolder(At("two"));
+        Assert.False(page.IsReading);
+        await reading;
+        await UntilAsync(() => page.Choices.Count == 2 && !page.IsLooking);
+        Assert.Null(page.Path);
+        Assert.Empty(page.Projects);
+        Assert.Empty(page.Entries);
+        Assert.Equal(string.Empty, page.Summary);
+        shell.CloseTools();
+
+        // The next time there is no solution to read: it opens on the home page.
+        var next = new MainWindowViewModel(ModuleCatalog.All, new HubSettingsStore(At("settings.json")), Substitute.For<IUpdateService>());
+        next.OpenInitialTool();
+        Assert.True(next.IsHome);
+        next.CloseTools();
+    });
+
+    [Fact]
+    public async Task A_scan_that_ends_late_does_not_bring_the_old_workspace_back() => await SingleThread.RunAsync(async () =>
+    {
+        Directory.CreateDirectory(At("one"));
+        Directory.CreateDirectory(At("two"));
+        Directory.CreateDirectory(At("three"));
+        var workspace = new Workspace(At("one"));
+        var store = new HubSettingsStore(At("settings.json"));
+        var host = new ToolHost(store, new TestHost.NoDialogs(), new TestHost.MemoryClipboard(), Substitute.For<INotifier>(), new TestHost.FakeShortcuts(), workspace);
+        var secrets = new SecretsViewModel(host, new UserSecretsPaths(At("secrets")));
+        var packages = new PackagesViewModel(host, Substitute.For<IPackageSource>());
+        var migrations = new EfMigrationsViewModel(host, Substitute.For<IEfRunner>());
+        await PickWhileScanningAsync(secrets, nameof(secrets.IsBusy), secrets.InitializeAsync);
+        await PickWhileScanningAsync(packages, nameof(packages.IsBusy), packages.InitializeAsync);
+        await PickWhileScanningAsync(migrations, nameof(migrations.IsScanning), migrations.InitializeAsync);
+
+        // What another page opens outside the workspace is only for that tool.
+        await secrets.ShowAsync(new ToolTarget("user-secrets", At("three")));
+        await packages.ShowAsync(new ToolTarget("nuget-packages", At("three")));
+        Assert.Equal(At("three"), secrets.ProjectRoot);
+        Assert.Equal(At("three"), packages.ProjectRoot);
+        Assert.Equal(At("two"), workspace.Folder);
+
+        // Picked in a tool, it is for all.
+        packages.ProjectRoot = At("one");
+        await packages.ScanCommand.ExecuteAsync(null);
+        Assert.Equal(At("one"), workspace.Folder);
+        packages.Dispose();
+        migrations.Dispose();
+
+        // The other folder is picked as the scan starts: these ones are too short to pick it in the middle.
+        async Task PickWhileScanningAsync(System.ComponentModel.INotifyPropertyChanged tool, string busy, Func<Task> scan)
+        {
+            workspace.SetFolder(At("one"));
+            await IdleAsync();
+            var picked = false;
+            tool.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == busy && !picked)
+                {
+                    picked = true;
+                    workspace.SetFolder(At("two"));
+                }
+            };
+            await scan();
+            await IdleAsync();
+            Assert.True(picked);
+            Assert.Equal(At("two"), workspace.Folder);
+        }
+
+        // The tools already open follow the workspace too, and scan by themselves.
+        Task IdleAsync() => UntilAsync(() => !secrets.IsBusy && !packages.IsBusy && !migrations.IsScanning);
     });
 
     [Fact]

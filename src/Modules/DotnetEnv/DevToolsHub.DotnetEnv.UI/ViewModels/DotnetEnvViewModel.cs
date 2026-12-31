@@ -310,6 +310,9 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
 
         var root = ProjectRoot;
         IsBusy = true;
+
+        // Before the scan: at its end it would undo a folder picked meanwhile.
+        _host.Workspace.SetFolder(root);
         StatusMessage = $"Scanning {root} for global.json files...";
         try
         {
@@ -339,7 +342,6 @@ public sealed partial class DotnetEnvViewModel : ViewModelBase
             StatusMessage = ScanSummary;
 
             _settings.ProjectRoots = [root];
-            _host.Workspace.SetFolder(root);
             _settingsStore.Save(_settings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

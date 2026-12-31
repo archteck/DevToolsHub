@@ -352,14 +352,20 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// The workspace is another folder: the only solution in it becomes the one of the page. With several, or none, it stays
-    /// the one that was, for the user to pick.
+    /// The workspace is another folder: the solution of the page was of the one before, and goes. The only solution in the new
+    /// one takes its place; with several, the user picks.
     /// </summary>
     /// <param name="isShown">The page is in view: it reads the solution now, and not when it shows.</param>
     public async Task FollowWorkspaceAsync(Func<bool> isShown)
     {
         ArgumentNullException.ThrowIfNull(isShown);
-        if (!await LookAsync().ConfigureAwait(true) || OnlyOne() is not { } only || _found.Any(c => Workspace.SamePath(c.Path, Path)))
+
+        // Before looking in the folder, which can be a big one: nothing is left of the other one, on the page or in the settings.
+        _found = [];
+        ChoiceFilter = string.Empty;
+        ShowChoices();
+        SetPath(null);
+        if (!await LookAsync().ConfigureAwait(true) || OnlyOne() is not { } only)
         {
             return;
         }
@@ -445,30 +451,37 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
         IsChoosing = false;
         if (!Workspace.SamePath(path, Path))
         {
-            // What was being read is of the other one: the page doesn't wait for it to stop.
-            _reading?.Cancel();
-            _reading = null;
-            IsReading = false;
-            foreach (var row in Checks)
-            {
-                row.IsReading = false;
-            }
-
-            Path = System.IO.Path.GetFullPath(path);
-            _save(Path);
-            _solution = null;
-            _stamp = null;
-            _results.Clear();
-            Branch = Problem = string.Empty;
-            CanCheckPr = false;
-            _filling = true;
-            Projects.Clear();
-            SelectedProject = null;
-            SelectedCheck = Checks.Count > 0 ? Checks[0] : null;
-            ShowsFine = false;
-            _filling = false;
-            Show();
+            SetPath(System.IO.Path.GetFullPath(path));
         }
+    }
+
+    /// <summary>The page is of another solution, or of none, with nothing read yet.</summary>
+    private void SetPath(string? path)
+    {
+        // What was being read is of the other one: the page doesn't wait for it to stop.
+        _reading?.Cancel();
+        _reading = null;
+        IsReading = false;
+        foreach (var row in Checks)
+        {
+            row.IsReading = false;
+        }
+
+        IsChoosing = false;
+        Path = path;
+        _save(Path);
+        _solution = null;
+        _stamp = null;
+        _results.Clear();
+        Branch = Problem = Summary = string.Empty;
+        CanCheckPr = false;
+        _filling = true;
+        Projects.Clear();
+        SelectedProject = null;
+        SelectedCheck = Checks.Count > 0 ? Checks[0] : null;
+        ShowsFine = false;
+        _filling = false;
+        Show();
     }
 
     // ------------------------------------------------------------ reading
@@ -547,6 +560,7 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
             }, token);
             await foreach (var result in results.Reader.ReadAllAsync(token).ConfigureAwait(true))
             {
+                token.ThrowIfCancellationRequested();
                 _results[result.Check] = result;
                 if (Checks.FirstOrDefault(c => c.Check == result.Check) is { } row)
                 {
@@ -673,9 +687,13 @@ public sealed partial class SolutionViewModel : ObservableObject, IDisposable
         // Each side counts what the other one lets through.
         var left = all.Where(f => (f.Fine is not null) == ShowsFine).ToList();
         var check = SelectedCheck?.Check;
+        var counted = left.Where(f => check is null || f.Finding.Check == check).ToList();
+
+        // Once through the findings, and not once for each project: with thousands of them and hundreds of projects the app would stop answering.
+        var byProject = counted.SelectMany(f => f.Finding.Projects.Distinct(StringComparer.OrdinalIgnoreCase)).CountBy(p => p, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
         foreach (var row in Projects)
         {
-            var count = left.Count(f => (check is null || f.Finding.Check == check) && (row.Path is null || f.Finding.Projects.Contains(row.Path, StringComparer.OrdinalIgnoreCase)));
+            var count = row.Path is null ? counted.Count : byProject.GetValueOrDefault(row.Path);
             row.CountText = count == 0 ? string.Empty : Number(count);
         }
 

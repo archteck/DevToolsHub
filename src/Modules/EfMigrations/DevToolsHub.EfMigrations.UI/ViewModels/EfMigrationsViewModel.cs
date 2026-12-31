@@ -281,14 +281,16 @@ public sealed partial class EfMigrationsViewModel : ViewModelBase, IDisposable, 
             return;
         }
 
+        if (!Workspace.SamePath(ProjectRoot, _visited))
+        {
+            // Before the scan: at its end it would undo a folder picked meanwhile.
+            _host.Workspace.SetFolder(ProjectRoot);
+        }
+
         var keep = OpenContext?.Key;
         await RescanAsync(keep);
         _settings.ProjectRoot = _scannedRoot;
         _settingsStore.Save(_settings);
-        if (_scannedRoot.Length > 0 && !Workspace.SamePath(_scannedRoot, _visited))
-        {
-            _host.Workspace.SetFolder(_scannedRoot);
-        }
     }
 
     // ---------------------------------------------------------------- workspace

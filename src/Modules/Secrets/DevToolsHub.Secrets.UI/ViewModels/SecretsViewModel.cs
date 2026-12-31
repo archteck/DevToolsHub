@@ -36,6 +36,9 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, ISh
     private bool _initialized;
     private ToolTarget? _target;
 
+    // A folder outside the workspace that another page asked to see: only this tool goes there.
+    private string? _visited;
+
     public SecretsViewModel(IToolHost host, UserSecretsPaths paths, string? legacySettingsPath = null)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -168,7 +171,9 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, ISh
         }
 
         var workspace = _host.Workspace.Folder;
-        ProjectRoot = workspace is not null && !Path.GetRelativePath(workspace, target.Folder).StartsWith("..", StringComparison.Ordinal) ? workspace : target.Folder;
+        var isInside = Workspace.IsIn(target.Folder, workspace);
+        _visited = isInside ? null : target.Folder;
+        ProjectRoot = isInside ? workspace : target.Folder;
         await ScanAsync();
     }
 
@@ -217,6 +222,12 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, ISh
             return;
         }
 
+        if (root is not null && !Workspace.SamePath(root, _visited))
+        {
+            // Before the scan: at its end it would undo a folder picked meanwhile.
+            _host.Workspace.SetFolder(root);
+        }
+
         IsBusy = true;
         StatusMessage = string.Empty;
         try
@@ -248,7 +259,6 @@ public sealed partial class SecretsViewModel : ViewModelBase, IClosingGuard, ISh
             {
                 _settings.ProjectRoot = root;
                 _settingsStore.Save(_settings);
-                _host.Workspace.SetFolder(root);
             }
 
             ShowTarget();
