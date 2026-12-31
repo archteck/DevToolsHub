@@ -64,7 +64,7 @@
                                 </MenuFlyout>
                             </DropDownButton.Flyout>
                         </DropDownButton>
-                        <Button Classes="Small accent" Command="{Binding CopyExcelCommand}" ToolTip.Tip="Paste it in a cell: each value goes to its own">Copy for Excel</Button>
+                        <Button Classes="Small accent" Command="{Binding CopyExcelCommand}" ToolTip.Tip="Paste it in a cell: each value goes to its own, with the rows as they show here">Copy for Excel</Button>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding FromTable}">
                         <Button Classes="Small" Command="{Binding SaveJsonCommand}">Save...</Button>
@@ -78,12 +78,12 @@
                         <!-- No Key: the columns are other ones with each text, so their widths aren't kept -->
                         <hub:TableHeader DockPanel.Dock="Top" Pinned="1" Columns="auto:40-90" Repeated="auto:60-320" Repeat="{Binding Columns.Count}"
                                          Scope="{Binding Columns}" List="{Binding #RowList}" Margin="0,6,0,4">
-                            <TextBlock Classes="Section" Margin="0" Text="#" />
+                            <TextBlock Classes="Section" Margin="0" Text="#" ToolTip.Tip="The place of the row in what you pasted" />
                             <ItemsControl Grid.Column="1" hub:TableRow.Rest="True" ItemsSource="{Binding Columns}">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><hub:TableRow First="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="sys:String">
-                                        <TextBlock Classes="Section" Margin="0" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                        <hub:SortTitle Text="{Binding}" Column="{Binding}" Sort="{Binding #RowList.((vm:JsonTableViewModel)DataContext).Sort}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

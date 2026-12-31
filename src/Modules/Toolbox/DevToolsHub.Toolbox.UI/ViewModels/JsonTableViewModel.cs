@@ -3,6 +3,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DevToolsHub.Abstractions;
+using DevToolsHub.Controls;
 using DevToolsHub.Toolbox.Core;
 
 namespace DevToolsHub.Toolbox.UI.ViewModels;
@@ -28,7 +29,7 @@ public sealed class TableCellView
     public bool IsQuiet { get; }
 }
 
-/// <summary>A row; its cells are only made when it comes into view.</summary>
+/// <summary>A row, with its place in what was pasted; its cells are only made when it comes into view.</summary>
 public sealed class TableRowView(int number, IReadOnlyList<TableCell> cells)
 {
     public int Number { get; } = number;
@@ -37,14 +38,29 @@ public sealed class TableRowView(int number, IReadOnlyList<TableCell> cells)
 }
 
 /// <summary>A JSON list as a table for Excel, and cells from Excel or a CSV as JSON; the direction follows what was pasted.</summary>
-public sealed partial class JsonTableViewModel(IToolHost host, CultureInfo? culture = null) : SmallToolViewModel(host), IAcceptsFiles
+public sealed partial class JsonTableViewModel : SmallToolViewModel, IAcceptsFiles
 {
     /// <summary>The columns the table shows; the copies have them all.</summary>
     public const int MaxColumns = 60;
 
-    private readonly CultureInfo _culture = culture ?? CultureInfo.CurrentCulture;
+    private readonly CultureInfo _culture;
+
+    /// <summary>What was read, in the order it came: a third click on a title goes back to it.</summary>
+    private (TableData? Table, string Json, string Summary) _read = (null, string.Empty, string.Empty);
+
+    /// <summary>The table as it shows, which is what the copies take.</summary>
     private TableData? _table;
     private bool _picking;
+
+    public JsonTableViewModel(IToolHost host, CultureInfo? culture = null)
+        : base(host)
+    {
+        _culture = culture ?? CultureInfo.CurrentCulture;
+        Sort = new TableSort(ShowRows);
+    }
+
+    /// <summary>The column that orders the rows, in the table, the JSON and the copies.</summary>
+    public TableSort Sort { get; }
 
     [ObservableProperty]
     private string _input = string.Empty;
@@ -269,12 +285,36 @@ public sealed partial class JsonTableViewModel(IToolHost host, CultureInfo? cult
 
     private void Show(TableData? table, string json, string summary)
     {
+        _read = (table, json, summary);
+
+        // While the text is being changed the order stays, unless its column is gone.
+        if (Sort.Column is { } column && (table is null ? Input.Length == 0 : !table.Columns.Contains(column)))
+        {
+            Sort.Restore(null);
+        }
+
+        Columns = table is null ? [] : [.. table.Columns.Take(MaxColumns)];
+        ShowRows();
+        HasResult = table is not null;
+    }
+
+    /// <summary>Fills the rows and the JSON in the order that the titles ask for.</summary>
+    private void ShowRows()
+    {
+        var (table, json, summary) = _read;
+        IReadOnlyList<int> order = table is null ? [] : [.. Enumerable.Range(0, table.Rows.Count)];
+        if (table is not null && Sort.Column is { } column)
+        {
+            order = JsonTable.Order(table, table.Columns.ToList().IndexOf(column), Sort.IsDescending, _culture);
+            table = JsonTable.Reorder(table, order);
+            json = json.Length == 0 ? json : JsonTable.Reorder(json, order);
+            summary += $" · ordered by {column}{(Sort.IsDescending ? ", descending" : string.Empty)}";
+        }
+
         _table = table;
         Json = json;
-        Columns = table is null ? [] : [.. table.Columns.Take(MaxColumns)];
-        Rows = table is null ? [] : [.. table.Rows.Select((r, i) => new TableRowView(i + 1, r))];
+        Rows = table is null ? [] : [.. table.Rows.Select((r, i) => new TableRowView(order[i] + 1, r))];
         Summary = table?.Columns.Count > MaxColumns ? $"{summary} (the first {MaxColumns} show; the copies have them all)" : summary;
-        HasResult = table is not null;
     }
 
     private static string Count(int count, string one) => $"{count:N0} {one}{(count == 1 ? string.Empty : "s")}";

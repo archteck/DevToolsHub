@@ -2,7 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace DevToolsHub.Controls;
 
@@ -17,7 +17,7 @@ public sealed class SortTitle : Button
 
     public static readonly StyledProperty<bool> DescendsFirstProperty = AvaloniaProperty.Register<SortTitle, bool>(nameof(DescendsFirst));
 
-    private readonly TextBlock _title = new() { Classes = { "Section" } };
+    private readonly TextBlock _title = new() { Classes = { "Section" }, TextTrimming = TextTrimming.CharacterEllipsis };
 
     /// <summary>Always there, so that a title says it can be clicked and its column keeps its width.</summary>
     private readonly TextBlock _arrow = new() { Classes = { "Section", "Arrow" } };
@@ -26,7 +26,10 @@ public sealed class SortTitle : Button
     public SortTitle()
     {
         Classes.AddRange(["Subtle", "Order", "SortTitle"]);
-        Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { _title, _arrow } };
+
+        // A long title in a narrow column is cut; the arrow stays.
+        DockPanel.SetDock(_arrow, Dock.Right);
+        Content = new DockPanel { Children = { _arrow, _title } };
     }
 
     public string Text

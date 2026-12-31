@@ -352,6 +352,65 @@ public sealed class JsonTableTests
         Assert.False(vm.HasError);
     }
 
+    [Theory]
+    [InlineData("""[{"x":10},{"x":9.5},{"x":-1}]""", "3,2,1", "1,2,3")]
+    [InlineData("""[{"x":9007199254740993},{"x":9007199254740992}]""", "2,1", "1,2")]
+    [InlineData("""[{"x":"item 10"},{"x":"Item 9"},{"x":"Água"},{"x":"azul"}]""", "3,4,2,1", "1,2,4,3")]
+    [InlineData("""[{"x":"9.90"},{"x":"10.5"},{"x":"9.25"}]""", "3,1,2", "2,1,3")]
+    [InlineData("""[{"x":"12,5"},{"x":"3,75"}]""", "2,1", "1,2")]
+    [InlineData("""[{"x":"01/02/2026"},{"x":"31/01/2026"},{"x":"15/12/2025 10:00"}]""", "3,2,1", "1,2,3")]
+    [InlineData("""[{"x":"2026-01-01T00:30:00+01:00"},{"x":"2026-01-01T00:00:00Z"}]""", "1,2", "2,1")]
+    [InlineData("""[{"x":null},{"x":2},{},{"x":""},{"x":1}]""", "5,2,1,3,4", "2,5,1,3,4")]
+    [InlineData("""[{"x":true},{"x":"b"},{"x":[1]},{"x":3},{"x":false}]""", "4,2,5,1,3", "3,1,5,2,4")]
+    [InlineData("""[{"x":1,"y":1},{"x":0},{"x":1,"y":2}]""", "2,1,3", "1,3,2")]
+    public void A_column_orders_the_rows_by_value(string json, string ascending, string descending)
+    {
+        var table = JsonTable.FromJson(json).Table!;
+        string Order(bool descends) => string.Join(',', JsonTable.Order(table, 0, descends, s_pt).Select(i => i + 1));
+        Assert.Equal((ascending, descending), (Order(false), Order(true)));
+    }
+
+    [Fact]
+    public async Task The_copies_have_the_rows_as_the_table_shows_them()
+    {
+        var host = TestHost.Memory();
+        var vm = new JsonTableViewModel(host, s_pt) { Input = """[{"id":2,"n":"b"},{"id":10,"n":"a"},{"id":1,"n":"c"}]""" };
+        async Task<string?> Copied(CommunityToolkit.Mvvm.Input.IAsyncRelayCommand copy)
+        {
+            await copy.ExecuteAsync(null);
+            return await host.Clipboard.GetTextAsync();
+        }
+
+        vm.Sort.Toggle("id", false);
+        Assert.Equal([3, 1, 2], vm.Rows.Select(r => r.Number));
+        Assert.Equal("id\tn\r\n1\tc\r\n2\tb\r\n10\ta\r\n", await Copied(vm.CopyExcelCommand));
+        vm.Sort.Toggle("id", false);
+        Assert.Equal("id,n\r\n10,a\r\n2,b\r\n1,c\r\n", await Copied(vm.CopyCsvCommand));
+        Assert.EndsWith("ordered by id, descending", vm.Summary, StringComparison.Ordinal);
+        vm.Sort.Toggle("id", false);
+        Assert.Equal("id,n\r\n2,b\r\n10,a\r\n1,c\r\n", await Copied(vm.CopyCsvCommand));
+
+        // Kept while the text changes, also through JSON that isn't valid yet; gone with its column.
+        vm.Sort.Toggle("n", false);
+        vm.Input = "[{";
+        vm.Input = """[{"n":"z"},{"n":"y"}]""";
+        Assert.Equal(["y", "z"], vm.Rows.Select(r => r.Cells[0].Text));
+        vm.Input = """[{"m":"z"},{"m":"y"}]""";
+        Assert.Null(vm.Sort.Column);
+        Assert.Equal(["z", "y"], vm.Rows.Select(r => r.Cells[0].Text));
+    }
+
+    [Fact]
+    public void The_JSON_of_a_table_follows_its_order()
+    {
+        var vm = new JsonTableViewModel(TestHost.Memory(), s_en) { Input = "id,a.b\n2,1.50\n1,é" };
+        var before = vm.Json;
+        vm.Sort.Toggle("id", false);
+        Assert.Equal(JsonTable.ToJson("id,a.b\n1,é\n2,1.50", new(), s_en).Json, vm.Json);
+        vm.Sort.Toggle("id", false);
+        Assert.Equal(before, vm.Json);
+    }
+
     [Fact]
     public async Task A_CSV_that_Excel_saved_keeps_its_accents()
     {
