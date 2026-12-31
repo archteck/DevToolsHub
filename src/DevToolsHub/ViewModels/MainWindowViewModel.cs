@@ -70,7 +70,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, INotifier, I
             _settings.Solution = solution;
             _settingsStore.SaveShell(_settings);
         });
-        Workspace.FolderChanged += (_, _) => _ = Solution.FollowWorkspaceAsync(() => IsSolution);
+        Workspace.FolderChanged += (_, _) =>
+        {
+            CameFromSolution = false;
+            _ = Solution.FollowWorkspaceAsync(() => IsSolution);
+        };
         _everyTool = [.. modules
             .Select((m, i) => (Module: m, Index: i))
             .OrderBy(x => x.Module.Group)

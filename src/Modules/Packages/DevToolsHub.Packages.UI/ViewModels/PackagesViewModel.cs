@@ -35,6 +35,9 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
     // The package another tool sent the user to, and the repository it is about: only its places are ticked.
     private ToolTarget? _target;
+
+    // A folder outside the workspace that another page asked to see: only this tool goes there.
+    private string? _visited;
     private bool _showTarget;
 
     public PackagesViewModel(IToolHost host, IPackageSource source, NuGetConfigReader? configs = null,
@@ -171,7 +174,9 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         }
         else
         {
-            ProjectRoot = _host.Workspace.Folder is { } workspace && IsUnder(target.Folder, workspace) ? workspace : target.Folder;
+            var isInside = _host.Workspace.Folder is { } workspace && IsUnder(target.Folder, workspace);
+            _visited = isInside ? null : target.Folder;
+            ProjectRoot = isInside ? _host.Workspace.Folder : target.Folder;
             await ScanAsync();
         }
     }
@@ -365,6 +370,12 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
 
         root = Path.GetFullPath(root);
         IsBusy = true;
+        if (!Workspace.SamePath(root, _visited))
+        {
+            // Before the scan: at its end it would undo a folder picked meanwhile.
+            _host.Workspace.SetFolder(root);
+        }
+
         StatusMessage = $"Scanning {root}...";
         var generation = ++_generation;
         _configs.ClearCache();
@@ -428,7 +439,6 @@ public sealed partial class PackagesViewModel : ViewModelBase, IDisposable, ISho
         ShowTarget();
         _settings.ProjectRoot = root;
         _settingsStore.Save(_settings);
-        _host.Workspace.SetFolder(root);
 
         var problems = result.Problems.Count == 0 ? string.Empty : $" {result.Problems.Count} file(s) couldn't be read: {result.Problems[0]}";
         StatusMessage = result.Projects.Count == 0
