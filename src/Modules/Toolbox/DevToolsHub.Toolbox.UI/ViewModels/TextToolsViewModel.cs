@@ -22,8 +22,14 @@ public sealed partial class TextToolsViewModel(IToolHost host) : SmallToolViewMo
         new(TextCase.Upper, "UPPER CASE"),
     ];
 
+    private readonly TextHistory _history = new();
+    private bool _restoring;
+
     [ObservableProperty]
     private string _text = string.Empty;
+
+    [ObservableProperty]
+    private int _caret;
 
     [ObservableProperty]
     private bool _ignoreCase;
@@ -51,6 +57,13 @@ public sealed partial class TextToolsViewModel(IToolHost host) : SmallToolViewMo
 
     partial void OnTextChanged(string value)
     {
+        if (!_restoring)
+        {
+            // From the text box; what the buttons change is already in the history.
+            _history.Type(value);
+            HistoryChanged();
+        }
+
         var s = TextUtilities.Stats(value);
         static string N(int n, string word) => $"{n:N0} {word}{(n == 1 ? string.Empty : "s")}";
         Stats = $"{N(s.Characters, "character")} · {N(s.Words, "word")} · {N(s.Lines, "line")} · {N(s.Paragraphs, "paragraph")} · {N(s.Bytes, "byte")} (UTF-8)";
@@ -63,21 +76,64 @@ public sealed partial class TextToolsViewModel(IToolHost host) : SmallToolViewMo
     partial void OnIgnoreCaseChanged(bool value) => Compare();
 
     [RelayCommand]
-    private void ToCase(TextCaseOption option) => Text = TextUtilities.ConvertCase(Text, option.Case);
+    private void ToCase(TextCaseOption option) => Replace(TextUtilities.ConvertCase(Text, option.Case));
 
     [RelayCommand]
-    private void Lines(string operation) => Text = TextUtilities.ApplyToLines(Text, Enum.Parse<LineOperation>(operation), IgnoreCase);
+    private void Lines(string operation) => Replace(TextUtilities.ApplyToLines(Text, Enum.Parse<LineOperation>(operation), IgnoreCase));
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => Restore(_history.Undo());
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => Restore(_history.Redo());
+
+    private bool CanUndo => _history.CanUndo;
+
+    private bool CanRedo => _history.CanRedo;
 
     protected override bool HasCustomExample => true;
 
     public override void LoadExample()
     {
-        Text = ToolExamples.Text;
+        Replace(ToolExamples.Text);
         ListA = ToolExamples.Text;
         ListB = "Refactoring\nClean Architecture\nDomain-Driven Design\nThe Mythical Man-Month";
     }
 
-    protected override void OnPaste(string text) => Text = text;
+    protected override void OnPaste(string text) => Replace(text);
+
+    private void Replace(string text)
+    {
+        // The buttons write \n where Windows types \r\n: alone, that would be a step in which nothing is seen to change.
+        if (text != Text.Replace("\r\n", "\n", StringComparison.Ordinal))
+        {
+            _history.Replace(text);
+            Show(text);
+        }
+    }
+
+    private void Restore(RestoredText? restored)
+    {
+        if (restored is not null)
+        {
+            Show(restored.Text);
+            Caret = restored.Caret;
+        }
+    }
+
+    private void Show(string text)
+    {
+        _restoring = true;
+        Text = text;
+        _restoring = false;
+        HistoryChanged();
+    }
+
+    private void HistoryChanged()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
 
     private void Compare()
     {
