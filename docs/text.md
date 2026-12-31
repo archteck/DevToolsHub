@@ -27,6 +27,8 @@ JSON to YAML and YAML to JSON, the direction picked from what you paste: Azure D
 
 Paste a JSON list, or an answer of an API with lists inside, to see it as a table. Objects inside a row become columns (`author.name`), and lists stay as JSON in their cell. **Copy for Excel** writes the numbers as your computer does, so `12.5` doesn't turn into a date where decimals have a comma, and puts an apostrophe before text that Excel would run as a formula. **CSV** copies or saves it with commas and dots, or with the semicolons that Excel expects on such a computer.
 
+Click the title of a column to order the rows by it, again for the other way round, and a third time to go back to how they came. The copies, the files and the JSON have the rows as the table shows them. Numbers and dates go by their value, `item 9` comes before `item 10`, and empty cells stay at the end.
+
 Paste cells copied from Excel, or open a CSV, to get the JSON: the separator is found by itself, numbers, `true` and `false` become values, empty cells become `null`, and `author.name` becomes an object again. What would lose something stays text: `0070`, codes like `12E4`, and numbers with more than 18 digits.
 
 ![An answer of an API as a table](images/json-table.png)
