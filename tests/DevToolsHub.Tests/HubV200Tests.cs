@@ -524,6 +524,7 @@ public sealed class HubV200Tests : IDisposable
         async Task PickWhileScanningAsync(System.ComponentModel.INotifyPropertyChanged tool, string busy, Func<Task> scan)
         {
             workspace.SetFolder(At("one"));
+            await IdleAsync();
             var picked = false;
             tool.PropertyChanged += (_, e) =>
             {
@@ -534,9 +535,13 @@ public sealed class HubV200Tests : IDisposable
                 }
             };
             await scan();
+            await IdleAsync();
             Assert.True(picked);
             Assert.Equal(At("two"), workspace.Folder);
         }
+
+        // The tools already open follow the workspace too, and scan by themselves.
+        Task IdleAsync() => UntilAsync(() => !secrets.IsBusy && !packages.IsBusy && !migrations.IsScanning);
     });
 
     [Fact]
